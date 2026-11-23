@@ -13,3 +13,8 @@ native/android/keystore.properties
 # набор планов для проверки распознавания: картинки скачиваются, в git только список
 bench/vision/img/
 bench/vision/out/
+
+# сборка приложения 2.0 и временные отчёты Playwright
+dist/
+test-results/
+playwright-report/
