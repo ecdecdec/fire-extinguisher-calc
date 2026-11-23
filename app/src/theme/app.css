@@ -1,0 +1,557 @@
+/*
+ * Общие стили приложения 2.0 (docs/design.md).
+ * Без градиентов, без лишних теней, без верхнего регистра в подписях и кнопках,
+ * моноширинный шрифт только в таблицах чисел.
+ */
+
+html,
+body {
+  font-family: var(--ion-font-family);
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--app-ink);
+  background: var(--app-bg);
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+input,
+textarea,
+.selectable-text {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+/* Отменяем принудительный верхний регистр Material Design в Ionic */
+ion-button,
+ion-segment-button,
+ion-list-header,
+ion-label {
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+ion-button {
+  min-height: var(--app-control-height);
+  font-size: 16px;
+  font-weight: 500;
+  --border-radius: var(--app-radius);
+  --box-shadow: none;
+}
+
+ion-button[fill='outline'] {
+  --border-color: var(--app-border);
+  --border-width: 1px;
+}
+
+ion-header ion-toolbar {
+  --border-width: 0 0 1px 0;
+  --border-color: var(--app-border-subtle);
+}
+
+ion-footer ion-toolbar {
+  --border-width: 1px 0 0 0;
+  --border-color: var(--app-border-subtle);
+  --padding-start: 16px;
+  --padding-end: 16px;
+  --padding-top: 8px;
+  --padding-bottom: 8px;
+}
+
+ion-title {
+  font-size: 18px;
+  font-weight: 600;
+}
+
+ion-item {
+  --min-height: 48px;
+  font-size: 16px;
+}
+
+ion-segment {
+  border: 1px solid var(--app-border);
+  border-radius: var(--app-radius);
+  background: var(--app-surface);
+  --background: var(--app-surface);
+}
+
+ion-segment-button {
+  min-height: var(--app-control-height);
+  font-size: 15px;
+  font-weight: 500;
+  --color: var(--app-ink-secondary);
+  --color-checked: var(--ion-color-primary-contrast);
+  --indicator-color: var(--ion-color-primary);
+  --indicator-box-shadow: none;
+  --border-radius: calc(var(--app-radius) - 1px);
+}
+
+/* Поля ввода с контрастной рамкой >= 3:1 */
+.app-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.app-field__label {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--app-ink-secondary);
+}
+
+.app-field__hint {
+  font-size: 13px;
+  color: var(--app-ink-secondary);
+}
+
+.app-input,
+.app-select {
+  width: 100%;
+  min-height: var(--app-control-height);
+  padding: 8px 12px;
+  font-family: var(--ion-font-family);
+  font-size: 16px;
+  line-height: 24px;
+  color: var(--app-ink);
+  background: var(--app-surface-elevated);
+  border: 1px solid var(--app-border);
+  border-radius: var(--app-radius);
+  outline: none;
+  appearance: none;
+}
+
+.app-input:focus,
+.app-select:focus {
+  border-color: var(--ion-color-primary);
+  box-shadow: 0 0 0 1px var(--ion-color-primary);
+}
+
+.app-input--num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Контейнер содержимого экрана */
+.screen-pad {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.screen-pad--with-fab {
+  padding-bottom: 88px;
+}
+
+.section-block {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.section-heading {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--app-ink);
+}
+
+.muted-text {
+  color: var(--app-ink-secondary);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+/* Карточки и списки без лишних теней */
+.app-card {
+  background: var(--app-surface-elevated);
+  border: 1px solid var(--app-border-subtle);
+  border-radius: var(--app-radius);
+  overflow: hidden;
+}
+
+.app-list {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--app-border-subtle);
+  border-radius: var(--app-radius);
+  background: var(--app-surface-elevated);
+  overflow: hidden;
+}
+
+.app-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 12px 16px;
+  background: var(--app-surface-elevated);
+  border: 0;
+  border-bottom: 1px solid var(--app-border-subtle);
+  text-align: left;
+  width: 100%;
+  color: var(--app-ink);
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.app-row:last-child {
+  border-bottom: 0;
+}
+
+.app-row--selected {
+  background: var(--app-surface);
+  box-shadow: inset 3px 0 0 0 var(--ion-color-primary);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .app-row:hover {
+    background: var(--app-surface);
+  }
+}
+
+.app-row:active {
+  background: var(--app-surface);
+}
+
+.app-row__main {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.app-row__title {
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--app-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-row__meta {
+  font-size: 14px;
+  color: var(--app-ink-secondary);
+  line-height: 20px;
+}
+
+.app-row__end {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Статус соответствия (единственные цветные маркеры: зелёный и красный) */
+.status-text--ok {
+  color: var(--app-green-ink);
+  font-weight: 600;
+}
+
+.status-text--bad {
+  color: var(--app-red-ink);
+  font-weight: 600;
+}
+
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+.status-pill--ok {
+  background: var(--app-green);
+  color: #ffffff;
+}
+
+.status-pill--bad {
+  background: var(--app-red);
+  color: #ffffff;
+}
+
+/* Чипы быстрого добавления и классов пожара */
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.app-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 48px;
+  min-width: 48px;
+  padding: 8px 12px;
+  border: 1px solid var(--app-border);
+  border-radius: var(--app-radius);
+  background: var(--app-surface-elevated);
+  color: var(--app-ink);
+  font-size: 15px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+@media (min-width: 1024px) and (pointer: fine) {
+  .app-chip {
+    min-height: 36px;
+    min-width: 40px;
+    padding: 4px 12px;
+    font-size: 14px;
+  }
+}
+
+.app-chip--active {
+  background: var(--ion-color-primary);
+  border-color: var(--ion-color-primary);
+  color: var(--ion-color-primary-contrast);
+}
+
+/* Иконка-кнопка с областью нажатия >= 48 px на сенсорном экране */
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--app-radius);
+  background: transparent;
+  color: var(--app-ink);
+  cursor: pointer;
+  flex: 0 0 auto;
+}
+
+@media (min-width: 1024px) and (pointer: fine) {
+  .icon-btn {
+    width: 36px;
+    height: 36px;
+  }
+}
+
+.icon-btn--bordered {
+  border-color: var(--app-border);
+  background: var(--app-surface-elevated);
+}
+
+.icon-btn--danger {
+  color: var(--app-red);
+}
+
+@media (prefers-color-scheme: dark) {
+  .icon-btn--danger {
+    color: #ffffff;
+    background: var(--app-red);
+  }
+}
+
+.icon-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* Моноширинные таблицы чисел */
+.num-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--app-border-subtle);
+  border-radius: var(--app-radius);
+}
+
+.num-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: var(--app-mono-font);
+  font-variant-numeric: tabular-nums;
+  font-size: 14px;
+}
+
+.num-table th,
+.num-table td {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--app-border-subtle);
+  text-align: center;
+}
+
+.num-table th:first-child,
+.num-table td:first-child {
+  font-family: var(--ion-font-family);
+  text-align: left;
+}
+
+.num-table thead th {
+  background: var(--app-surface);
+  font-weight: 600;
+  color: var(--app-ink);
+}
+
+.num-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.num-table td.cell-deficit {
+  background: var(--app-red);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.num-table td.cell-chosen {
+  background: var(--ion-color-primary);
+  color: var(--ion-color-primary-contrast);
+  font-weight: 600;
+}
+
+/* Постоянный баннер ошибки сохранения */
+.storage-banner {
+  background: var(--app-red);
+  color: #ffffff;
+  padding: 12px 16px;
+  font-size: 14px;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Уведомление внизу с кнопкой «Отменить» */
+.app-toast {
+  position: fixed;
+  left: 16px;
+  right: 16px;
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  z-index: 20050;
+  max-width: 520px;
+  margin: 0 auto;
+  background: #1f242d;
+  color: #ffffff;
+  border-radius: var(--app-radius);
+  padding: 12px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 15px;
+}
+
+@media (prefers-color-scheme: dark) {
+  .app-toast {
+    background: #e8ecf2;
+    color: #121417;
+  }
+}
+
+.app-toast__undo {
+  background: transparent;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  color: inherit;
+  min-height: 36px;
+  padding: 4px 12px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  flex: 0 0 auto;
+}
+
+/* Широкий экран (>= 1024 px): разделение на колонки */
+.desktop-workspace {
+  display: block;
+  height: 100%;
+}
+
+.desktop-split-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 20px;
+}
+
+@media (min-width: 1024px) {
+  .desktop-split-grid--two {
+    grid-template-columns: minmax(0, 1fr) minmax(360px, 440px);
+    align-items: start;
+  }
+
+  .desktop-result-panel {
+    position: sticky;
+    top: 16px;
+  }
+}
+
+/* Split pane width */
+ion-split-pane {
+  --side-width: 320px;
+  --side-max-width: 360px;
+  --border: 1px solid var(--app-border-subtle);
+}
+
+/* Пустое состояние */
+.empty-state {
+  padding: 32px 16px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--app-border-subtle);
+  border-radius: var(--app-radius);
+  background: var(--app-surface);
+}
+
+.empty-state__title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--app-ink);
+}
+
+.empty-state__text {
+  margin: 0;
+  font-size: 15px;
+  color: var(--app-ink-secondary);
+  max-width: 420px;
+}
+
+/* Информационный блок без декоративных украшений */
+.notice-box {
+  padding: 12px 16px;
+  border: 1px solid var(--app-border);
+  border-radius: var(--app-radius);
+  background: var(--app-surface);
+  font-size: 15px;
+  color: var(--app-ink);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.notice-box--ok {
+  border-color: var(--app-green);
+  background: var(--app-green-bg);
+}
+
+.notice-box--bad {
+  border-color: var(--app-red);
+  background: var(--app-red-bg);
+}
+
+@media (prefers-color-scheme: dark) {
+  .notice-box--ok {
+    background: var(--app-green-bg);
+    color: #ffffff;
+  }
+
+  .notice-box--bad {
+    background: var(--app-red-bg);
+    color: #ffffff;
+  }
+}
