@@ -9,6 +9,7 @@ import {
   type BlueprintData,
   type BuildingKind,
   type CalcOptions,
+  type ExampleBuildResult,
   type FloorData,
   type FloorPlanState,
   type InspectionObject,
@@ -127,10 +128,7 @@ export function adoptBlueprint(bp: unknown): BlueprintData | null {
       if (!item || typeof item !== 'object') return false;
       const r = item as Record<string, unknown>;
       return (
-        Array.isArray(r.poly) &&
-        r.poly.length >= 3 &&
-        Array.isArray(r.bbox) &&
-        r.bbox.length === 4
+        Array.isArray(r.poly) && r.poly.length >= 3 && Array.isArray(r.bbox) && r.bbox.length === 4
       );
     })
     .map((r) => ({
@@ -184,7 +182,7 @@ export function blankObject(inspector = ''): InspectionObject {
 // Приводит сохранённый объект (формата v1, v2 или пример из js/presets.js) к рабочему виду.
 // preserveIds: сохраняет существующие id этажей и помещений (для стабильных URL при перезагрузке).
 export function adoptObject(
-  data: Record<string, unknown> | Partial<InspectionObject> | null | undefined,
+  data: Record<string, unknown> | Partial<InspectionObject> | ExampleBuildResult | null | undefined,
   preserveIds = true,
 ): InspectionObject {
   const src = (data || {}) as Record<string, unknown>;
@@ -224,17 +222,17 @@ export function adoptObject(
       if (!presets.BY_ID[room.purpose]) room.purpose = 'custom';
       if (oldId) idMap[oldId] = room.id;
       room.classes = Array.isArray(room.classes) ? room.classes.slice() : [];
-      if (!parseDecimalInput(room.count)) {
-        const legacyUnits = parseDecimalInput(room.units as string | number);
-        room.count =
-          room.t5 === 'garage_box' && legacyUnits > 0 ? Math.round(legacyUnits) : 1;
+      if (!parseDecimalInput(r.count as string | number | undefined)) {
+        const legacyUnits = parseDecimalInput(r.units as string | number | undefined);
+        room.count = room.t5 === 'garage_box' && legacyUnits > 0 ? Math.round(legacyUnits) : 1;
       }
       delete room.units;
       return room;
     });
 
     const oldFloorId = typeof f.id === 'string' && f.id ? f.id : '';
-    let floorId = preserveIds && oldFloorId && !seenFloorIds.has(oldFloorId) ? oldFloorId : uid('f');
+    let floorId =
+      preserveIds && oldFloorId && !seenFloorIds.has(oldFloorId) ? oldFloorId : uid('f');
     while (seenFloorIds.has(floorId)) floorId = uid('f');
     seenFloorIds.add(floorId);
 
@@ -355,6 +353,7 @@ export const useInspectionStore = defineStore('inspection', () => {
 
   let saveTimer: ReturnType<typeof setTimeout> | null = null;
   let listenersAttached = false;
+  let isHydrating = false;
   let storageRef: Storage | null =
     typeof window !== 'undefined' && window.localStorage ? window.localStorage : null;
 
@@ -452,30 +451,37 @@ export const useInspectionStore = defineStore('inspection', () => {
       saveTimer = null;
     }
     storeError.value = '';
-    const loaded = storageRef ? loadFromStorage(storageRef) : null;
-    if (loaded) {
-      objects.value = loaded.objects;
-      currentId.value = loaded.currentId || (loaded.objects[0] ? loaded.objects[0].id : '');
-      options.value = loaded.options;
-      ui.value = loaded.ui;
-    } else {
-      objects.value = [];
-      currentId.value = '';
-      options.value = Object.assign({}, engine.DEFAULT_OPTIONS);
-      ui.value = defaultUi();
+    isHydrating = true;
+    try {
+      const loaded = storageRef ? loadFromStorage(storageRef) : null;
+      if (loaded) {
+        objects.value = loaded.objects;
+        currentId.value = loaded.currentId || (loaded.objects[0] ? loaded.objects[0].id : '');
+        options.value = loaded.options;
+        ui.value = loaded.ui;
+      } else {
+        objects.value = [];
+        currentId.value = '';
+        options.value = Object.assign({}, engine.DEFAULT_OPTIONS);
+        ui.value = defaultUi();
+      }
+      initialized.value = true;
+    } finally {
+      isHydrating = false;
     }
-    initialized.value = true;
     attachPersistenceListeners();
   }
 
   // Автосохранение с задержкой при любых изменениях состояния.
+  // flush: 'sync' гарантирует, что отложенная запись успеет попасть в flushPendingSave
+  // даже при немедленном сворачивании страницы (visibilitychange / pagehide).
   watch(
     [objects, currentId, options, ui],
     () => {
-      if (!initialized.value) return;
+      if (!initialized.value || isHydrating) return;
       scheduleSave();
     },
-    { deep: true },
+    { deep: true, flush: 'sync' },
   );
 
   // ---------- Действия с объектами ----------
@@ -495,7 +501,7 @@ export const useInspectionStore = defineStore('inspection', () => {
     const obj = blankObject(inspector);
     objects.value.unshift(obj);
     currentId.value = obj.id;
-    return obj;
+    return objects.value[0];
   }
 
   function openExample(key: string): InspectionObject | null {
@@ -514,7 +520,7 @@ export const useInspectionStore = defineStore('inspection', () => {
     }
     objects.value.unshift(obj);
     currentId.value = obj.id;
-    return obj;
+    return objects.value[0];
   }
 
   function deleteObject(id: string): { removed: InspectionObject; index: number } | null {
@@ -567,7 +573,7 @@ export const useInspectionStore = defineStore('inspection', () => {
     if (!obj) return null;
     const floor = newFloor(nextFloorNumber(obj), defaultPurposeForObject(obj));
     obj.floors.push(floor);
-    return floor;
+    return obj.floors[obj.floors.length - 1];
   }
 
   function deleteFloor(
@@ -598,7 +604,7 @@ export const useInspectionStore = defineStore('inspection', () => {
     if (!floor) return null;
     const room = newRoom(purpose || defaultPurposeForObject(obj));
     floor.rooms.push(room);
-    return room;
+    return floor.rooms[floor.rooms.length - 1];
   }
 
   function deleteRoom(

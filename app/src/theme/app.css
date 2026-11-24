@@ -80,13 +80,26 @@ ion-segment {
 
 ion-segment-button {
   min-height: var(--app-control-height);
-  font-size: 15px;
+  min-width: 0;
+  font-size: 14px;
   font-weight: 500;
+  --padding-start: 6px;
+  --padding-end: 6px;
   --color: var(--app-ink-secondary);
   --color-checked: var(--ion-color-primary-contrast);
-  --indicator-color: var(--ion-color-primary);
+  --background-checked: var(--ion-color-primary);
+  --indicator-color: transparent;
+  --indicator-height: 0px;
   --indicator-box-shadow: none;
   --border-radius: calc(var(--app-radius) - 1px);
+}
+
+@media (max-width: 480px) {
+  ion-segment-button {
+    font-size: 13px;
+    --padding-start: 4px;
+    --padding-end: 4px;
+  }
 }
 
 /* Поля ввода с контрастной рамкой >= 3:1 */
@@ -346,13 +359,12 @@ ion-segment-button {
 }
 
 .icon-btn--danger {
-  color: var(--app-red);
+  color: var(--app-ink-secondary);
 }
 
-@media (prefers-color-scheme: dark) {
-  .icon-btn--danger {
-    color: #ffffff;
-    background: var(--app-red);
+@media (hover: hover) and (pointer: fine) {
+  .icon-btn--danger:hover {
+    color: var(--app-red);
   }
 }
 
@@ -413,9 +425,14 @@ ion-segment-button {
 
 /* Постоянный баннер ошибки сохранения */
 .storage-banner {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 20060;
   background: var(--app-red);
   color: #ffffff;
-  padding: 12px 16px;
+  padding: calc(12px + env(safe-area-inset-top, 0px)) 16px 12px 16px;
   font-size: 14px;
   font-weight: 500;
   display: flex;
@@ -455,7 +472,7 @@ ion-segment-button {
   border: 1px solid currentColor;
   border-radius: 4px;
   color: inherit;
-  min-height: 36px;
+  min-height: 44px;
   padding: 4px 12px;
   font-size: 14px;
   font-weight: 600;

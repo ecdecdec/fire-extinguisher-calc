@@ -10,7 +10,8 @@ const kk: MessageSchema = {
     name: 'Огнетушители',
     fullName: 'Расчёт огнетушителей',
     version: 'Версия {version}',
-    normsRef: 'Приложение 3 к Правилам пожарной безопасности РК (приказ МЧС РК № 55) и СТ РК 1487-2006',
+    normsRef:
+      'Приложение 3 к Правилам пожарной безопасности РК (приказ МЧС РК № 55) и СТ РК 1487-2006',
     storageError:
       'Изменения не сохраняются: память приложения заполнена или недоступна. Удалите ненужные объекты.',
     selectObjectPrompt: 'Выберите объект в списке слева или создайте новый.',
@@ -83,8 +84,12 @@ const kk: MessageSchema = {
     floorMeta: '{rooms} пом., {area}\u00A0м²',
     floorNeedEmpty: 'Площадь не указана',
     toResult: 'Перейти к итогу',
+    openResult: 'Итог',
     resultBadge: 'Требуется: {summary}',
     defaultFloorName: '{n} этаж',
+    notFoundTitle: 'Объект не найден',
+    notFoundText: 'Выберите объект в списке или создайте новый.',
+    backToObjects: 'К списку объектов',
   },
   floor: {
     title: 'Этаж',
@@ -99,6 +104,9 @@ const kk: MessageSchema = {
     areaNotNeeded: 'Площадь не требуется',
     countPrefix: '× {count}',
     roomDeleted: 'Помещение «{name}» удалено',
+    roomCategoryShort: 'Кат. {cat}',
+    roomSensitiveShort: 'Электроника',
+    roomAutoShort: 'АУПТ',
     schemePhaseNoticeTitle: 'Редактор схемы появится на следующем этапе',
     schemePhaseNotice:
       'Расстановка знаков на схеме и распознавание плана по фото будут добавлены в фазе B. Ниже показана геометрия помещений этажа в режиме просмотра.',
@@ -106,6 +114,9 @@ const kk: MessageSchema = {
     schemeLimits: 'Предельное расстояние: {limits}',
     schemeReadonly: 'Режим просмотра',
     toResult: 'Перейти к итогу',
+    notFoundTitle: 'Этаж не найден',
+    notFoundText: 'Вернитесь к объекту и выберите этаж.',
+    backToObject: 'К объекту',
   },
   roomSheet: {
     title: 'Помещение',
@@ -123,6 +134,7 @@ const kk: MessageSchema = {
     decreaseCount: 'Уменьшить количество',
     increaseCount: 'Увеличить количество',
     categoryLabel: 'Категория помещения',
+    categoryPublic: 'Общественное (без категории)',
     fireClassesLabel: 'Классы пожара',
     fireClassesHint:
       'A твёрдые материалы, B горючие жидкости, C газы, D металлы, E электроустановки под напряжением.',
@@ -177,6 +189,21 @@ const kk: MessageSchema = {
     table1MatrixMixed: 'Таблица 1: число огнетушителей на предельную площадь',
     table1Legend: '++ рекомендуется, + допускается при обосновании, – не допускается',
     matrixClassCol: 'Класс',
+    floorPortableOne: 'переносной',
+    floorPortableMany: 'переносных',
+    floorWheeledOne: 'передвижной',
+    floorWheeledMany: 'передвижных',
+    unitFloorMinRules: 'п. 5: не менее двух огнетушителей на этаже общественного здания',
+    unitFloorMinOpt: 'не менее двух огнетушителей на этаже (параметр расчёта)',
+    unitRoomsOne: 'помещение',
+    unitRoomsFew: 'помещения',
+    unitRoomsMany: 'помещений',
+    unitTable5: 'табл. 5',
+    unitExempt: 'категория Д, менее 100 м²',
+    unitPublic: 'общественное',
+    unitCategory: 'категория {category}',
+    unitClassOne: 'класс {classes}',
+    unitClassMany: 'классы {classes}',
     generateReport: 'Сформировать отчёт',
     reportPhaseHint: 'Формирование отчёта в PDF будет доступно на следующем этапе.',
   },
@@ -187,6 +214,7 @@ const kk: MessageSchema = {
     signsTitle: 'Знаки на схеме этажа',
     signsNote:
       'Знаки безопасности по ГОСТ 12.4.026-2015: знаки пожарной безопасности красные, эвакуационные зелёные (п. 18 и п. 166 Правил, приложение 2). Тип огнетушителя показан буквой у знака (ГОСТ 28130-89, п. 1.2).',
+    docMeta: '{doc}. {status}.',
     empty: 'Ничего не найдено',
   },
   settings: {
@@ -206,7 +234,8 @@ const kk: MessageSchema = {
     aboutAppName: 'Огнетушители',
     aboutVersionLabel: 'Версия',
     aboutNormsLabel: 'Нормативная база',
-    aboutNormsValue: 'Приложение 3 к ППБ РК (приказ МЧС РК № 55), СТ РК 1487-2006, ГОСТ 12.4.026-2015',
+    aboutNormsValue:
+      'Приложение 3 к ППБ РК (приказ МЧС РК № 55), СТ РК 1487-2006, ГОСТ 12.4.026-2015',
   },
 };
 

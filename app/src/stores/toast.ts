@@ -33,10 +33,13 @@ export const useToastStore = defineStore('toast', () => {
       undoLabel,
       undoFn: undoFn || null,
     };
-    timer = setTimeout(() => {
-      current.value = null;
-      timer = null;
-    }, undoFn ? 7000 : 3500);
+    timer = setTimeout(
+      () => {
+        current.value = null;
+        timer = null;
+      },
+      undoFn ? 7000 : 3500,
+    );
   }
 
   function triggerUndo(): void {

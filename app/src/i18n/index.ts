@@ -4,14 +4,14 @@ import kk from './kk';
 import type { AppLocale } from '@/engine';
 
 export function createAppI18n(initialLocale: AppLocale = 'ru') {
-  return createI18n<[MessageSchema], AppLocale>({
-    legacy: false,
+  return createI18n({
+    legacy: false as const,
     locale: initialLocale,
     fallbackLocale: 'ru',
     messages: {
       ru,
       kk,
-    },
+    } as Record<AppLocale, MessageSchema>,
   });
 }
 

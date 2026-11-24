@@ -3,10 +3,6 @@ import signs from '../../../js/signs.js';
 import engine from '../../../js/engine.js';
 import presets from '../../../js/presets.js';
 import plan from '../../../js/plan.js';
-import library from '../../../js/library.js';
-import report from '../../../js/report.js';
-import share from '../../../js/share.js';
-import vision from '../../../js/vision.js';
 
 import type {
   AuditResult,
@@ -20,9 +16,9 @@ import type {
   SignType,
 } from './types';
 
-export * from './types';
+export type * from './types';
 
-export { norms, signs, engine, presets, plan, library, report, share, vision };
+export { norms, signs, engine, presets, plan };
 
 // Системный шрифт для букв на знаках ГОСТ (П, У).
 export const UI_SIGN_FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
@@ -56,10 +52,7 @@ export function prepareCalculationInput(obj: InspectionObject): CalcInput {
   };
 }
 
-export function calculateObject(
-  obj: InspectionObject,
-  options?: Partial<CalcOptions>,
-): CalcResult {
+export function calculateObject(obj: InspectionObject, options?: Partial<CalcOptions>): CalcResult {
   return engine.calculate(prepareCalculationInput(obj), options);
 }
 
@@ -108,7 +101,7 @@ export function computeObjectVerdict(
   }
   return {
     status,
-    violationCount: badFindings.length,
+    violationCount: status === 'bad' ? Math.max(1, badFindings.length) : 0,
     roomsCount,
     totalArea,
     extTotal: result.summary.portable + result.summary.wheeled,
@@ -150,5 +143,8 @@ export function floorTotalArea(floor: FloorData): number {
 }
 
 export function formatIsoDate(value: string): string {
-  return report.formatDate(value);
+  if (!value) return '';
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(value));
+  if (m) return m[3] + '.' + m[2] + '.' + m[1];
+  return String(value);
 }

@@ -3,7 +3,7 @@
     <button
       type="button"
       class="icon-btn icon-btn--bordered stepper__btn"
-      :disabled="disabled || numericValue <= min"
+      :disabled="disabled || (!(allowEmpty && isEmpty) && numericValue <= min)"
       :aria-label="decreaseLabel"
       :data-testid="testId ? testId + '-dec' : undefined"
       @click="decrement"
@@ -103,7 +103,6 @@ function increment(): void {
 .stepper__val {
   min-width: 36px;
   text-align: center;
-  font-family: var(--app-mono-font);
   font-variant-numeric: tabular-nums;
   font-size: 16px;
   font-weight: 600;
