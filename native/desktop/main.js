@@ -5,10 +5,9 @@
 // в сеть отклоняются), объекты и картинки планов хранятся на этом компьютере (папка данных
 // Windows для приложения «Огнетушители», у переносной версии — папка рядом с EXE).
 // PDF сохраняется через окно «Сохранить как».
-const { app, BrowserWindow, Menu, dialog, ipcMain, net, protocol, screen, session, shell } = require('electron');
+const { app, BrowserWindow, Menu, dialog, ipcMain, protocol, screen, session, shell } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
-const { pathToFileURL } = require('node:url');
 
 const WEB = path.join(__dirname, 'www');
 const ORIGIN = 'app://firecalc/';
@@ -16,10 +15,15 @@ const DEV = !app.isPackaged; // запуск из исходников: есть
 
 // В готовой сборке отладка по сети и ключи V8 отклоняются: иначе любой процесс на компьютере
 // подключился бы к окну и менял расчёт. Для проверки сборки: FIRECALC_ALLOW_DEBUG=1.
-if (!DEV && process.env.FIRECALC_ALLOW_DEBUG !== '1' &&
-    process.argv.some(function (a) { return /^--(remote-debugging|inspect|js-flags)/i.test(a); })) {
-  process.exit(2);
+if (!DEV && process.env.FIRECALC_ALLOW_DEBUG !== '1') {
+  const blockedArg = process.argv.some(function (a) { return /^--?(remote-debugging|inspect|js-flags)/i.test(a); });
+  const blockedSwitch = ['remote-debugging-port', 'remote-debugging-pipe', 'inspect', 'inspect-brk', 'inspect-port', 'js-flags']
+    .some(function (s) { return app.commandLine.hasSwitch(s); });
+  if (blockedArg || blockedSwitch) process.exit(2);
 }
+
+// Отключаем фоновые сетевые проверки движка Chromium (DNS-пробы, обновления компонентов и т. п.).
+app.commandLine.appendSwitch('disable-background-networking');
 
 // Политика содержимого для всех ответов app://. 'unsafe-eval' нужен старому приложению: Vue
 // собирает шаблоны страницы во время работы. В новом приложении шаблоны собираются заранее,
@@ -45,13 +49,29 @@ app.setAppUserModelId('kz.firecalc.app');
 let win = null;
 const saved = new Set(); // открыть можно только файл, сохранённый в этом сеансе
 
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.ico': 'image/x-icon',
+  '.woff2': 'font/woff2',
+  '.ttf': 'font/ttf'
+};
+
 function serveFiles() {
-  const withCsp = function (res) {
-    const headers = new Headers(res.headers);
-    headers.set('Content-Security-Policy', CSP);
-    return new Response(res.body, { status: res.status, statusText: res.statusText, headers: headers });
+  const notFound = function () {
+    return new Response('Не найдено', {
+      status: 404,
+      headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Content-Security-Policy': CSP, 'X-Content-Type-Options': 'nosniff' }
+    });
   };
-  const notFound = function () { return withCsp(new Response('Не найдено', { status: 404 })); };
   protocol.handle('app', async function (request) {
     let url, rel;
     try {
@@ -62,10 +82,17 @@ function serveFiles() {
     }
     if (rel === '/' || rel === '') rel = '/index.html';
     const file = path.normalize(path.join(WEB, rel));
-    // только файлы приложения, без выхода за папку www
+    // только файлы приложения, без выхода за папку www и без отдачи каталогов
     if (url.host !== 'firecalc' || !file.startsWith(WEB + path.sep)) return notFound();
     try {
-      return withCsp(await net.fetch(pathToFileURL(file).toString()));
+      const st = await fs.promises.stat(file);
+      if (!st.isFile()) return notFound();
+      const body = await fs.promises.readFile(file);
+      const type = MIME[path.extname(file).toLowerCase()] || 'application/octet-stream';
+      return new Response(body, {
+        status: 200,
+        headers: { 'Content-Type': type, 'Content-Security-Policy': CSP, 'X-Content-Type-Options': 'nosniff' }
+      });
     } catch (e) {
       return notFound();
     }
@@ -99,10 +126,13 @@ function loadState() {
 function watchState(w) {
   let timer = null;
   const save = function () {
+    clearTimeout(timer);
     if (w.isDestroyed()) return;
     const b = w.isMaximized() || w.isFullScreen() ? w.getNormalBounds() : w.getBounds();
     try {
-      fs.writeFileSync(STATE_FILE(), JSON.stringify({ x: b.x, y: b.y, width: b.width, height: b.height, maximized: w.isMaximized() }));
+      const target = STATE_FILE();
+      fs.mkdirSync(path.dirname(target), { recursive: true });
+      fs.writeFileSync(target, JSON.stringify({ x: b.x, y: b.y, width: b.width, height: b.height, maximized: w.isMaximized() }));
     } catch (e) { /* папка недоступна: окно просто не запомнится */ }
   };
   const later = function () { clearTimeout(timer); timer = setTimeout(save, 500); };
@@ -140,16 +170,18 @@ function createWindow() {
   });
   if (st.maximized) win.maximize();
   watchState(win);
+  // Заголовок окна задаёт сама страница (приложение ставит название объекта); пустой заголовок игнорируется.
+  win.on('page-title-updated', function (event, title) {
+    if (!title || !String(title).trim()) event.preventDefault();
+  });
   win.once('ready-to-show', function () { win.show(); });
-  // внешние ссылки — в браузере по умолчанию, внутри окна только само приложение
-  win.webContents.setWindowOpenHandler(function (details) {
-    if (/^https?:\/\//.test(details.url)) shell.openExternal(details.url);
+  // Внешние ссылки и всплывающие окна запрещены: приложению сеть и браузер не нужны.
+  win.webContents.setWindowOpenHandler(function () {
     return { action: 'deny' };
   });
   win.webContents.on('will-navigate', function (event, url) {
     if (url.startsWith(ORIGIN)) return;
     event.preventDefault();
-    if (/^https?:\/\//.test(url)) shell.openExternal(url);
   });
   win.loadURL(ORIGIN + 'index.html');
 }
@@ -173,9 +205,9 @@ function handleFiles() {
   });
   // Печать страницы через системное окно печати (страница вызывает firecalcDesktop.print())
   ipcMain.handle('firecalc:print', function (event) {
-    if (!fromApp(event) || !win || win.isDestroyed()) return Promise.resolve(false);
+    if (!fromApp(event) || !event.sender || event.sender.isDestroyed()) return Promise.resolve(false);
     return new Promise(function (resolve) {
-      win.webContents.print({ silent: false, printBackground: true }, function (ok) { resolve(!!ok); });
+      event.sender.print({ silent: false, printBackground: true }, function (ok) { resolve(!!ok); });
     });
   });
   ipcMain.handle('firecalc:open-file', async function (event, filePath) {
@@ -189,9 +221,12 @@ function start() {
     serveFiles();
     handleFiles();
     Menu.setApplicationMenu(menu());
-    // приложению сеть не нужна: любые запросы в сеть отклоняются
-    session.defaultSession.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'] }, function (details, callback) {
-      callback({ cancel: true });
+    // приложению сеть не нужна: разрешены только локальная схема app://firecalc/, data: и blob:
+    session.defaultSession.webRequest.onBeforeRequest(function (details, callback) {
+      const u = details.url || '';
+      const allowed = u.startsWith(ORIGIN) || u.startsWith('data:') || u.startsWith('blob:') ||
+        (DEV && u.startsWith('devtools://'));
+      callback({ cancel: !allowed });
     });
     // скачивание (если страница всё же скачивает файл): окно «Сохранить как», по умолчанию — в «Документы»
     session.defaultSession.on('will-download', function (event, item) {
@@ -209,8 +244,9 @@ function start() {
   });
 
   app.on('second-instance', function () {
-    if (!win) return;
+    if (!win || win.isDestroyed()) return;
     if (win.isMinimized()) win.restore();
+    if (!win.isVisible()) win.show();
     win.focus();
   });
 
