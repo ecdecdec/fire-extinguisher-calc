@@ -80,11 +80,7 @@
           {{ lbl.text }}
         </text>
 
-        <g
-          v-for="m in scene.ext"
-          :key="'mark-' + m.id"
-          v-html="renderMarkSvg(m)"
-        />
+        <g v-for="m in scene.ext" :key="'mark-' + m.id" v-html="renderMarkSvg(m)" />
       </svg>
     </div>
   </div>
@@ -154,7 +150,14 @@ const labels = computed(() => {
     if (r.poly && r.lx !== undefined && r.ly !== undefined) {
       out.push({ key: r.key, x: r.lx, y: r.ly + size * 0.35, size, text, anchor: 'middle' });
     } else {
-      out.push({ key: r.key, x: r.x + pad, y: r.y + pad + size * 0.8, size, text, anchor: 'start' });
+      out.push({
+        key: r.key,
+        x: r.x + pad,
+        y: r.y + pad + size * 0.8,
+        size,
+        text,
+        anchor: 'start',
+      });
     }
   }
   return out;

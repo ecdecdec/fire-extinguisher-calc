@@ -20,10 +20,11 @@
             <div class="total-card__info">
               <div class="total-card__code">{{ item.code }}</div>
               <div class="total-card__name">
-                {{ item.name
-                }}<template v-if="item.charge">
-                  , {{ t('result.powderCharge', { charge: item.charge }) }}</template
-                >
+                {{
+                  item.charge
+                    ? item.name + ', ' + t('result.powderCharge', { charge: item.charge })
+                    : item.name
+                }}
               </div>
             </div>
             <div class="total-card__count">
@@ -57,13 +58,13 @@
                   <span>{{ t('result.powderShort') }}</span>
                   <span class="muted-text">
                     {{ t('result.colRequired') }}:
-                    <strong class="mono-inline">{{ fr.portable.powder }}</strong>
-                    <template v-if="fr.check && fr.check.deficitOP > 0">
-                      ,
+                    <strong class="mono-inline">{{ fr.portable.powder }}</strong><template
+                      v-if="fr.check && fr.check.deficitOP > 0"
+                      >,
                       <span class="status-text--bad">
                         {{ t('result.colDeficit') }}: {{ fr.check.deficitOP }}
-                      </span>
-                    </template>
+                      </span></template
+                    >
                   </span>
                 </div>
                 <span v-if="fr.fromPlan" class="fact-from-plan">
@@ -88,13 +89,13 @@
                   <span>{{ t('result.co2Short') }}</span>
                   <span class="muted-text">
                     {{ t('result.colRequired') }}:
-                    <strong class="mono-inline">{{ fr.portable.co2 }}</strong>
-                    <template v-if="fr.check && fr.check.deficitOU > 0">
-                      ,
+                    <strong class="mono-inline">{{ fr.portable.co2 }}</strong><template
+                      v-if="fr.check && fr.check.deficitOU > 0"
+                      >,
                       <span class="status-text--bad">
                         {{ t('result.colDeficit') }}: {{ fr.check.deficitOU }}
-                      </span>
-                    </template>
+                      </span></template
+                    >
                   </span>
                 </div>
                 <span v-if="fr.fromPlan" class="fact-from-plan">
@@ -162,10 +163,7 @@
               <div class="violation-line">
                 <span class="violation-line__label">{{ t('result.violationNorm') }}:</span>
                 <span>
-                  {{ item.ref
-                  }}<template v-if="item.level === 'warn'">
-                    , {{ t('result.checkOnSite') }}</template
-                  >
+                  {{ item.level === 'warn' ? item.ref + ', ' + t('result.checkOnSite') : item.ref }}
                 </span>
               </div>
             </li>
@@ -380,31 +378,56 @@ function violationPlaceText(item: AuditFinding): string {
 function floorSummaryText(fr: FloorCalcResult): string {
   const p = fr.portable;
   const n = p.powder + p.co2 + p.other;
-  const parts = [n + ' ' + engine.plural(n, 'переносной', 'переносных', 'переносных')];
+  const portableWord = engine.plural(
+    n,
+    t('result.floorPortableOne'),
+    t('result.floorPortableMany'),
+    t('result.floorPortableMany'),
+  );
+  const parts = [n + ' ' + portableWord];
   if (fr.wheeled) {
-    parts.push(fr.wheeled + ' ' + engine.plural(fr.wheeled, 'передвижной', 'передвижных', 'передвижных'));
+    const wheeledWord = engine.plural(
+      fr.wheeled,
+      t('result.floorWheeledOne'),
+      t('result.floorWheeledMany'),
+      t('result.floorWheeledMany'),
+    );
+    parts.push(fr.wheeled + ' ' + wheeledWord);
   }
   return parts.join(', ');
 }
 
 function unitMeta(u: CalcUnit): string {
   if (u.kind === 'floorMin') {
-    return u.byRules
-      ? 'п. 5: не менее двух огнетушителей на этаже общественного здания'
-      : 'не менее двух огнетушителей на этаже (параметр расчёта)';
+    return u.byRules ? t('result.unitFloorMinRules') : t('result.unitFloorMinOpt');
   }
   const parts: string[] = [];
   if (u.pooled) {
     parts.push(
-      u.roomCount + ' ' + engine.plural(u.roomCount, 'помещение', 'помещения', 'помещений'),
+      u.roomCount +
+        ' ' +
+        engine.plural(
+          u.roomCount,
+          t('result.unitRoomsOne'),
+          t('result.unitRoomsFew'),
+          t('result.unitRoomsMany'),
+        ),
     );
   }
-  if (u.areaLabel) parts.push(u.areaLabel + '\u00A0м²');
-  if (u.kind === 'table5') parts.push('табл. 5');
-  else if (u.kind === 'exempt') parts.push('категория Д, менее 100 м²');
+  if (u.areaLabel) parts.push(u.areaLabel + '\u00A0' + t('common.sqm'));
+  if (u.kind === 'table5') parts.push(t('result.unitTable5'));
+  else if (u.kind === 'exempt') parts.push(t('result.unitExempt'));
   else {
-    parts.push(u.category === 'PUB' ? 'общественное' : 'категория ' + u.categoryLabel);
-    parts.push((u.classes.length > 1 ? 'классы ' : 'класс ') + u.classes.join(', '));
+    parts.push(
+      u.category === 'PUB'
+        ? t('result.unitPublic')
+        : t('result.unitCategory', { category: u.categoryLabel }),
+    );
+    parts.push(
+      u.classes.length > 1
+        ? t('result.unitClassMany', { classes: u.classes.join(', ') })
+        : t('result.unitClassOne', { classes: u.classes.join(', ') }),
+    );
   }
   return parts.join(', ');
 }
@@ -522,7 +545,6 @@ function toggleUnit(id: string): void {
 }
 
 .fact-from-plan {
-  font-family: var(--app-mono-font);
   font-variant-numeric: tabular-nums;
   font-size: 18px;
   font-weight: 600;

@@ -6,8 +6,8 @@
  */
 
 :root {
-  --ion-font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
-    sans-serif;
+  --ion-font-family:
+    system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --app-mono-font: ui-monospace, 'Cascadia Mono', Consolas, monospace;
 
   /* Цвета интерфейса (светлая тема) */
@@ -19,13 +19,13 @@
   --app-border: #727986;
   --app-border-subtle: #c8cdd6;
 
-  /* Семантические цвета (ГОСТ 12.4.026-2015) */
+  /* Семантические цвета (ГОСТ 12.4.026-2015): один красный #C1121C и один зелёный #008351 */
   --app-red: #c1121c;
   --app-red-bg: #fcebec;
-  --app-red-ink: #9e0e16;
+  --app-red-ink: #c1121c;
   --app-green: #008351;
   --app-green-bg: #e8f5ef;
-  --app-green-ink: #00663f;
+  --app-green-ink: #008351;
 
   /* Ionic: нейтральный графитовый акцент вместо стандартного синего */
   --ion-background-color: #ffffff;

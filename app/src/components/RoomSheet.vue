@@ -49,11 +49,7 @@
           <p class="empty-state__text">{{ t('roomSheet.purposeEmpty') }}</p>
         </div>
 
-        <div
-          v-for="group in filteredPurposeGroups"
-          :key="group.group"
-          class="section-block"
-        >
+        <div v-for="group in filteredPurposeGroups" :key="group.group" class="section-block">
           <div class="purpose-group-title">{{ group.group }}</div>
           <div class="app-list">
             <button
@@ -78,11 +74,12 @@
         <label class="app-field">
           <span class="app-field__label">{{ t('roomSheet.nameLabel') }}</span>
           <input
-            v-model.trim="room.name"
+            :value="room.name"
             type="text"
             class="app-input"
             :placeholder="presets.shortName(room.purpose)"
             data-testid="room-name-input"
+            @input="onNameInput"
             @change="onNameCommitted"
             @keydown.enter="onNameCommitted"
           />
@@ -135,7 +132,7 @@
           <label class="app-field">
             <span class="app-field__label">{{ t('roomSheet.categoryLabel') }}</span>
             <select
-              v-model="room.category"
+              :value="room.category"
               class="app-select"
               data-testid="room-category-select"
               @change="onCategoryChange"
@@ -256,6 +253,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   (e: 'close'): void;
+  (e: 'update', patch: Partial<RoomData>): void;
   (e: 'delete', roomId: string): void;
 }>();
 
@@ -267,6 +265,7 @@ const purposeQuery = ref('');
 const areaText = ref('');
 
 let unregisterOverlay: (() => void) | null = null;
+let hasPushedHistory = false;
 
 function formatAreaForInput(value: number | string | undefined): string {
   if (value === undefined || value === null || value === '') return '';
@@ -280,7 +279,10 @@ watch(
       pickingPurpose.value = false;
       purposeQuery.value = '';
       areaText.value = formatAreaForInput(props.room.area);
-      pushSheetHistory(SHEET_HISTORY_TAG);
+      if (!hasPushedHistory && !isSheetHistoryActive(SHEET_HISTORY_TAG)) {
+        pushSheetHistory(SHEET_HISTORY_TAG);
+        hasPushedHistory = true;
+      }
       if (!unregisterOverlay) {
         unregisterOverlay = registerBackOverlay(handleBackAction);
       }
@@ -313,7 +315,10 @@ function closeSheet(): void {
   pickingPurpose.value = false;
   cleanupOverlay();
   emit('close');
-  popSheetHistoryIfActive(SHEET_HISTORY_TAG);
+  if (hasPushedHistory) {
+    hasPushedHistory = false;
+    popSheetHistoryIfActive(SHEET_HISTORY_TAG);
+  }
 }
 
 function onModalDidDismiss(): void {
@@ -321,12 +326,16 @@ function onModalDidDismiss(): void {
     pickingPurpose.value = false;
     cleanupOverlay();
     emit('close');
-    popSheetHistoryIfActive(SHEET_HISTORY_TAG);
+    if (hasPushedHistory) {
+      hasPushedHistory = false;
+      popSheetHistoryIfActive(SHEET_HISTORY_TAG);
+    }
   }
 }
 
 function onPopState(): void {
-  if (props.isOpen && !isSheetHistoryActive(SHEET_HISTORY_TAG)) {
+  if (props.isOpen && hasPushedHistory && !isSheetHistoryActive(SHEET_HISTORY_TAG)) {
+    hasPushedHistory = false;
     pickingPurpose.value = false;
     cleanupOverlay();
     emit('close');
@@ -363,7 +372,7 @@ const categoryList = computed(() =>
     const c = norms.CATEGORIES[id];
     return {
       id,
-      long: id === 'PUB' ? 'Общественное (без категории)' : c.label + ': ' + c.name,
+      long: id === 'PUB' ? t('roomSheet.categoryPublic') : c.label + ': ' + c.name,
     };
   }),
 );
@@ -398,18 +407,38 @@ function openPurposePicker(): void {
 
 function selectPurpose(purposeId: string): void {
   if (!props.room) return;
-  presets.applyPurpose(props.room, purposeId);
-  props.room.purposeSet = true;
+  const applied = presets.applyPurpose({ ...props.room }, purposeId);
+  emit('update', {
+    purpose: applied.purpose,
+    t5: applied.t5,
+    t5Alt: applied.t5Alt,
+    category: applied.category,
+    classes: applied.classes ? applied.classes.slice() : [],
+    sensitive: applied.sensitive,
+    forceType: applied.forceType,
+    purposeSet: true,
+  });
   pickingPurpose.value = false;
 }
 
+function onNameInput(ev: Event): void {
+  const target = ev.target as HTMLInputElement;
+  emit('update', { name: target.value });
+}
+
 // Угадывание назначения по введённому названию (как onName в js/app.js).
-function onNameCommitted(): void {
+function onNameCommitted(ev?: Event): void {
   const room = props.room;
-  if (!room || room.purposeSet || room.t5) return;
-  const guess = presets.guessPurpose(room.name);
+  if (!room) return;
+  const rawName = ev && ev.target ? (ev.target as HTMLInputElement).value : room.name;
+  const trimmedName = rawName.trim();
+  if (trimmedName !== room.name) {
+    emit('update', { name: trimmedName });
+  }
+  if (room.purposeSet || room.t5) return;
+  const guess = presets.guessPurpose(trimmedName);
   if (!guess || guess === room.purpose) return;
-  const before = {
+  const before: Partial<RoomData> = {
     purpose: room.purpose,
     t5: room.t5,
     t5Alt: room.t5Alt,
@@ -418,13 +447,21 @@ function onNameCommitted(): void {
     sensitive: room.sensitive,
     forceType: room.forceType,
   };
-  presets.applyPurpose(room, guess);
+  const applied = presets.applyPurpose({ ...room }, guess);
+  emit('update', {
+    purpose: applied.purpose,
+    t5: applied.t5,
+    t5Alt: applied.t5Alt,
+    category: applied.category,
+    classes: applied.classes ? applied.classes.slice() : [],
+    sensitive: applied.sensitive,
+    forceType: applied.forceType,
+  });
   const label = presets.BY_ID[guess] ? presets.BY_ID[guess].label : guess;
   toast.show(
-    t('roomSheet.purposeGuessed', { name: room.name, label }),
+    t('roomSheet.purposeGuessed', { name: trimmedName, label }),
     () => {
-      Object.assign(room, before);
-      room.purposeSet = true;
+      emit('update', { ...before, purposeSet: true });
     },
     t('common.undo'),
   );
@@ -438,12 +475,12 @@ function onAreaInput(ev: Event): void {
   if (!props.room) return;
   const trimmed = raw.trim();
   if (!trimmed) {
-    props.room.area = '';
+    emit('update', { area: '' });
     return;
   }
   const parsed = parseDecimalInput(trimmed);
   if (parsed > 0) {
-    props.room.area = parsed;
+    emit('update', { area: parsed });
   }
 }
 
@@ -451,41 +488,42 @@ function onAreaBlur(): void {
   if (!props.room) return;
   const parsed = parseDecimalInput(areaText.value);
   if (parsed > 0) {
-    props.room.area = parsed;
+    emit('update', { area: parsed });
     areaText.value = formatAreaForInput(parsed);
   } else {
-    props.room.area = '';
+    emit('update', { area: '' });
     areaText.value = '';
   }
 }
 
 function onCountChange(val: number): void {
   if (!props.room) return;
-  props.room.count = val;
+  emit('update', { count: val });
 }
 
-function onCategoryChange(): void {
+function onCategoryChange(ev: Event): void {
   if (!props.room) return;
-  props.room.forceType = '';
+  const target = ev.target as HTMLSelectElement;
+  emit('update', { category: target.value as CategoryId, forceType: '' });
 }
 
 function toggleFireClass(cls: FireClass): void {
   if (!props.room) return;
-  const idx = props.room.classes.indexOf(cls);
-  if (idx >= 0) props.room.classes.splice(idx, 1);
-  else props.room.classes.push(cls);
-  props.room.forceType = '';
+  const nextClasses = props.room.classes.slice();
+  const idx = nextClasses.indexOf(cls);
+  if (idx >= 0) nextClasses.splice(idx, 1);
+  else nextClasses.push(cls);
+  emit('update', { classes: nextClasses, forceType: '' });
 }
 
 function onSensitiveToggle(ev: CustomEvent<{ checked: boolean }>): void {
   if (!props.room) return;
-  props.room.sensitive = !!ev.detail.checked;
-  props.room.forceType = '';
+  emit('update', { sensitive: !!ev.detail.checked, forceType: '' });
 }
 
 function onAutoToggle(ev: CustomEvent<{ checked: boolean }>): void {
   if (!props.room || props.autoSuppressionAll) return;
-  props.room.autoSuppression = !!ev.detail.checked;
+  emit('update', { autoSuppression: !!ev.detail.checked });
 }
 
 function onDeleteClick(): void {
@@ -523,7 +561,7 @@ function onDeleteClick(): void {
 }
 
 .sheet-done-btn {
-  min-height: 44px;
+  min-height: var(--app-control-height);
   padding: 0 12px;
   border: 0;
   border-radius: var(--app-radius);

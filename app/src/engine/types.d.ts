@@ -354,7 +354,10 @@ export interface FireEngineApi {
   calculate(input: CalcInput, options?: Partial<CalcOptions>): CalcResult;
   methodology(options?: Partial<CalcOptions>, building?: Partial<BuildingData>): string[];
   placement(L: number, W: number, R: number): { points: number; wallPoints: number | null };
-  distanceLimit(category: CategoryId | null, building: Partial<BuildingData>): { m: number; why: string };
+  distanceLimit(
+    category: CategoryId | null,
+    building: Partial<BuildingData>,
+  ): { m: number; why: string };
   toNumber(v: unknown): number;
   countOf(r: Partial<RoomData> & { units?: unknown }): number;
   rowKeyFor(category: CategoryId | null, classes: FireClass[]): string;
@@ -584,7 +587,11 @@ export interface FirePlanApi {
   kindsOf(scenes: (FloorScene | null | undefined)[]): SignType[];
   audit(input: CalcInput, result: CalcResult): AuditResult;
   schemes(input: CalcInput, result: CalcResult, au: AuditResult): unknown[];
-  svg(sc: FloorScene, width: number, maxHeight: number): { svg: string; width: number; height: number };
+  svg(
+    sc: FloorScene,
+    width: number,
+    maxHeight: number,
+  ): { svg: string; width: number; height: number };
   legendSvg(
     kinds: SignType[],
     extra: { draw: string; text: string }[],
@@ -643,51 +650,4 @@ export interface FireVisionApi {
   scaleFromArea(rooms: unknown[], areaM2: number): number;
   roundAreas(rooms: unknown[], scale: number): number[];
   looksLikeCorridor(room: unknown, scale: number): boolean;
-}
-
-// ---------- Объявления UMD-модулей ----------
-
-declare module '../../../js/norms.js' {
-  const api: FireNormsApi;
-  export default api;
-}
-
-declare module '../../../js/engine.js' {
-  const api: FireEngineApi;
-  export default api;
-}
-
-declare module '../../../js/presets.js' {
-  const api: FirePresetsApi;
-  export default api;
-}
-
-declare module '../../../js/signs.js' {
-  const api: FireSignsApi;
-  export default api;
-}
-
-declare module '../../../js/plan.js' {
-  const api: FirePlanApi;
-  export default api;
-}
-
-declare module '../../../js/library.js' {
-  const api: LibraryDoc[];
-  export default api;
-}
-
-declare module '../../../js/report.js' {
-  const api: FireReportApi;
-  export default api;
-}
-
-declare module '../../../js/share.js' {
-  const api: FireShareApi;
-  export default api;
-}
-
-declare module '../../../js/vision.js' {
-  const api: FireVisionApi;
-  export default api;
 }
