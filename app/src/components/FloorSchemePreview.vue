@@ -1,9 +1,6 @@
 <template>
   <div class="scheme-wrap">
-    <div class="notice-box" data-testid="scheme-phase-notice">
-      <strong>{{ t('floor.schemePhaseNoticeTitle') }}</strong>
-      <span class="muted-text">{{ t('floor.schemePhaseNotice') }}</span>
-    </div>
+    <h3 class="section-heading" data-testid="scheme-caption">{{ t('floor.schemeReadonly') }}</h3>
 
     <div v-if="!scene.rects.length" class="empty-state">
       <p class="empty-state__text">{{ t('floor.schemeEmpty') }}</p>
@@ -11,7 +8,6 @@
 
     <div v-else class="scheme-card">
       <div class="scheme-meta">
-        <span>{{ t('floor.schemeReadonly') }}</span>
         <span v-if="scene.limits" class="muted-text">
           {{ t('floor.schemeLimits', { limits: scene.limits }) }}
         </span>
@@ -194,7 +190,7 @@ function renderMarkSvg(mark: ResolvedMark): string {
   gap: 8px;
   padding: 12px 16px;
   border-bottom: 1px solid var(--app-border-subtle);
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 500;
 }
 

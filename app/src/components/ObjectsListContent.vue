@@ -46,16 +46,18 @@
           <span class="object-item__verdict">
             <span
               v-if="item.verdict.status === 'ok'"
-              class="status-pill status-pill--ok"
+              class="status-flag status-flag--ok"
               data-testid="object-verdict-ok"
             >
+              <AppIcon name="check_circle" :size="18" />
               {{ t('objects.verdictOk') }}
             </span>
             <span
               v-else-if="item.verdict.status === 'bad'"
-              class="status-pill status-pill--bad"
+              class="status-flag status-flag--bad"
               data-testid="object-verdict-bad"
             >
+              <AppIcon name="error" :size="18" />
               {{ t('objects.verdictViolations', { count: item.verdict.violationCount }) }}
             </span>
             <span v-else class="muted-text">
@@ -66,7 +68,7 @@
 
         <button
           type="button"
-          class="icon-btn icon-btn--danger"
+          class="icon-btn"
           :aria-label="
             t('objects.deleteAria', { name: item.obj.building.name || t('common.unnamed') })
           "
@@ -222,7 +224,7 @@ function onDelete(id: string): void {
 }
 
 .examples-heading {
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
   color: var(--app-ink-secondary);
 }

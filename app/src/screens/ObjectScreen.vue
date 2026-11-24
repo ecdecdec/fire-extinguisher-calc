@@ -135,7 +135,7 @@
                   <button
                     v-if="obj.floors.length > 1"
                     type="button"
-                    class="icon-btn icon-btn--danger"
+                    class="icon-btn"
                     :aria-label="t('object.deleteFloor') + ': ' + floor.name"
                     :data-testid="'floor-delete-' + idx"
                     @click.stop="onDeleteFloor(floor.id)"
@@ -366,7 +366,7 @@ function openResult(): void {
 }
 
 .floor-item__need {
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
   color: var(--app-ink);
 }
@@ -396,7 +396,7 @@ function openResult(): void {
 }
 
 .footer-cta__summary {
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
   color: var(--app-ink);
   text-align: center;

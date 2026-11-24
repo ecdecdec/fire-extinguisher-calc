@@ -16,7 +16,7 @@
     "app:build": "vite build",
     "app:preview": "vite preview",
     "lint": "eslint .",
-    "format": "prettier --write \"app/src/**/*.{ts,vue,css,json}\" \"app/e2e/**/*.ts\" eslint.config.js vite.config.ts playwright.config.ts",
+    "format": "prettier --write \"app/src/**/*.{ts,vue,css,json}\" \"app/e2e/**/*.ts\" eslint.config.mjs vite.config.mts playwright.config.mts",
     "typecheck": "vue-tsc --noEmit -p tsconfig.json",
     "test:unit": "vitest run",
     "test:e2e": "playwright test",

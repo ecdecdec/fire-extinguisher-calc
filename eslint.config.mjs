@@ -29,7 +29,7 @@ export default tseslint.config(
   ...tseslint.configs.recommended,
   ...pluginVue.configs['flat/recommended'],
   {
-    files: ['app/src/**/*.{ts,vue}', 'app/e2e/**/*.ts', 'vite.config.ts', 'playwright.config.ts'],
+    files: ['app/src/**/*.{ts,vue}', 'app/e2e/**/*.ts', 'vite.config.mts', 'playwright.config.mts'],
     languageOptions: {
       ecmaVersion: 2020,
       sourceType: 'module',

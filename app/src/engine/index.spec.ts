@@ -1,7 +1,7 @@
 import { createRequire } from 'node:module';
 import { describe, expect, it } from 'vitest';
 import { calculateObject, engine, parseDecimalInput, presets } from './index';
-import { adoptObject } from '@/stores/inspection';
+import { adoptObject } from '@/stores/adopt';
 
 const nodeRequire = createRequire(import.meta.url);
 const rawEngine = nodeRequire('../../../js/engine.js');
@@ -22,6 +22,35 @@ describe('обёртка расчётного ядра (engine)', () => {
       expect(wrappedResult.totals).toEqual(rawResult.totals);
       expect(wrappedResult.summary).toEqual(rawResult.summary);
       expect(wrappedResult.check).toEqual(rawResult.check);
+    }
+  });
+
+  it('фиксирует ожидаемые итоги каждого примера (числа получены из js/engine.js)', () => {
+    const expected: Record<string, { totals: [string, number][]; portable: number }> = {
+      business: {
+        totals: [
+          ['ОП-5', 6],
+          ['ОУ-3', 1],
+        ],
+        portable: 7,
+      },
+      factory: {
+        totals: [
+          ['ОП-5', 19],
+          ['ОУ-2', 3],
+          ['ОП-10', 2],
+          ['ОУ-3', 1],
+          ['ОП-100', 5],
+        ],
+        portable: 25,
+      },
+    };
+    expect(Object.keys(presets.EXAMPLES).sort()).toEqual(Object.keys(expected).sort());
+    for (const key of Object.keys(expected)) {
+      const adopted = adoptObject(presets.EXAMPLES[key].build(), false);
+      const res = calculateObject(adopted, engine.DEFAULT_OPTIONS);
+      expect(res.totals.map((t) => [t.code, t.count])).toEqual(expected[key].totals);
+      expect(res.summary.portable).toBe(expected[key].portable);
     }
   });
 

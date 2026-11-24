@@ -24,7 +24,7 @@
     "app/src/**/*.d.ts",
     "app/src/**/*.vue",
     "app/e2e/**/*.ts",
-    "vite.config.ts",
-    "playwright.config.ts"
+    "vite.config.mts",
+    "playwright.config.mts"
   ]
 }

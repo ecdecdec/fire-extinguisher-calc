@@ -258,7 +258,7 @@ function goBack(): void {
 
 .norm-doc__short {
   flex: 0 0 auto;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
   color: var(--app-ink-secondary);
   min-width: 64px;
@@ -293,7 +293,7 @@ function goBack(): void {
 }
 
 .norm-item__ref {
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
   color: var(--app-ink);
 }

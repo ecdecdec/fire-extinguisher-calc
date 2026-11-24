@@ -312,13 +312,13 @@ function openResult(): void {
 
 <style scoped>
 .quick-heading {
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
   color: var(--app-ink-secondary);
 }
 
 .room-count-text {
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   color: var(--app-ink-secondary);
