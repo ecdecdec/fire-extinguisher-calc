@@ -183,36 +183,54 @@ function createWindow() {
     if (url.startsWith(ORIGIN)) return;
     event.preventDefault();
   });
+  win.webContents.on('will-redirect', function (event, url) {
+    if (url.startsWith(ORIGIN)) return;
+    event.preventDefault();
+  });
   win.loadURL(ORIGIN + 'index.html');
 }
 
-// Сохранение файла (PDF) через окно «Сохранить как». Ответ странице: { saved, path }.
+// Сохранение файла (PDF, JSON) через окно «Сохранить как». Ответ странице: { saved, path, error }.
 function handleFiles() {
-  const fromApp = function (event) { return !event.senderFrame || String(event.senderFrame.url).startsWith(ORIGIN); };
+  // Вызов принимается только от главного окна и только со страницы приложения; нет данных об отправителе: отказ.
+  const fromApp = function (event) {
+    if (!event || !event.senderFrame || !event.sender || !win || win.isDestroyed()) return false;
+    if (event.sender !== win.webContents) return false;
+    return String(event.senderFrame.url || '').startsWith(ORIGIN);
+  };
   ipcMain.handle('firecalc:save-file', async function (event, name, base64) {
-    if (!fromApp(event) || typeof base64 !== 'string' || base64.length > 80 * 1024 * 1024) return { saved: false };
-    const safe = String(name || 'file').replace(/[\\/:*?"<>|]+/g, '_').slice(0, 150) || 'file';
+    if (!fromApp(event)) return { saved: false, error: 'Источник вызова не разрешён' };
+    if (typeof base64 !== 'string' || base64.length > 80 * 1024 * 1024) return { saved: false, error: 'Недопустимые данные' };
+    // без разделителей путей, управляющих и зарезервированных символов Windows
+    const safe = String(name || 'file').replace(/[\x00-\x1f\\/:*?"<>|]+/g, '_').replace(/^[\s.]+|[\s.]+$/g, '').slice(0, 150);
     const pdf = /\.pdf$/i.test(safe);
-    const r = await dialog.showSaveDialog(win, {
-      title: 'Сохранить файл',
-      defaultPath: path.join(app.getPath('documents'), safe),
-      filters: pdf ? [{ name: 'Документ PDF', extensions: ['pdf'] }] : []
-    });
-    if (r.canceled || !r.filePath) return { saved: false };
-    await fs.promises.writeFile(r.filePath, Buffer.from(base64, 'base64'));
-    saved.add(r.filePath);
-    return { saved: true, path: r.filePath };
+    const json = /\.json$/i.test(safe);
+    if (!pdf && !json) return { saved: false, error: 'Разрешены только файлы .pdf и .json' };
+    try {
+      const r = await dialog.showSaveDialog(win, {
+        title: 'Сохранить файл',
+        defaultPath: path.join(app.getPath('documents'), safe),
+        filters: [pdf ? { name: 'Документ PDF', extensions: ['pdf'] } : { name: 'Файл JSON', extensions: ['json'] }]
+      });
+      if (r.canceled || !r.filePath) return { saved: false };
+      await fs.promises.writeFile(r.filePath, Buffer.from(base64, 'base64'));
+      saved.add(r.filePath);
+      return { saved: true, path: r.filePath };
+    } catch (e) {
+      return { saved: false, error: String((e && e.message) || e) };
+    }
   });
   // Печать страницы через системное окно печати (страница вызывает firecalcDesktop.print())
   ipcMain.handle('firecalc:print', function (event) {
-    if (!fromApp(event) || !event.sender || event.sender.isDestroyed()) return Promise.resolve(false);
+    if (!fromApp(event) || event.sender.isDestroyed()) return Promise.resolve(false);
     return new Promise(function (resolve) {
       event.sender.print({ silent: false, printBackground: true }, function (ok) { resolve(!!ok); });
     });
   });
+  // Открыть можно только PDF, сохранённый в этом сеансе
   ipcMain.handle('firecalc:open-file', async function (event, filePath) {
-    if (!fromApp(event) || !saved.has(filePath)) return false;
-    return (await shell.openPath(filePath)) === '';
+    if (!fromApp(event) || typeof filePath !== 'string' || !saved.has(filePath) || !/\.pdf$/i.test(filePath)) return false;
+    try { return (await shell.openPath(filePath)) === ''; } catch (e) { return false; }
   });
 }
 

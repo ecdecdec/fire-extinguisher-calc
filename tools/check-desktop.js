@@ -9,10 +9,15 @@
 //   - шрифты загружаются и формирование PDF работает при действующей CSP;
 //   - переносная папка данных появляется в PORTABLE_EXECUTABLE_DIR (и window-state.json сохраняется);
 //   - без FIRECALC_ALLOW_DEBUG ключ --remote-debugging-port отклоняется и порт не открывается;
-//   - предохранитель RunAsNode не позволяет запустить EXE как обычный Node.js.
+//   - предохранитель RunAsNode не позволяет запустить EXE как обычный Node.js;
+//   - сохранение файла не .pdf и не .json отклоняется, открыть несохранённый файл нельзя.
+//
+// Каждое ожидание ограничено по времени, общий предел работы 180 с, дочерние процессы завершаются
+// в любом случае. Если приложение уже запущено, проверка не начинается (одиночный запуск не даст
+// открыть второй экземпляр).
 //
 //   node tools/check-desktop.js
-const { spawn } = require('node:child_process');
+const { spawn, spawnSync } = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -26,6 +31,46 @@ const EXE = path.join(WORK, 'dist-desktop', 'win-unpacked', 'Ognetushiteli.exe')
 const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
 
 const sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+
+// Все запущенные процессы приложения: завершаются при любом исходе.
+const spawned = [];
+function launch(args, opts) {
+  const child = spawn(EXE, args, opts);
+  spawned.push(child);
+  return child;
+}
+
+// Ждём, пока процессы приложения действительно исчезнут (на загруженном компьютере это занимает время).
+function waitGone(ms) {
+  const end = Date.now() + ms;
+  while (Date.now() < end && appRunning()) spawnSync('ping', ['-n', '2', '127.0.0.1'], { stdio: 'ignore' });
+}
+
+function killAll() {
+  spawned.forEach(function (c) {
+    if (c.pid && c.exitCode === null) {
+      try { spawnSync('taskkill', ['/PID', String(c.pid), '/T', '/F'], { stdio: 'ignore', timeout: 10000 }); } catch (e) { /* игнорируем */ }
+    }
+  });
+}
+
+// Ограничение любого ожидания: по истечении срока ошибка с понятным сообщением.
+function within(promise, ms, what) {
+  return new Promise(function (resolve, reject) {
+    const t = setTimeout(function () { reject(new Error('превышено время ожидания (' + Math.round(ms / 1000) + ' с): ' + what)); }, ms);
+    promise.then(function (v) { clearTimeout(t); resolve(v); }, function (e) { clearTimeout(t); reject(e); });
+  });
+}
+
+// HTTP-запрос к порту отладки с коротким сроком: порт может принять соединение и не ответить.
+function httpGet(url, ms) {
+  return fetch(url, { signal: AbortSignal.timeout(ms || 2000) });
+}
+
+function appRunning() {
+  const r = spawnSync('tasklist', ['/FI', 'IMAGENAME eq Ognetushiteli.exe', '/FO', 'CSV', '/NH'], { encoding: 'utf8', timeout: 15000 });
+  return /Ognetushiteli\.exe/i.test(r.stdout || '');
+}
 
 let failed = 0;
 function ok(name, cond, detail) {
@@ -56,7 +101,7 @@ async function waitForPageTarget(port, timeoutMs) {
   const end = Date.now() + (timeoutMs || 25000);
   while (Date.now() < end) {
     try {
-      const r = await fetch('http://127.0.0.1:' + port + '/json/list');
+      const r = await httpGet('http://127.0.0.1:' + port + '/json/list');
       if (r.ok) {
         const list = await r.json();
         const page = list.find(function (t) { return t.type === 'page' && t.webSocketDebuggerUrl && /^app:\/\/firecalc\//.test(t.url || ''); });
@@ -70,7 +115,7 @@ async function waitForPageTarget(port, timeoutMs) {
 
 async function connectTarget(wsUrl) {
   const ws = new WebSocket(wsUrl);
-  await new Promise(function (res, rej) { ws.onopen = res; ws.onerror = rej; });
+  await within(new Promise(function (res, rej) { ws.onopen = res; ws.onerror = function () { rej(new Error('ошибка соединения DevTools')); }; }), 10000, 'подключение к DevTools');
   let seq = 0;
   const waiting = new Map();
   const handlers = {};
@@ -89,7 +134,7 @@ async function connectTarget(wsUrl) {
     send: function (method, params) {
       const id = ++seq;
       ws.send(JSON.stringify({ id: id, method: method, params: params || {} }));
-      return new Promise(function (res, rej) { waiting.set(id, { res: res, rej: rej }); });
+      return within(new Promise(function (res, rej) { waiting.set(id, { res: res, rej: rej }); }), 45000, 'ответ DevTools на ' + method);
     },
     on: function (event, fn) { (handlers[event] = handlers[event] || []).push(fn); },
     eval: async function (expr) {
@@ -109,8 +154,8 @@ async function connectTarget(wsUrl) {
     },
     close: function () { try { ws.close(); } catch (e) { /* уже закрыто */ } }
   };
-  await c.send('Page.enable');
-  await c.send('Runtime.enable');
+  // Page.enable не нужен; иногда на медленном запуске ответа нет: тогда connectPage подключается заново
+  await within(c.send('Runtime.enable'), 12000, 'Runtime.enable');
   return c;
 }
 
@@ -135,10 +180,10 @@ async function runWithDebug(portableDir) {
     FIRECALC_ALLOW_DEBUG: '1',
     PORTABLE_EXECUTABLE_DIR: portableDir
   });
-  const child = spawn(EXE, ['--remote-debugging-port=' + port], { env: env, stdio: 'ignore' });
+  const child = launch(['--remote-debugging-port=' + port], { env: env, stdio: 'ignore' });
   let c = null;
   try {
-    c = await connectPage(port, 30000);
+    c = await connectPage(port, 60000);
     const errors = [];
     c.on('Runtime.exceptionThrown', function (p) {
       errors.push((p.exceptionDetails.exception && p.exceptionDetails.exception.description) || p.exceptionDetails.text);
@@ -173,6 +218,12 @@ async function runWithDebug(portableDir) {
     const pdfCheck = await c.eval("(async function () { await document.fonts.ready; const loadedFonts = Array.from(document.fonts).filter(function (f) { return f.status === 'loaded'; }).length; const loadScript = function (src) { return new Promise(function (res, rej) { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s); }); }; if (!window.pdfMake) await loadScript('vendor/pdfmake.min.js'); if (!window.pdfMake.vfs) await loadScript('vendor/vfs_report.js'); const b64 = await new Promise(function (res, rej) { try { window.pdfMake.createPdf({ defaultStyle: { font: 'Tinos' }, content: ['Проверка PDF'] }, null, window.FireReport.FONTS).getBase64(res); } catch (e) { rej(e); } }); return { loadedFonts: loadedFonts, pdfLen: b64 ? b64.length : 0, isPdf: b64 && atob(b64.slice(0, 8)).indexOf('%PDF-') === 0 }; })()");
     ok('шрифты загружены и PDF формируется при действующей CSP', pdfCheck.loadedFonts > 0 && pdfCheck.isPdf && pdfCheck.pdfLen > 200, JSON.stringify(pdfCheck));
 
+    // Правила обмена с главным процессом: чужие расширения и несохранённые файлы отклоняются без окон
+    const ipc = await c.eval("(async function () { const a = await window.firecalcDesktop.saveFile('x.bat', 'AA=='); const b = await window.firecalcDesktop.saveFile('..//..//x.txt', 'AA=='); const o1 = await window.firecalcDesktop.openFile('C://Windows//notepad.exe'); const o2 = await window.firecalcDesktop.openFile('C://no-such//unsaved.pdf'); return { a: a, b: b, o1: o1, o2: o2 }; })()");
+    ok('сохранение x.bat отклонено', ipc.a && ipc.a.saved === false && !!ipc.a.error, JSON.stringify(ipc.a));
+    ok('сохранение файла с чужим расширением (.txt) отклонено', ipc.b && ipc.b.saved === false && !!ipc.b.error, JSON.stringify(ipc.b));
+    ok('открытие несохранённого файла отклонено (исполняемый и PDF)', ipc.o1 === false && ipc.o2 === false, JSON.stringify([ipc.o1, ipc.o2]));
+
     // Папка данных переносной версии рядом с EXE (PORTABLE_EXECUTABLE_DIR)
     const dataDir = path.join(portableDir, 'Огнетушители-данные');
     ok('папка данных переносной версии создана в PORTABLE_EXECUTABLE_DIR', fs.existsSync(dataDir), dataDir);
@@ -180,13 +231,19 @@ async function runWithDebug(portableDir) {
     ok('на странице нет неперехваченных ошибок', errors.length === 0, errors.join(' | '));
 
     // Закрываем окно штатно, чтобы проверить сохранение window-state.json
-    c.eval('window.close()').catch(function () {});
+    // (Browser.close по протоколу DevTools закрывает окна так же, как кнопка закрытия)
     c.close();
     c = null;
+    try {
+      const v = await (await httpGet('http://127.0.0.1:' + port + '/json/version', 3000)).json();
+      const bws = new WebSocket(v.webSocketDebuggerUrl);
+      await within(new Promise(function (res, rej) { bws.onopen = res; bws.onerror = rej; }), 5000, 'подключение к браузеру DevTools');
+      bws.send(JSON.stringify({ id: 1, method: 'Browser.close' }));
+    } catch (e) { /* закроем принудительно ниже */ }
     const waitExit = new Promise(function (res) {
       if (child.exitCode !== null) return res(true);
       child.once('exit', function () { res(true); });
-      setTimeout(function () { res(false); }, 5000);
+      setTimeout(function () { res(false); }, 10000);
     });
     const exitedClean = await waitExit;
     const stateFile = path.join(dataDir, 'window-state.json');
@@ -208,7 +265,7 @@ async function runWithoutDebug(portableDir) {
   const port = 9600 + Math.floor(Math.random() * 90);
   const env = Object.assign({}, process.env, { PORTABLE_EXECUTABLE_DIR: portableDir });
   delete env.FIRECALC_ALLOW_DEBUG;
-  const child = spawn(EXE, ['--remote-debugging-port=' + port], { env: env, stdio: 'ignore' });
+  const child = launch(['--remote-debugging-port=' + port], { env: env, stdio: 'ignore' });
   try {
     let exited = false;
     let exitCode = null;
@@ -218,7 +275,7 @@ async function runWithoutDebug(portableDir) {
     const deadline = Date.now() + 4000;
     while (Date.now() < deadline) {
       try {
-        const r = await fetch('http://127.0.0.1:' + port + '/json/version');
+        const r = await httpGet('http://127.0.0.1:' + port + '/json/version');
         if (r.ok) { portOpened = true; break; }
       } catch (e) { /* порт закрыт */ }
       if (exited) break;
@@ -227,7 +284,7 @@ async function runWithoutDebug(portableDir) {
     // Если процесс завершился, ещё раз убедимся, что порт не отвечает
     if (!portOpened) {
       try {
-        const r = await fetch('http://127.0.0.1:' + port + '/json/version');
+        const r = await httpGet('http://127.0.0.1:' + port + '/json/version');
         if (r.ok) portOpened = true;
       } catch (e) { /* порт закрыт */ }
     }
@@ -243,17 +300,19 @@ async function runAsNodeBlocked(portableDir) {
     PORTABLE_EXECUTABLE_DIR: portableDir
   });
   delete env.FIRECALC_ALLOW_DEBUG;
-  // Если RunAsNode включён, Node выполнит -e и выведет маркер.
-  // Если RunAsNode выключен, Electron проигнорирует ELECTRON_RUN_AS_NODE и завершится из-за --remote-debugging-port=0.
-  const child = spawn(EXE, ['--remote-debugging-port=0', '-e', 'process.stdout.write("RUN_AS_NODE_ACTIVE"); process.exit(0);'], { env: env, stdio: ['ignore', 'pipe', 'pipe'] });
+  // Если RunAsNode включён, EXE работает как Node.js: печатает NODE_OK и сразу завершается.
+  // Если выключен, Electron игнорирует переменную и запускается как приложение: маркера нет, процесс остаётся жить.
+  const child = launch(['-e', "console.log('NODE_OK')"], { env: env, stdio: ['ignore', 'pipe', 'pipe'] });
   let out = '';
   child.stdout.on('data', function (d) { out += d.toString('utf8'); });
+  child.stderr.on('data', function (d) { out += d.toString('utf8'); });
   try {
     const done = await new Promise(function (res) {
       child.once('exit', function (code) { res({ exited: true, code: code }); });
       setTimeout(function () { res({ exited: false, code: null }); }, 5000);
     });
-    ok('предохранитель RunAsNode запрещает запуск EXE как Node.js', done.exited && out.indexOf('RUN_AS_NODE_ACTIVE') < 0, 'exited=' + done.exited + ', code=' + done.code + ', out=' + JSON.stringify(out));
+    ok('RunAsNode выключен: EXE не выполняет код Node.js (нет NODE_OK)', out.indexOf('NODE_OK') < 0, JSON.stringify(out));
+    ok('RunAsNode выключен: процесс запустился как приложение, а не завершился как Node.js', !done.exited, 'exited=' + done.exited + ', code=' + done.code);
   } finally {
     await killProc(child);
   }
@@ -268,6 +327,15 @@ async function runAsNodeBlocked(portableDir) {
     console.error('Не найден файл приложения: ' + EXE + '\nСначала соберите приложение: node tools/native.js windows');
     process.exit(1);
   }
+  if (appRunning()) {
+    console.error('Приложение Ognetushiteli.exe уже запущено: закройте его (или завершите процесс) и повторите проверку.');
+    process.exit(1);
+  }
+  const watchdog = setTimeout(function () {
+    console.log('FAIL  общий предел времени проверки (180 с) исчерпан');
+    killAll();
+    process.exit(1);
+  }, 180000);
   const dir1 = fs.mkdtempSync(path.join(os.tmpdir(), 'firecalc-desk1-'));
   const dir2 = fs.mkdtempSync(path.join(os.tmpdir(), 'firecalc-desk2-'));
   const dir3 = fs.mkdtempSync(path.join(os.tmpdir(), 'firecalc-desk3-'));
@@ -279,6 +347,9 @@ async function runAsNodeBlocked(portableDir) {
     failed += 1;
     console.log('FAIL  ' + e.message);
   } finally {
+    clearTimeout(watchdog);
+    killAll();
+    waitGone(15000);
     [dir1, dir2, dir3].forEach(function (d) {
       try { fs.rmSync(d, { recursive: true, force: true }); } catch (e) { /* файлы ещё освобождаются */ }
     });
