@@ -13,10 +13,6 @@ export function registerBackOverlay(handler: CloseHandler): () => void {
   };
 }
 
-export function hasOpenOverlay(): boolean {
-  return handlers.length > 0;
-}
-
 // Вызывает верхний обработчик закрытия. Возвращает true, если панель была закрыта.
 export function handleOverlayEscape(): boolean {
   for (let i = handlers.length - 1; i >= 0; i -= 1) {

@@ -7,11 +7,11 @@
 ```text
 js/*.js (UMD-ядро расчёта и норм, без изменений)
         |
-        v  (firecalcUmdPlugin в vite.config.ts)
+        v  (firecalcUmdPlugin в vite.config.mts)
 app/src/engine/ (типизированная обёртка: types.d.ts, index.ts)
         |
         v
-app/src/stores/ (Pinia: inspection.ts, toast.ts)  <-->  localStorage (firecalc.store.v2)
+app/src/stores/ (Pinia: inspection.ts, toast.ts; adopt.ts приводит данные к рабочему виду)  <-->  localStorage (firecalc.store.v2)
         |
         v
 app/src/screens/ + app/src/components/ + app/src/i18n/ (Ionic Vue UI, ru/kk)

@@ -81,7 +81,7 @@ ion-segment {
 ion-segment-button {
   min-height: var(--app-control-height);
   min-width: 0;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 500;
   --padding-start: 6px;
   --padding-end: 6px;
@@ -96,7 +96,7 @@ ion-segment-button {
 
 @media (max-width: 480px) {
   ion-segment-button {
-    font-size: 13px;
+    font-size: 14px;
     --padding-start: 4px;
     --padding-end: 4px;
   }
@@ -110,13 +110,13 @@ ion-segment-button {
 }
 
 .app-field__label {
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 500;
   color: var(--app-ink-secondary);
 }
 
 .app-field__hint {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--app-ink-secondary);
 }
 
@@ -173,8 +173,8 @@ ion-segment-button {
 
 .muted-text {
   color: var(--app-ink-secondary);
-  font-size: 14px;
-  line-height: 20px;
+  font-size: 15px;
+  line-height: 22px;
 }
 
 /* Карточки и списки без лишних теней */
@@ -247,7 +247,7 @@ ion-segment-button {
 }
 
 .app-row__meta {
-  font-size: 14px;
+  font-size: 15px;
   color: var(--app-ink-secondary);
   line-height: 20px;
 }
@@ -260,35 +260,27 @@ ion-segment-button {
 }
 
 /* Статус соответствия (единственные цветные маркеры: зелёный и красный) */
-.status-text--ok {
-  color: var(--app-green-ink);
-  font-weight: 600;
-}
-
 .status-text--bad {
   color: var(--app-red-ink);
   font-weight: 600;
 }
 
-.status-pill {
+/* Статус объекта: цвет только у текста и значка, без заливки */
+.status-flag {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 2px 8px;
-  border-radius: 4px;
-  font-size: 13px;
+  gap: 6px;
+  font-size: 15px;
   font-weight: 600;
   line-height: 20px;
 }
 
-.status-pill--ok {
-  background: var(--app-green);
-  color: #ffffff;
+.status-flag--ok {
+  color: var(--app-green-ink);
 }
 
-.status-pill--bad {
-  background: var(--app-red);
-  color: #ffffff;
+.status-flag--bad {
+  color: var(--app-red-ink);
 }
 
 /* Чипы быстрого добавления и классов пожара */
@@ -356,16 +348,6 @@ ion-segment-button {
 .icon-btn--bordered {
   border-color: var(--app-border);
   background: var(--app-surface-elevated);
-}
-
-.icon-btn--danger {
-  color: var(--app-ink-secondary);
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .icon-btn--danger:hover {
-    color: var(--app-red);
-  }
 }
 
 .icon-btn:disabled {
@@ -474,7 +456,7 @@ ion-segment-button {
   color: inherit;
   min-height: 44px;
   padding: 4px 12px;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
   cursor: pointer;
   flex: 0 0 auto;
@@ -549,26 +531,4 @@ ion-split-pane {
   display: flex;
   flex-direction: column;
   gap: 6px;
-}
-
-.notice-box--ok {
-  border-color: var(--app-green);
-  background: var(--app-green-bg);
-}
-
-.notice-box--bad {
-  border-color: var(--app-red);
-  background: var(--app-red-bg);
-}
-
-@media (prefers-color-scheme: dark) {
-  .notice-box--ok {
-    background: var(--app-green-bg);
-    color: #ffffff;
-  }
-
-  .notice-box--bad {
-    background: var(--app-red-bg);
-    color: #ffffff;
-  }
 }

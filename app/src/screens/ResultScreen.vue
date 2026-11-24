@@ -27,7 +27,7 @@
           </ion-button>
         </div>
 
-        <ResultPanel v-else :object-id="obj.id" :show-report-button="true" />
+        <ResultPanel v-else :object-id="obj.id" />
       </div>
     </ion-content>
   </ion-page>

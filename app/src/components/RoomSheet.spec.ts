@@ -4,7 +4,7 @@ import { createPinia, setActivePinia } from 'pinia';
 import { reactive } from 'vue';
 import RoomSheet from './RoomSheet.vue';
 import { createAppI18n } from '@/i18n';
-import { newRoom } from '@/stores/inspection';
+import { newRoom } from '@/stores/adopt';
 import type { BuildingKind, RoomData } from '@/engine';
 
 function mountSheet(room: RoomData, buildingKind: BuildingKind = 'public') {

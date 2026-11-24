@@ -1,12 +1,13 @@
+import { nextTick } from 'vue';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
 import {
   OLD_STORE_KEY_BASE,
   STORE_KEY_BASE,
-  adoptObject,
   loadFromStorage,
   useInspectionStore,
 } from './inspection';
+import { adoptObject } from './adopt';
 
 function createMemoryStorage(initial: Record<string, string> = {}): Storage {
   const data = new Map<string, string>(Object.entries(initial));
@@ -40,7 +41,7 @@ describe('хранилище объектов (Pinia + localStorage)', () => {
 
   afterEach(() => {
     const store = useInspectionStore();
-    store.detachPersistenceListeners();
+    store.$dispose();
     vi.useRealTimers();
     vi.restoreAllMocks();
   });
@@ -128,7 +129,6 @@ describe('хранилище объектов (Pinia + localStorage)', () => {
     expect(store.options.rounding).toBe('block');
     expect(store.locale).toBe('kk');
     expect(store.profile.name).toBe('Сериков А. Б.');
-    expect(store.hasPendingSave()).toBe(false);
   });
 
   it('переносит старый формат firecalc.state.v1, поле units у гаражей и неизвестные назначения', () => {
@@ -194,45 +194,80 @@ describe('хранилище объектов (Pinia + localStorage)', () => {
     expect(storage.getItem(STORE_KEY_BASE + '.bad')).toBe('{broken json');
   });
 
-  it('откладывает сохранение на 250 мс и сбрасывает буфер на visibilitychange и pagehide', () => {
+  it('откладывает сохранение на 250 мс и сбрасывает буфер на visibilitychange и pagehide', async () => {
     const storage = createMemoryStorage();
     const store = useInspectionStore();
     store.init(storage);
 
     const created = store.createObject();
     created.building.name = 'Объект 1';
+    await nextTick();
 
-    expect(store.hasPendingSave()).toBe(true);
     expect(storage.getItem(STORE_KEY_BASE)).toBeNull();
 
     vi.advanceTimersByTime(249);
     expect(storage.getItem(STORE_KEY_BASE)).toBeNull();
 
     vi.advanceTimersByTime(1);
-    expect(store.hasPendingSave()).toBe(false);
     const saved1 = JSON.parse(storage.getItem(STORE_KEY_BASE) || '{}');
     expect(saved1.version).toBe(2);
     expect(saved1.objects[0].building.name).toBe('Объект 1');
 
     // Сброс на visibilitychange (hidden) до истечения таймера
     created.building.name = 'Объект после сворачивания';
-    expect(store.hasPendingSave()).toBe(true);
+    await nextTick();
+    expect(JSON.parse(storage.getItem(STORE_KEY_BASE) || '{}').objects[0].building.name).toBe(
+      'Объект 1',
+    );
     Object.defineProperty(document, 'visibilityState', {
       configurable: true,
       value: 'hidden',
     });
     document.dispatchEvent(new Event('visibilitychange'));
-    expect(store.hasPendingSave()).toBe(false);
     const saved2 = JSON.parse(storage.getItem(STORE_KEY_BASE) || '{}');
     expect(saved2.objects[0].building.name).toBe('Объект после сворачивания');
 
     // Сброс на pagehide до истечения таймера
     created.building.address = 'г. Алматы, ул. Сатпаева, 10';
-    expect(store.hasPendingSave()).toBe(true);
+    await nextTick();
     window.dispatchEvent(new Event('pagehide'));
-    expect(store.hasPendingSave()).toBe(false);
     const saved3 = JSON.parse(storage.getItem(STORE_KEY_BASE) || '{}');
     expect(saved3.objects[0].building.address).toBe('г. Алматы, ул. Сатпаева, 10');
+  });
+
+  it('при пустом списке объектов в новом ключе читает старый ключ v1, как js/app.js', () => {
+    const storage = createMemoryStorage({
+      [STORE_KEY_BASE]: JSON.stringify({
+        version: 2,
+        objects: [],
+        currentId: '',
+        ui: { locale: 'kk' },
+      }),
+      [OLD_STORE_KEY_BASE]: JSON.stringify({ building: { name: 'Из старого ключа' }, floors: [] }),
+    });
+    const loaded = loadFromStorage(storage);
+    expect(loaded).not.toBeNull();
+    expect(loaded!.objects).toHaveLength(1);
+    expect(loaded!.objects[0].building.name).toBe('Из старого ключа');
+    expect(loaded!.ui.locale).toBe('kk');
+  });
+
+  it('пустой список объектов без старого ключа сохраняет язык и профиль', () => {
+    const storage = createMemoryStorage({
+      [STORE_KEY_BASE]: JSON.stringify({ version: 2, objects: [], ui: { locale: 'kk' } }),
+    });
+    const loaded = loadFromStorage(storage);
+    expect(loaded).not.toBeNull();
+    expect(loaded!.objects).toHaveLength(0);
+    expect(loaded!.ui.locale).toBe('kk');
+  });
+
+  it('геттер profile не меняет состояние, даже если профиля нет', () => {
+    const store = useInspectionStore();
+    store.init(createMemoryStorage());
+    (store.ui as unknown as { profile?: unknown }).profile = undefined;
+    expect(store.profile.name).toBe('');
+    expect((store.ui as unknown as { profile?: unknown }).profile).toBeUndefined();
   });
 
   it('устанавливает постоянную ошибку при сбое записи в хранилище', () => {

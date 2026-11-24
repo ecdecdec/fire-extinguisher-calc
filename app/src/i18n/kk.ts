@@ -1,5 +1,5 @@
 // Казахская локализация (kk): структура ключей идентична ru.ts.
-// TODO (перевод): значения скопированы из ru.ts для фазы A.
+// TODO (перевод): значения скопированы из ru.ts для первого выпуска.
 // Официальный перевод интерфейса и терминов ДЧС РК выполняется по текстам adilet.zan.kz
 // с проверкой носителем языка (docs/style.md, docs/plan.md п. 4.3 и Е4).
 
@@ -107,12 +107,9 @@ const kk: MessageSchema = {
     roomCategoryShort: 'Кат. {cat}',
     roomSensitiveShort: 'Электроника',
     roomAutoShort: 'АУПТ',
-    schemePhaseNoticeTitle: 'Редактор схемы появится на следующем этапе',
-    schemePhaseNotice:
-      'Расстановка знаков на схеме и распознавание плана по фото будут добавлены в фазе B. Ниже показана геометрия помещений этажа в режиме просмотра.',
     schemeEmpty: 'Укажите площадь помещений, чтобы увидеть их расположение на схеме.',
     schemeLimits: 'Предельное расстояние: {limits}',
-    schemeReadonly: 'Режим просмотра',
+    schemeReadonly: 'Схема этажа: просмотр',
     toResult: 'Перейти к итогу',
     notFoundTitle: 'Этаж не найден',
     notFoundText: 'Вернитесь к объекту и выберите этаж.',
@@ -204,8 +201,6 @@ const kk: MessageSchema = {
     unitCategory: 'категория {category}',
     unitClassOne: 'класс {classes}',
     unitClassMany: 'классы {classes}',
-    generateReport: 'Сформировать отчёт',
-    reportPhaseHint: 'Формирование отчёта в PDF будет доступно на следующем этапе.',
   },
   norms: {
     title: 'Нормы',

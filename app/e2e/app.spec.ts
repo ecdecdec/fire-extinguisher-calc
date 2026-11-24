@@ -26,13 +26,20 @@ async function saveScreenShot(page: Page, projectName: string, fileName: string)
   fs.mkdirSync(dir, { recursive: true });
   // Ждём завершения анимации перехода Ionic (~300 мс), чтобы в кадр не попадал предыдущий экран.
   await page.waitForTimeout(550);
+  // Прокручиваем все области содержимого к началу: снимок всегда от верха страницы.
+  await page.evaluate(() => {
+    document.querySelectorAll('ion-content').forEach((c) => {
+      (c as HTMLElement & { scrollToTop?: (ms: number) => void }).scrollToTop?.(0);
+    });
+  });
+  await page.waitForTimeout(100);
   await page.screenshot({
     path: path.join(dir, fileName),
     fullPage: true,
   });
 }
 
-test.describe('приложение 2.0 (фаза A)', () => {
+test.describe('приложение 2.0', () => {
   let externalRequests: string[] = [];
   let pageErrors: string[] = [];
 
@@ -135,6 +142,47 @@ test.describe('приложение 2.0 (фаза A)', () => {
     await expect(resultScope.getByTestId('total-ОУ-3')).toContainText('1');
     await expect(resultScope.getByTestId('result-verdict')).toContainText('Не соответствует');
     await expect(resultScope.getByTestId('result-violations')).toBeVisible();
+  });
+
+  test('объект с достаточным числом огнетушителей: зелёный вердикт «Соответствует»', async ({
+    page,
+  }, info) => {
+    const project = info.project.name;
+    const isPhone = project === 'phone';
+    await page.goto('/');
+
+    await page.getByTestId('new-object-btn').click();
+    await page.getByTestId('object-name-input').fill('Склад готовой продукции');
+    await page.getByTestId('floor-open-0').click();
+    await page.getByTestId('room-row-0').click();
+    await page.getByTestId('room-area-input').fill('30');
+    await page.getByTestId('room-sheet-close').click();
+    await expect(page.getByTestId('room-name-input')).toBeHidden();
+
+    if (!isPhone) {
+      // Окно помещения на компьютере: диалог без ручки нижней панели
+      await page.getByTestId('room-row-0').click();
+      await expect(page.getByTestId('room-name-input')).toBeVisible();
+      await expect(page.locator('ion-modal .modal-handle')).toHaveCount(0);
+      await page.getByTestId('room-sheet-close').click();
+      await expect(page.getByTestId('room-name-input')).toBeHidden();
+    }
+
+    const scope = isPhone ? page.getByTestId('screen-result') : page.getByTestId('screen-floor');
+    if (isPhone) {
+      await page.getByTestId('screen-floor').getByTestId('to-result-btn').click();
+      await expect(scope).toBeVisible();
+    }
+
+    const inc = scope.locator('[data-testid^="fact-op-"][data-testid$="-inc"]');
+    await inc.click();
+    await inc.click();
+    await inc.click();
+
+    const title = scope.getByTestId('result-verdict-title');
+    await expect(title).toHaveText('Соответствует');
+    await expect(title).toHaveCSS('color', 'rgb(0, 131, 81)');
+    await saveScreenShot(page, project, 'result-compliant.png');
   });
 
   test('переключение языка на Қазақша и обратно с сохранением', async ({ page }) => {

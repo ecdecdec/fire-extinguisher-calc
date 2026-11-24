@@ -1,10 +1,11 @@
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
 import vue from '@vitejs/plugin-vue';
 
-const repoRoot = __dirname;
+const repoRoot = path.dirname(fileURLToPath(import.meta.url));
 const jsDir = path.resolve(repoRoot, 'js').replace(/\\/g, '/');
 const pkg = JSON.parse(fs.readFileSync(path.resolve(repoRoot, 'package.json'), 'utf8')) as {
   version: string;
@@ -88,6 +89,37 @@ export default defineConfig({
     emptyOutDir: true,
     target: ['es2019', 'chrome79'],
     sourcemap: false,
+    // Разделение на независимые части: небольшая точка входа, Ionic, Vue с библиотеками
+    // и расчётное ядро лежат в отдельных файлах и кэшируются отдельно.
+    rolldownOptions: {
+      // В пакете @ionic/core не указано sideEffects, поэтому сборщик оставлял в бандле все
+      // компоненты Ionic (datetime, textarea, select и другие, около 800 КБ). Компоненты
+      // регистрируются при первом использовании через defineCustomElement, побочных
+      // эффектов при импорте у них нет.
+      treeshake: {
+        moduleSideEffects: [
+          { test: /@ionic[\\/]core[\\/]components[\\/]/, sideEffects: false },
+          { test: /@ionic[\\/]vue[\\/]dist/, sideEffects: false },
+        ],
+      },
+      output: {
+        codeSplitting: {
+          groups: [
+            { name: 'ionic', test: /node_modules[\\/]@ionic/, priority: 30 },
+            {
+              name: 'vue-vendor',
+              test: /node_modules[\\/](vue|@vue|vue-router|pinia|vue-i18n|@intlify)[\\/]/,
+              priority: 20,
+            },
+            {
+              name: 'engine',
+              test: /[\\/]js[\\/](norms|engine|presets|signs|plan)\.js$/,
+              priority: 10,
+            },
+          ],
+        },
+      },
+    },
   },
   test: {
     environment: 'jsdom',
