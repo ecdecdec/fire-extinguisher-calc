@@ -1,0 +1,238 @@
+{
+ "image": "inbox/63-verdener-dom348infotafel-grundriss.jpg",
+ "model": "Gemini 4 Neon (High)",
+ "date": "2026-12-01",
+ "seconds": 172,
+ "hints": {
+  "sheet": [
+   12,
+   0,
+   1000,
+   983
+  ],
+  "building": [
+   [
+    150,
+    42,
+    676,
+    945
+   ]
+  ],
+  "outside": [
+   {
+    "what": "photo-background",
+    "box": [
+     0,
+     0,
+     14,
+     1000
+    ]
+   },
+   {
+    "what": "photo-background",
+    "box": [
+     0,
+     978,
+     1000,
+     1000
+    ]
+   },
+   {
+    "what": "title",
+    "box": [
+     38,
+     0,
+     120,
+     750
+    ]
+   },
+   {
+    "what": "stamp",
+    "box": [
+     38,
+     750,
+     120,
+     951
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     154,
+     67,
+     353,
+     136
+    ]
+   },
+   {
+    "what": "legend",
+    "box": [
+     208,
+     704,
+     315,
+     895
+    ]
+   },
+   {
+    "what": "dimension",
+    "box": [
+     638,
+     108,
+     675,
+     464
+    ]
+   },
+   {
+    "what": "text",
+    "box": [
+     647,
+     701,
+     673,
+     905
+    ]
+   },
+   {
+    "what": "legend",
+    "box": [
+     696,
+     20,
+     918,
+     415
+    ]
+   },
+   {
+    "what": "legend",
+    "box": [
+     696,
+     495,
+     988,
+     798
+    ]
+   },
+   {
+    "what": "text",
+    "box": [
+     932,
+     19,
+     1000,
+     474
+    ]
+   },
+   {
+    "what": "text",
+    "box": [
+     171,
+     401,
+     194,
+     426
+    ]
+   },
+   {
+    "what": "text",
+    "box": [
+     291,
+     488,
+     316,
+     514
+    ]
+   },
+   {
+    "what": "text",
+    "box": [
+     636,
+     486,
+     661,
+     511
+    ]
+   },
+   {
+    "what": "text",
+    "box": [
+     554,
+     42,
+     578,
+     66
+    ]
+   }
+  ],
+  "rooms": [
+   {
+    "seed": [
+     475,
+     484
+    ],
+    "label": "5, 6, 7, 8, 9, 11, 14, 17, 18",
+    "kind": "hall"
+   },
+   {
+    "seed": [
+     417,
+     125
+    ],
+    "label": "12",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     468,
+     130
+    ],
+    "label": "13",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     558,
+     106
+    ],
+    "label": "16",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     230,
+     453
+    ],
+    "label": "2",
+    "kind": "corridor"
+   },
+   {
+    "seed": [
+     198,
+     522
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     267,
+     500
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     234,
+     638
+    ],
+    "label": "4",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     339,
+     514
+    ],
+    "label": "",
+    "kind": "stair"
+   }
+  ],
+  "printedAreas": false,
+  "wallColor": "dark brown",
+  "wallStyle": "color-fill",
+  "glare": false,
+  "notes": "Historical construction-phase floor plan of Verden Cathedral on a display board where color boundaries mark building eras rather than interior walls, ceiling vault ribs are drawn across open halls, and numbered yellow markers key into a legend below."
+ }
+}

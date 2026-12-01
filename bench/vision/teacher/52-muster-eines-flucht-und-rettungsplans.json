@@ -1,0 +1,261 @@
+{
+ "image": "inbox/52-muster-eines-flucht-und-rettungsplans.png",
+ "model": "Gemini 4 Neon (High)",
+ "date": "2026-12-01",
+ "seconds": 381,
+ "hints": {
+  "sheet": null,
+  "building": [
+   [
+    99,
+    235,
+    900,
+    762
+   ]
+  ],
+  "outside": [
+   {
+    "what": "title",
+    "box": [
+     0,
+     0,
+     71,
+     1000
+    ]
+   },
+   {
+    "what": "title",
+    "box": [
+     929,
+     0,
+     1000,
+     1000
+    ]
+   },
+   {
+    "what": "keymap",
+    "box": [
+     95,
+     17,
+     310,
+     169
+    ]
+   },
+   {
+    "what": "legend",
+    "box": [
+     333,
+     17,
+     633,
+     169
+    ]
+   },
+   {
+    "what": "text",
+    "box": [
+     95,
+     832,
+     310,
+     984
+    ]
+   },
+   {
+    "what": "text",
+    "box": [
+     333,
+     832,
+     548,
+     984
+    ]
+   },
+   {
+    "what": "stamp",
+    "box": [
+     808,
+     831,
+     906,
+     995
+    ]
+   },
+   {
+    "what": "text",
+    "box": [
+     390,
+     260,
+     429,
+     392
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     506,
+     276,
+     529,
+     309
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     389,
+     646,
+     412,
+     679
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     828,
+     565,
+     851,
+     597
+    ]
+   }
+  ],
+  "rooms": [
+   {
+    "seed": [
+     157,
+     428
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     275,
+     425
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     388,
+     426
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     496,
+     431
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     182,
+     573
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     302,
+     583
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     417,
+     595
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     520,
+     711
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     638,
+     679
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     747,
+     649
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     829,
+     340
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     800,
+     421
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     772,
+     500
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     354,
+     505
+    ],
+    "label": "",
+    "kind": "corridor"
+   },
+   {
+    "seed": [
+     645,
+     466
+    ],
+    "label": "",
+    "kind": "corridor"
+   },
+   {
+    "seed": [
+     611,
+     376
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     600,
+     547
+    ],
+    "label": "",
+    "kind": "lift"
+   }
+  ],
+  "printedAreas": false,
+  "wallColor": "dark gray",
+  "wallStyle": "solid-black",
+  "glare": false,
+  "notes": "Clean digital German evacuation plan with lime-green escape corridors divided by a glazed double door, a dark-green open staircase, an angled multi-wing footprint with a revolving entrance door on the lower-left facade, and a blue 'Standort' callout pointer crossing over two left-wing rooms."
+ }
+}

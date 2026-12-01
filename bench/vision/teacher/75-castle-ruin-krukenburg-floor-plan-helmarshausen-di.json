@@ -1,0 +1,117 @@
+{
+ "image": "inbox/75-castle-ruin-krukenburg-floor-plan-helmarshausen-di.jpg",
+ "model": "Gemini 4 Neon (High)",
+ "date": "2026-12-01",
+ "seconds": 156,
+ "hints": {
+  "sheet": null,
+  "building": [
+   [
+    51,
+    97,
+    745,
+    908
+   ]
+  ],
+  "outside": [
+   {
+    "what": "legend",
+    "box": [
+     803,
+     18,
+     995,
+     860
+    ]
+   },
+   {
+    "what": "text",
+    "box": [
+     694,
+     73,
+     737,
+     114
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     640,
+     96,
+     739,
+     165
+    ]
+   }
+  ],
+  "rooms": [
+   {
+    "seed": [
+     111,
+     445
+    ],
+    "label": "9",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     345,
+     189
+    ],
+    "label": "9",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     178,
+     633
+    ],
+    "label": "6",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     349,
+     421
+    ],
+    "label": "2",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     430,
+     480
+    ],
+    "label": "1",
+    "kind": "hall"
+   },
+   {
+    "seed": [
+     454,
+     775
+    ],
+    "label": "8",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     638,
+     825
+    ],
+    "label": "7",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     575,
+     330
+    ],
+    "label": "",
+    "kind": "corridor"
+   }
+  ],
+  "printedAreas": false,
+  "wallColor": "black",
+  "wallStyle": "solid-black",
+  "glare": false,
+  "notes": "Historic castle complex floor plan (Krukenburg) with numbered labels (1-11) explained in a German caption below; the outer curtain wall encloses an open courtyard containing a cruciform chapel with a dashed subterranean crypt outline and a detached round keep."
+ }
+}

@@ -1,0 +1,296 @@
+{
+ "image": "inbox/64-el-gâla-the-evacuation-route-map-on-the-5th-baseme.jpg",
+ "model": "Gemini 4 Neon (High)",
+ "date": "2026-12-01",
+ "seconds": 230,
+ "hints": {
+  "sheet": [
+   409,
+   94,
+   975,
+   868
+  ],
+  "building": [
+   [
+    582,
+    168,
+    889,
+    796
+   ]
+  ],
+  "outside": [
+   {
+    "what": "photo-background",
+    "box": [
+     0,
+     0,
+     409,
+     1000
+    ]
+   },
+   {
+    "what": "photo-background",
+    "box": [
+     409,
+     0,
+     1000,
+     94
+    ]
+   },
+   {
+    "what": "photo-background",
+    "box": [
+     409,
+     868,
+     1000,
+     1000
+    ]
+   },
+   {
+    "what": "photo-background",
+    "box": [
+     975,
+     94,
+     1000,
+     868
+    ]
+   },
+   {
+    "what": "title",
+    "box": [
+     444,
+     170,
+     503,
+     415
+    ]
+   },
+   {
+    "what": "text",
+    "box": [
+     445,
+     569,
+     479,
+     794
+    ]
+   },
+   {
+    "what": "title",
+    "box": [
+     511,
+     427,
+     544,
+     554
+    ]
+   },
+   {
+    "what": "legend",
+    "box": [
+     755,
+     555,
+     853,
+     736
+    ]
+   },
+   {
+    "what": "text",
+    "box": [
+     921,
+     171,
+     950,
+     792
+    ]
+   }
+  ],
+  "rooms": [
+   {
+    "seed": [
+     625,
+     360
+    ],
+    "label": "",
+    "kind": "corridor"
+   },
+   {
+    "seed": [
+     595,
+     249
+    ],
+    "label": "",
+    "kind": "closet"
+   },
+   {
+    "seed": [
+     617,
+     246
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     604,
+     267
+    ],
+    "label": "",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     606,
+     281
+    ],
+    "label": "",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     621,
+     272
+    ],
+    "label": "",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     642,
+     254
+    ],
+    "label": "",
+    "kind": "closet"
+   },
+   {
+    "seed": [
+     591,
+     510
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     606,
+     705
+    ],
+    "label": "",
+    "kind": "closet"
+   },
+   {
+    "seed": [
+     617,
+     704
+    ],
+    "label": "",
+    "kind": "closet"
+   },
+   {
+    "seed": [
+     635,
+     708
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     607,
+     730
+    ],
+    "label": "",
+    "kind": "closet"
+   },
+   {
+    "seed": [
+     619,
+     730
+    ],
+    "label": "",
+    "kind": "closet"
+   },
+   {
+    "seed": [
+     636,
+     731
+    ],
+    "label": "",
+    "kind": "closet"
+   },
+   {
+    "seed": [
+     721,
+     220
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     718,
+     310
+    ],
+    "label": "",
+    "kind": "shaft"
+   },
+   {
+    "seed": [
+     812,
+     262
+    ],
+    "label": "",
+    "kind": "closet"
+   },
+   {
+    "seed": [
+     823,
+     330
+    ],
+    "label": "",
+    "kind": "closet"
+   },
+   {
+    "seed": [
+     847,
+     291
+    ],
+    "label": "",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     850,
+     306
+    ],
+    "label": "",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     852,
+     322
+    ],
+    "label": "",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     855,
+     339
+    ],
+    "label": "",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     838,
+     375
+    ],
+    "label": "",
+    "kind": "stair"
+   }
+  ],
+  "printedAreas": false,
+  "wallColor": "black",
+  "wallStyle": "thin-lines",
+  "glare": false,
+  "notes": "Wall-mounted Japanese/English evacuation plaque below a large B5 sign that states 'This is the B5 (basement) floor' while labeling the simplified plan '1st floor guidance map', drawn with a black 3D drop shadow along the left and bottom edges."
+ }
+}

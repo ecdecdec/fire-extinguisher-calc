@@ -1,0 +1,86 @@
+{
+ "image": "inbox/61-evacuation-plan-in-tra-dadu-station-2007-02-14.jpg",
+ "model": "Gemini 4 Neon (High)",
+ "date": "2026-12-01",
+ "seconds": 66,
+ "hints": {
+  "sheet": [
+   346,
+   0,
+   825,
+   1000
+  ],
+  "building": [],
+  "outside": [
+   {
+    "what": "photo-background",
+    "box": [
+     0,
+     0,
+     346,
+     1000
+    ]
+   },
+   {
+    "what": "photo-background",
+    "box": [
+     346,
+     0,
+     640,
+     82
+    ]
+   },
+   {
+    "what": "photo-background",
+    "box": [
+     255,
+     872,
+     755,
+     1000
+    ]
+   },
+   {
+    "what": "photo-background",
+    "box": [
+     825,
+     0,
+     1000,
+     1000
+    ]
+   },
+   {
+    "what": "title",
+    "box": [
+     360,
+     215,
+     423,
+     815
+    ]
+   },
+   {
+    "what": "legend",
+    "box": [
+     583,
+     30,
+     684,
+     128
+    ]
+   },
+   {
+    "what": "keymap",
+    "box": [
+     405,
+     2,
+     816,
+     998
+    ]
+   }
+  ],
+  "rooms": [],
+  "printedAreas": false,
+  "wallColor": "black",
+  "wallStyle": "thin-lines",
+  "glare": false,
+  "notes": "This photo shows an outdoor air-raid evacuation vicinity map of Dadu Railway Station and surrounding streets rather than an interior building floor plan, with no rooms depicted, a blue sign occluding the right edge, and a second sign partially visible at the bottom."
+ }
+}

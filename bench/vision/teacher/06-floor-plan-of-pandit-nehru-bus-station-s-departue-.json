@@ -1,0 +1,671 @@
+{
+ "image": "inbox/06-floor-plan-of-pandit-nehru-bus-station-s-departue-.jpg",
+ "model": "Gemini 4 Neon (High)",
+ "date": "2026-12-01",
+ "seconds": 244,
+ "hints": {
+  "sheet": [
+   74,
+   0,
+   956,
+   985
+  ],
+  "building": [
+   [
+    107,
+    75,
+    828,
+    912
+   ]
+  ],
+  "outside": [
+   {
+    "what": "photo-background",
+    "box": [
+     0,
+     0,
+     84,
+     1000
+    ]
+   },
+   {
+    "what": "photo-background",
+    "box": [
+     935,
+     0,
+     1000,
+     1000
+    ]
+   },
+   {
+    "what": "photo-background",
+    "box": [
+     84,
+     0,
+     620,
+     21
+    ]
+   },
+   {
+    "what": "photo-background",
+    "box": [
+     74,
+     982,
+     1000,
+     1000
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     162,
+     775,
+     245,
+     825
+    ]
+   },
+   {
+    "what": "legend",
+    "box": [
+     575,
+     797,
+     842,
+     922
+    ]
+   },
+   {
+    "what": "title",
+    "box": [
+     828,
+     267,
+     853,
+     576
+    ]
+   },
+   {
+    "what": "title",
+    "box": [
+     872,
+     50,
+     938,
+     926
+    ]
+   }
+  ],
+  "rooms": [
+   {
+    "seed": [
+     650,
+     280
+    ],
+    "label": "",
+    "kind": "corridor"
+   },
+   {
+    "seed": [
+     241,
+     211
+    ],
+    "label": "SHOPS",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     262,
+     216
+    ],
+    "label": "5 SBI ATM",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     259,
+     246
+    ],
+    "label": "MEDICAL SHOP 4",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     270,
+     271
+    ],
+    "label": "PARCEL COUNTER",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     241,
+     333
+    ],
+    "label": "SHOP",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     241,
+     368
+    ],
+    "label": "SHOP",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     242,
+     400
+    ],
+    "label": "SHOP",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     242,
+     412
+    ],
+    "label": "SHOP",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     258,
+     340
+    ],
+    "label": "CLOCK ROOM 13",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     260,
+     372
+    ],
+    "label": "SHOP",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     262,
+     415
+    ],
+    "label": "",
+    "kind": "closet"
+   },
+   {
+    "seed": [
+     293,
+     404
+    ],
+    "label": "SHOP",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     241,
+     462
+    ],
+    "label": "SHOP",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     318,
+     485
+    ],
+    "label": "9 AMARAVATHI A/C LOGE",
+    "kind": "hall"
+   },
+   {
+    "seed": [
+     353,
+     454
+    ],
+    "label": "CAT CARD COUNTER",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     343,
+     496
+    ],
+    "label": "TECH MEDIA",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     361,
+     501
+    ],
+    "label": "LIFT",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     245,
+     580
+    ],
+    "label": "SHOP",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     263,
+     581
+    ],
+    "label": "SHOP",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     239,
+     623
+    ],
+    "label": "SHOP",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     403,
+     216
+    ],
+    "label": "T.S.R.T.C RESERVATION COUNTER",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     420,
+     213
+    ],
+    "label": "CENTRAL COMPLAINT CELL",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     485,
+     201
+    ],
+    "label": "CTM ROOM",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     511,
+     203
+    ],
+    "label": "SHOP",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     509,
+     222
+    ],
+    "label": "SHOP",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     407,
+     379
+    ],
+    "label": "APSRTC RESERVATION COUNTERS",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     419,
+     412
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     464,
+     368
+    ],
+    "label": "L.V.PRASAD EYE HOSPITAL 16",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     494,
+     366
+    ],
+    "label": "5 ICICI ATM",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     495,
+     407
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     555,
+     405
+    ],
+    "label": "UP",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     425,
+     535
+    ],
+    "label": "1 ENQUIRY STATION MANAGER",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     423,
+     561
+    ],
+    "label": "OFFICE",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     478,
+     552
+    ],
+    "label": "ATM 11 DY.C.T.M",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     509,
+     568
+    ],
+    "label": "SHOP",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     341,
+     626
+    ],
+    "label": "SHOP",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     391,
+     626
+    ],
+    "label": "CANTEEN",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     415,
+     633
+    ],
+    "label": "CANTEEN",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     445,
+     625
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     476,
+     626
+    ],
+    "label": "SHOP",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     496,
+     626
+    ],
+    "label": "SHOP",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     567,
+     626
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     347,
+     660
+    ],
+    "label": "2 LADIES TOILETS",
+    "kind": "toilet"
+   },
+   {
+    "seed": [
+     432,
+     660
+    ],
+    "label": "OPEN SHAFT",
+    "kind": "shaft"
+   },
+   {
+    "seed": [
+     511,
+     660
+    ],
+    "label": "GENTS TOILET 2",
+    "kind": "toilet"
+   },
+   {
+    "seed": [
+     372,
+     701
+    ],
+    "label": "TICKETING COUNTER",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     388,
+     690
+    ],
+    "label": "",
+    "kind": "closet"
+   },
+   {
+    "seed": [
+     406,
+     696
+    ],
+    "label": "CPU ROOM",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     473,
+     699
+    ],
+    "label": "POLICE OUT POST 12",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     505,
+     696
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     527,
+     690
+    ],
+    "label": "",
+    "kind": "closet"
+   },
+   {
+    "seed": [
+     525,
+     712
+    ],
+    "label": "TICKETING COUNTER",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     442,
+     767
+    ],
+    "label": "SHOP",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     460,
+     780
+    ],
+    "label": "SHOP",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     521,
+     735
+    ],
+    "label": "SHOP",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     626,
+     354
+    ],
+    "label": "SHOP",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     632,
+     439
+    ],
+    "label": "TICKETING COUNTER",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     654,
+     438
+    ],
+    "label": "",
+    "kind": "closet"
+   },
+   {
+    "seed": [
+     667,
+     437
+    ],
+    "label": "SHOP",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     620,
+     464
+    ],
+    "label": "SHOP",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     663,
+     464
+    ],
+    "label": "SHOP",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     650,
+     495
+    ],
+    "label": "SHOP",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     624,
+     527
+    ],
+    "label": "SHOP",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     631,
+     547
+    ],
+    "label": "APOLLO PHARMACY 4",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     607,
+     135
+    ],
+    "label": "ELECTRICAL ROOM",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     698,
+     147
+    ],
+    "label": "GENTS TOILET 2",
+    "kind": "toilet"
+   },
+   {
+    "seed": [
+     736,
+     174
+    ],
+    "label": "",
+    "kind": "shaft"
+   },
+   {
+    "seed": [
+     700,
+     182
+    ],
+    "label": "CCTV ROOM",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     725,
+     203
+    ],
+    "label": "CTM RECORD ROOM",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     774,
+     196
+    ],
+    "label": "LADIES TOILET 2",
+    "kind": "toilet"
+   }
+  ],
+  "printedAreas": false,
+  "wallColor": "black",
+  "wallStyle": "double-lines",
+  "glare": false,
+  "notes": "Photograph of a printed banner showing a large bus station departure concourse with a sawtooth perimeter of 47 numbered bus platforms, an angled southwest utility wing, and several small freestanding and diamond-shaped shops."
+ }
+}

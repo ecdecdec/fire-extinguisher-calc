@@ -1,0 +1,811 @@
+{
+ "image": "inbox/08-schloss-hohenaschau-grundriss.jpg",
+ "model": "Gemini 4 Neon (High)",
+ "date": "2026-12-01",
+ "seconds": 471,
+ "hints": {
+  "sheet": null,
+  "building": [
+   [
+    17,
+    30,
+    982,
+    988
+   ]
+  ],
+  "outside": [
+   {
+    "what": "title",
+    "box": [
+     40,
+     18,
+     136,
+     296
+    ]
+   },
+   {
+    "what": "text",
+    "box": [
+     202,
+     243,
+     226,
+     303
+    ]
+   },
+   {
+    "what": "text",
+    "box": [
+     262,
+     581,
+     290,
+     695
+    ]
+   },
+   {
+    "what": "text",
+    "box": [
+     662,
+     206,
+     690,
+     298
+    ]
+   },
+   {
+    "what": "text",
+    "box": [
+     707,
+     522,
+     734,
+     634
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     283,
+     203,
+     319,
+     222
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     739,
+     449,
+     770,
+     476
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     155,
+     793,
+     197,
+     828
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     17,
+     675,
+     36,
+     696
+    ]
+   }
+  ],
+  "rooms": [
+   {
+    "seed": [
+     283,
+     247
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     283,
+     275
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     282,
+     304
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     327,
+     275
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     386,
+     278
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     433,
+     180
+    ],
+    "label": "",
+    "kind": "toilet"
+   },
+   {
+    "seed": [
+     452,
+     185
+    ],
+    "label": "WC",
+    "kind": "toilet"
+   },
+   {
+    "seed": [
+     446,
+     206
+    ],
+    "label": "",
+    "kind": "hall"
+   },
+   {
+    "seed": [
+     495,
+     173
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     494,
+     265
+    ],
+    "label": "",
+    "kind": "corridor"
+   },
+   {
+    "seed": [
+     493,
+     362
+    ],
+    "label": "",
+    "kind": "hall"
+   },
+   {
+    "seed": [
+     566,
+     79
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     572,
+     132
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     534,
+     180
+    ],
+    "label": "",
+    "kind": "hall"
+   },
+   {
+    "seed": [
+     578,
+     183
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     574,
+     255
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     572,
+     318
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     552,
+     378
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     545,
+     363
+    ],
+    "label": "",
+    "kind": "shaft"
+   },
+   {
+    "seed": [
+     610,
+     371
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     612,
+     347
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     678,
+     377
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     305,
+     338
+    ],
+    "label": "",
+    "kind": "hall"
+   },
+   {
+    "seed": [
+     245,
+     414
+    ],
+    "label": "",
+    "kind": "corridor"
+   },
+   {
+    "seed": [
+     232,
+     405
+    ],
+    "label": "",
+    "kind": "closet"
+   },
+   {
+    "seed": [
+     222,
+     417
+    ],
+    "label": "",
+    "kind": "closet"
+   },
+   {
+    "seed": [
+     216,
+     444
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     196,
+     474
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     146,
+     514
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     206,
+     521
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     194,
+     548
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     126,
+     606
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     124,
+     673
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     80,
+     720
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     83,
+     764
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     100,
+     816
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     135,
+     862
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     154,
+     878
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     212,
+     904
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     138,
+     768
+    ],
+    "label": "",
+    "kind": "corridor"
+   },
+   {
+    "seed": [
+     302,
+     892
+    ],
+    "label": "",
+    "kind": "corridor"
+   },
+   {
+    "seed": [
+     269,
+     932
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     304,
+     926
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     298,
+     952
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     382,
+     928
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     405,
+     864
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     380,
+     775
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     430,
+     792
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     396,
+     742
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     440,
+     744
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     476,
+     732
+    ],
+    "label": "",
+    "kind": "closet"
+   },
+   {
+    "seed": [
+     540,
+     783
+    ],
+    "label": "",
+    "kind": "corridor"
+   },
+   {
+    "seed": [
+     382,
+     704
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     446,
+     695
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     408,
+     620
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     404,
+     548
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     398,
+     488
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     398,
+     424
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     394,
+     358
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     452,
+     356
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     754,
+     408
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     822,
+     404
+    ],
+    "label": "",
+    "kind": "hall"
+   },
+   {
+    "seed": [
+     870,
+     377
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     872,
+     408
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     790,
+     440
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     789,
+     463
+    ],
+    "label": "",
+    "kind": "hall"
+   },
+   {
+    "seed": [
+     790,
+     478
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     912,
+     465
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     810,
+     550
+    ],
+    "label": "",
+    "kind": "corridor"
+   },
+   {
+    "seed": [
+     872,
+     542
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     856,
+     592
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     810,
+     622
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     856,
+     632
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     825,
+     666
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     724,
+     712
+    ],
+    "label": "",
+    "kind": "hall"
+   },
+   {
+    "seed": [
+     775,
+     730
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     830,
+     742
+    ],
+    "label": "",
+    "kind": "hall"
+   },
+   {
+    "seed": [
+     775,
+     804
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     686,
+     764
+    ],
+    "label": "",
+    "kind": "hall"
+   },
+   {
+    "seed": [
+     631,
+     768
+    ],
+    "label": "",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     626,
+     804
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     708,
+     838
+    ],
+    "label": "",
+    "kind": "corridor"
+   },
+   {
+    "seed": [
+     744,
+     846
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     712,
+     872
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     666,
+     862
+    ],
+    "label": "",
+    "kind": "hall"
+   },
+   {
+    "seed": [
+     647,
+     872
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     664,
+     891
+    ],
+    "label": "",
+    "kind": "closet"
+   },
+   {
+    "seed": [
+     684,
+     888
+    ],
+    "label": "",
+    "kind": "closet"
+   }
+  ],
+  "printedAreas": false,
+  "wallColor": "black",
+  "wallStyle": "double-lines",
+  "glare": false,
+  "notes": "Historic castle overview floor plan (Schloß Hohenaschau) with four color-coded wings (Turm, Vogelbau, Preysingbau, Cavalierbau) covered in uniform colored dot stippling over both thick masonry walls and room floors, enclosing two open courtyards."
+ }
+}

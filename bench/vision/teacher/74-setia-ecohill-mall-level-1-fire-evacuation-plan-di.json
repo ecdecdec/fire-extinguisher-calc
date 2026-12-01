@@ -1,0 +1,353 @@
+{
+ "image": "inbox/74-setia-ecohill-mall-level-1-fire-evacuation-plan-di.jpg",
+ "model": "Gemini 4 Neon (High)",
+ "date": "2026-12-01",
+ "seconds": 184,
+ "hints": {
+  "sheet": [
+   58,
+   192,
+   871,
+   892
+  ],
+  "building": [
+   [
+    386,
+    252,
+    641,
+    827
+   ]
+  ],
+  "outside": [
+   {
+    "what": "photo-background",
+    "box": [
+     0,
+     0,
+     1000,
+     192
+    ]
+   },
+   {
+    "what": "photo-background",
+    "box": [
+     0,
+     192,
+     58,
+     1000
+    ]
+   },
+   {
+    "what": "photo-background",
+    "box": [
+     58,
+     892,
+     1000,
+     1000
+    ]
+   },
+   {
+    "what": "photo-background",
+    "box": [
+     871,
+     192,
+     1000,
+     892
+    ]
+   },
+   {
+    "what": "title",
+    "box": [
+     155,
+     240,
+     355,
+     436
+    ]
+   },
+   {
+    "what": "legend",
+    "box": [
+     158,
+     604,
+     270,
+     812
+    ]
+   },
+   {
+    "what": "text",
+    "box": [
+     590,
+     244,
+     621,
+     334
+    ]
+   },
+   {
+    "what": "text",
+    "box": [
+     670,
+     224,
+     748,
+     428
+    ]
+   },
+   {
+    "what": "keymap",
+    "box": [
+     679,
+     446,
+     829,
+     869
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     368,
+     226,
+     388,
+     252
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     358,
+     400,
+     381,
+     550
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     378,
+     704,
+     400,
+     732
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     450,
+     704,
+     471,
+     732
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     465,
+     829,
+     526,
+     860
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     460,
+     222,
+     566,
+     250
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     635,
+     390,
+     656,
+     417
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     638,
+     463,
+     659,
+     490
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     641,
+     579,
+     662,
+     606
+    ]
+   }
+  ],
+  "rooms": [
+   {
+    "seed": [
+     411,
+     271
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     411,
+     312
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     406,
+     376
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     500,
+     312
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     502,
+     394
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     539,
+     358
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     554,
+     352
+    ],
+    "label": "",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     407,
+     602
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     390,
+     655
+    ],
+    "label": "",
+    "kind": "closet"
+   },
+   {
+    "seed": [
+     436,
+     653
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     497,
+     530
+    ],
+    "label": "",
+    "kind": "corridor"
+   },
+   {
+    "seed": [
+     524,
+     532
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     585,
+     505
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     623,
+     545
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     566,
+     611
+    ],
+    "label": "",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     566,
+     625
+    ],
+    "label": "",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     590,
+     623
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     510,
+     710
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     486,
+     786
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     522,
+     808
+    ],
+    "label": "",
+    "kind": "stair"
+   }
+  ],
+  "printedAreas": false,
+  "wallColor": "white",
+  "wallStyle": "thin-lines",
+  "glare": false,
+  "notes": "Photographed at a slight perspective angle on a curved dark-grey mall evacuation sign with thin white walls, mauve-filled retail blocks, color-coded stairs and fire lifts, exterior hose-reel callout icons, and no room labels."
+ }
+}

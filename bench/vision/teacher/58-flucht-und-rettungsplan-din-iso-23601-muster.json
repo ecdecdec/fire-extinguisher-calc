@@ -1,0 +1,280 @@
+{
+ "image": "inbox/58-flucht-und-rettungsplan-din-iso-23601-muster.png",
+ "model": "Gemini 4 Neon (High)",
+ "date": "2026-12-01",
+ "seconds": 354,
+ "hints": {
+  "sheet": [
+   20,
+   14,
+   979,
+   985
+  ],
+  "building": [
+   [
+    155,
+    417,
+    943,
+    767
+   ]
+  ],
+  "outside": [
+   {
+    "what": "title",
+    "box": [
+     21,
+     14,
+     103,
+     985
+    ]
+   },
+   {
+    "what": "text",
+    "box": [
+     124,
+     28,
+     388,
+     240
+    ]
+   },
+   {
+    "what": "legend",
+    "box": [
+     406,
+     28,
+     838,
+     240
+    ]
+   },
+   {
+    "what": "stamp",
+    "box": [
+     857,
+     28,
+     959,
+     240
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     863,
+     318,
+     904,
+     346
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     264,
+     501,
+     289,
+     540
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     349,
+     746,
+     375,
+     784
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     772,
+     483,
+     800,
+     524
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     817,
+     522,
+     845,
+     562
+    ]
+   }
+  ],
+  "rooms": [
+   {
+    "seed": [
+     225,
+     675
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     310,
+     620
+    ],
+    "label": "",
+    "kind": "hall"
+   },
+   {
+    "seed": [
+     495,
+     463
+    ],
+    "label": "",
+    "kind": "corridor"
+   },
+   {
+    "seed": [
+     750,
+     565
+    ],
+    "label": "",
+    "kind": "corridor"
+   },
+   {
+    "seed": [
+     554,
+     481
+    ],
+    "label": "",
+    "kind": "toilet"
+   },
+   {
+    "seed": [
+     577,
+     476
+    ],
+    "label": "",
+    "kind": "toilet"
+   },
+   {
+    "seed": [
+     601,
+     473
+    ],
+    "label": "",
+    "kind": "toilet"
+   },
+   {
+    "seed": [
+     584,
+     498
+    ],
+    "label": "",
+    "kind": "toilet"
+   },
+   {
+    "seed": [
+     570,
+     524
+    ],
+    "label": "",
+    "kind": "toilet"
+   },
+   {
+    "seed": [
+     609,
+     515
+    ],
+    "label": "",
+    "kind": "toilet"
+   },
+   {
+    "seed": [
+     586,
+     554
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     634,
+     576
+    ],
+    "label": "",
+    "kind": "toilet"
+   },
+   {
+    "seed": [
+     610,
+     597
+    ],
+    "label": "",
+    "kind": "toilet"
+   },
+   {
+    "seed": [
+     654,
+     593
+    ],
+    "label": "",
+    "kind": "toilet"
+   },
+   {
+    "seed": [
+     660,
+     608
+    ],
+    "label": "",
+    "kind": "toilet"
+   },
+   {
+    "seed": [
+     626,
+     631
+    ],
+    "label": "",
+    "kind": "shaft"
+   },
+   {
+    "seed": [
+     626,
+     688
+    ],
+    "label": "",
+    "kind": "shaft"
+   },
+   {
+    "seed": [
+     656,
+     706
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     690,
+     650
+    ],
+    "label": "",
+    "kind": "shaft"
+   },
+   {
+    "seed": [
+     697,
+     675
+    ],
+    "label": "",
+    "kind": "closet"
+   },
+   {
+    "seed": [
+     706,
+     718
+    ],
+    "label": "",
+    "kind": "room"
+   }
+  ],
+  "printedAreas": false,
+  "wallColor": "black",
+  "wallStyle": "solid-black",
+  "glare": false,
+  "notes": "Clean digital German evacuation plan of an oval-shaped auditorium building with a large diagonal grey 'Muster' watermark across the drawing and no room labels."
+ }
+}
