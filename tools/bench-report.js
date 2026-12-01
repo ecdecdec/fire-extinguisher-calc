@@ -473,6 +473,457 @@ function summarize(results) {
   };
 }
 
+// ---------- искажения для проверки устойчивости (--robust) ----------
+
+function clampByte(v) { return v < 0 ? 0 : (v > 255 ? 255 : Math.round(v)); }
+
+function tfRotate90(rgba, w, h) {
+  const nw = h, nh = w;
+  const out = new Uint8ClampedArray(nw * nh * 4);
+  for (let y = 0; y < h; y++) {
+    const dx = h - 1 - y;
+    for (let x = 0; x < w; x++) {
+      const s = (y * w + x) * 4;
+      const d = (x * nw + dx) * 4;
+      out[d] = rgba[s]; out[d + 1] = rgba[s + 1]; out[d + 2] = rgba[s + 2]; out[d + 3] = rgba[s + 3];
+    }
+  }
+  return { rgba: out, w: nw, h: nh, scaleMult: 1 };
+}
+
+function tfScale(rgba, w, h, factor) {
+  const nw = Math.max(8, Math.round(w * factor));
+  const nh = Math.max(8, Math.round(h * factor));
+  const out = new Uint8ClampedArray(nw * nh * 4);
+  for (let y = 0; y < nh; y++) {
+    const sy = ((y + 0.5) * h / nh) - 0.5;
+    const y0 = Math.max(0, Math.min(h - 1, Math.floor(sy)));
+    const y1 = Math.min(h - 1, y0 + 1);
+    const fy = Math.max(0, Math.min(1, sy - y0));
+    for (let x = 0; x < nw; x++) {
+      const sx = ((x + 0.5) * w / nw) - 0.5;
+      const x0 = Math.max(0, Math.min(w - 1, Math.floor(sx)));
+      const x1 = Math.min(w - 1, x0 + 1);
+      const fx = Math.max(0, Math.min(1, sx - x0));
+      const i00 = (y0 * w + x0) * 4, i10 = (y0 * w + x1) * 4;
+      const i01 = (y1 * w + x0) * 4, i11 = (y1 * w + x1) * 4;
+      const d = (y * nw + x) * 4;
+      for (let c = 0; c < 3; c++) {
+        const top = rgba[i00 + c] + (rgba[i10 + c] - rgba[i00 + c]) * fx;
+        const bot = rgba[i01 + c] + (rgba[i11 + c] - rgba[i01 + c]) * fx;
+        out[d + c] = Math.round(top + (bot - top) * fy);
+      }
+      out[d + 3] = 255;
+    }
+  }
+  return { rgba: out, w: nw, h: nh, scaleMult: nw / w };
+}
+
+// Решение СЛАУ 8x8 методом Гаусса для гомографии (dst -> src).
+function solveHomography(dstPts, srcPts) {
+  const A = [];
+  const b = [];
+  for (let i = 0; i < 4; i++) {
+    const x = dstPts[i][0], y = dstPts[i][1];
+    const u = srcPts[i][0], v = srcPts[i][1];
+    A.push([x, y, 1, 0, 0, 0, -u * x, -u * y]);
+    b.push(u);
+    A.push([0, 0, 0, x, y, 1, -v * x, -v * y]);
+    b.push(v);
+  }
+  const n = 8;
+  for (let col = 0; col < n; col++) {
+    let piv = col;
+    for (let r = col + 1; r < n; r++) {
+      if (Math.abs(A[r][col]) > Math.abs(A[piv][col])) piv = r;
+    }
+    const tmpA = A[col]; A[col] = A[piv]; A[piv] = tmpA;
+    const tmpB = b[col]; b[col] = b[piv]; b[piv] = tmpB;
+    const div = A[col][col] || 1e-12;
+    for (let j = col; j < n; j++) A[col][j] /= div;
+    b[col] /= div;
+    for (let r = 0; r < n; r++) {
+      if (r === col) continue;
+      const f = A[r][col];
+      for (let j = col; j < n; j++) A[r][j] -= f * A[col][j];
+      b[r] -= f * b[col];
+    }
+  }
+  return [b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7], 1];
+}
+
+// Перспективный наклон около 10 градусов (как фото со стены снизу).
+function tfPerspective10(rgba, w, h) {
+  const insetX = w * 0.055;
+  const insetY = h * 0.03;
+  // Целевой четырёхугольник (выходные углы, в которые попадает исходный прямоугольник).
+  const dstQuad = [
+    [insetX, insetY],
+    [w - 1 - insetX, insetY],
+    [w - 1, h - 1],
+    [0, h - 1]
+  ];
+  const srcQuad = [[0, 0], [w - 1, 0], [w - 1, h - 1], [0, h - 1]];
+  const H = solveHomography(dstQuad, srcQuad);
+  const out = new Uint8ClampedArray(w * h * 4);
+  out.fill(255);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const denom = H[6] * x + H[7] * y + H[8];
+      const sx = (H[0] * x + H[1] * y + H[2]) / denom;
+      const sy = (H[3] * x + H[4] * y + H[5]) / denom;
+      if (sx < 0 || sy < 0 || sx > w - 1 || sy > h - 1) continue;
+      const x0 = Math.floor(sx), y0 = Math.floor(sy);
+      const x1 = Math.min(w - 1, x0 + 1), y1 = Math.min(h - 1, y0 + 1);
+      const fx = sx - x0, fy = sy - y0;
+      const i00 = (y0 * w + x0) * 4, i10 = (y0 * w + x1) * 4;
+      const i01 = (y1 * w + x0) * 4, i11 = (y1 * w + x1) * 4;
+      const d = (y * w + x) * 4;
+      for (let c = 0; c < 3; c++) {
+        const top = rgba[i00 + c] + (rgba[i10 + c] - rgba[i00 + c]) * fx;
+        const bot = rgba[i01 + c] + (rgba[i11 + c] - rgba[i01 + c]) * fx;
+        out[d + c] = Math.round(top + (bot - top) * fy);
+      }
+      out[d + 3] = 255;
+    }
+  }
+  return { rgba: out, w: w, h: h, scaleMult: 0.96 };
+}
+
+function tfBrightness(rgba, w, h, mult) {
+  const out = new Uint8ClampedArray(rgba.length);
+  for (let i = 0; i < rgba.length; i += 4) {
+    out[i] = clampByte(rgba[i] * mult);
+    out[i + 1] = clampByte(rgba[i + 1] * mult);
+    out[i + 2] = clampByte(rgba[i + 2] * mult);
+    out[i + 3] = 255;
+  }
+  return { rgba: out, w: w, h: h, scaleMult: 1 };
+}
+
+function tfWarmWhiteBalance(rgba, w, h) {
+  const out = new Uint8ClampedArray(rgba.length);
+  for (let i = 0; i < rgba.length; i += 4) {
+    out[i] = clampByte(rgba[i] * 1.12);
+    out[i + 1] = clampByte(rgba[i + 1] * 1.02);
+    out[i + 2] = clampByte(rgba[i + 2] * 0.80);
+    out[i + 3] = 255;
+  }
+  return { rgba: out, w: w, h: h, scaleMult: 1 };
+}
+
+function tfGaussianBlur(rgba, w, h, sigma) {
+  const rad = Math.max(1, Math.ceil(sigma * 3));
+  const ker = new Float32Array(rad * 2 + 1);
+  let sum = 0;
+  for (let i = -rad; i <= rad; i++) {
+    const v = Math.exp(-(i * i) / (2 * sigma * sigma));
+    ker[i + rad] = v;
+    sum += v;
+  }
+  for (let i = 0; i < ker.length; i++) ker[i] /= sum;
+
+  const tmp = new Float32Array(w * h * 3);
+  for (let y = 0; y < h; y++) {
+    const row = y * w;
+    for (let x = 0; x < w; x++) {
+      let r = 0, g = 0, b = 0;
+      for (let k = -rad; k <= rad; k++) {
+        const xx = x + k < 0 ? 0 : (x + k >= w ? w - 1 : x + k);
+        const s = (row + xx) * 4;
+        const wk = ker[k + rad];
+        r += rgba[s] * wk;
+        g += rgba[s + 1] * wk;
+        b += rgba[s + 2] * wk;
+      }
+      const d = (row + x) * 3;
+      tmp[d] = r; tmp[d + 1] = g; tmp[d + 2] = b;
+    }
+  }
+
+  const out = new Uint8ClampedArray(w * h * 4);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      let r = 0, g = 0, b = 0;
+      for (let k = -rad; k <= rad; k++) {
+        const yy = y + k < 0 ? 0 : (y + k >= h ? h - 1 : y + k);
+        const s = (yy * w + x) * 3;
+        const wk = ker[k + rad];
+        r += tmp[s] * wk;
+        g += tmp[s + 1] * wk;
+        b += tmp[s + 2] * wk;
+      }
+      const d = (y * w + x) * 4;
+      out[d] = clampByte(r);
+      out[d + 1] = clampByte(g);
+      out[d + 2] = clampByte(b);
+      out[d + 3] = 255;
+    }
+  }
+  return { rgba: out, w: w, h: h, scaleMult: 1 };
+}
+
+// Стандартные таблицы квантования JPEG (Annex K) для качества 50.
+const JPEG_Q_LUMA = new Float32Array([
+  16, 11, 10, 16, 24, 40, 51, 61,
+  12, 12, 14, 19, 26, 58, 60, 55,
+  14, 13, 16, 24, 40, 57, 69, 56,
+  14, 17, 22, 29, 51, 87, 80, 62,
+  18, 22, 37, 56, 68, 109, 103, 77,
+  24, 35, 55, 64, 81, 104, 113, 92,
+  49, 64, 78, 87, 103, 121, 120, 101,
+  72, 92, 95, 98, 112, 100, 103, 99
+]);
+const JPEG_Q_CHROMA = new Float32Array([
+  17, 18, 24, 47, 99, 99, 99, 99,
+  18, 21, 26, 66, 99, 99, 99, 99,
+  24, 26, 56, 99, 99, 99, 99, 99,
+  47, 66, 99, 99, 99, 99, 99, 99,
+  99, 99, 99, 99, 99, 99, 99, 99,
+  99, 99, 99, 99, 99, 99, 99, 99,
+  99, 99, 99, 99, 99, 99, 99, 99,
+  99, 99, 99, 99, 99, 99, 99, 99
+]);
+const DCT_C = new Float32Array(64);
+for (let u = 0; u < 8; u++) {
+  const au = u === 0 ? Math.sqrt(1 / 8) : Math.sqrt(2 / 8);
+  for (let x = 0; x < 8; x++) {
+    DCT_C[u * 8 + x] = au * Math.cos(((2 * x + 1) * u * Math.PI) / 16);
+  }
+}
+
+function quantDctPlane(plane, pw, ph, qTable) {
+  const blk = new Float32Array(64);
+  const tmp = new Float32Array(64);
+  const out = new Float32Array(pw * ph);
+  for (let by = 0; by < ph; by += 8) {
+    for (let bx = 0; bx < pw; bx += 8) {
+      for (let y = 0; y < 8; y++) {
+        const sy = Math.min(ph - 1, by + y) * pw;
+        for (let x = 0; x < 8; x++) {
+          blk[y * 8 + x] = plane[sy + Math.min(pw - 1, bx + x)] - 128;
+        }
+      }
+      // 2D FDCT: tmp = C * blk, coeff = tmp * C^T
+      for (let u = 0; u < 8; u++) {
+        const u8 = u * 8;
+        for (let x = 0; x < 8; x++) {
+          let s = 0;
+          for (let y = 0; y < 8; y++) s += DCT_C[u8 + y] * blk[y * 8 + x];
+          tmp[u8 + x] = s;
+        }
+      }
+      for (let u = 0; u < 8; u++) {
+        const u8 = u * 8;
+        for (let v = 0; v < 8; v++) {
+          const v8 = v * 8;
+          let s = 0;
+          for (let x = 0; x < 8; x++) s += tmp[u8 + x] * DCT_C[v8 + x];
+          const q = qTable[u8 + v];
+          blk[u8 + v] = Math.round(s / q) * q;
+        }
+      }
+      // 2D IDCT: tmp = C^T * blk, rec = tmp * C
+      for (let y = 0; y < 8; y++) {
+        for (let v = 0; v < 8; v++) {
+          let s = 0;
+          for (let u = 0; u < 8; u++) s += DCT_C[u * 8 + y] * blk[u * 8 + v];
+          tmp[y * 8 + v] = s;
+        }
+      }
+      for (let y = 0; y < 8; y++) {
+        const dy = by + y;
+        if (dy >= ph) continue;
+        const y8 = y * 8;
+        const row = dy * pw;
+        for (let x = 0; x < 8; x++) {
+          const dx = bx + x;
+          if (dx >= pw) continue;
+          let s = 0;
+          for (let v = 0; v < 8; v++) s += tmp[y8 + v] * DCT_C[v * 8 + x];
+          out[row + dx] = s + 128;
+        }
+      }
+    }
+  }
+  return out;
+}
+
+// Имитация потерь JPEG с качеством 50 (YCbCr 4:2:0 + 8x8 DCT + таблицы Annex K).
+function tfJpegQ50(rgba, w, h) {
+  const n = w * h;
+  const cw = Math.ceil(w / 2), ch = Math.ceil(h / 2);
+  const Y = new Float32Array(n);
+  const Cb = new Float32Array(cw * ch);
+  const Cr = new Float32Array(cw * ch);
+  const cnt = new Uint8Array(cw * ch);
+
+  for (let y = 0; y < h; y++) {
+    const cy = y >> 1;
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      const o = i * 4;
+      const r = rgba[o], g = rgba[o + 1], b = rgba[o + 2];
+      Y[i] = 0.299 * r + 0.587 * g + 0.114 * b;
+      const ci = cy * cw + (x >> 1);
+      Cb[ci] += -0.168736 * r - 0.331264 * g + 0.5 * b + 128;
+      Cr[ci] += 0.5 * r - 0.418688 * g - 0.081312 * b + 128;
+      cnt[ci] += 1;
+    }
+  }
+  for (let i = 0; i < cw * ch; i++) {
+    if (cnt[i] > 1) { Cb[i] /= cnt[i]; Cr[i] /= cnt[i]; }
+  }
+
+  const qY = quantDctPlane(Y, w, h, JPEG_Q_LUMA);
+  const qCb = quantDctPlane(Cb, cw, ch, JPEG_Q_CHROMA);
+  const qCr = quantDctPlane(Cr, cw, ch, JPEG_Q_CHROMA);
+
+  const out = new Uint8ClampedArray(n * 4);
+  for (let y = 0; y < h; y++) {
+    const cy = y >> 1;
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      const ci = cy * cw + (x >> 1);
+      const yv = qY[i];
+      const cb = qCb[ci] - 128;
+      const cr = qCr[ci] - 128;
+      const o = i * 4;
+      out[o] = clampByte(yv + 1.402 * cr);
+      out[o + 1] = clampByte(yv - 0.344136 * cb - 0.714136 * cr);
+      out[o + 2] = clampByte(yv + 1.772 * cb);
+      out[o + 3] = 255;
+    }
+  }
+  return { rgba: out, w: w, h: h, scaleMult: 1 };
+}
+
+const ROBUST_TRANSFORMS = [
+  { id: 'rot90', label: 'Поворот 90°', fn: tfRotate90 },
+  { id: 'scale07', label: 'Масштаб 0,7', fn: function (r, w, h) { return tfScale(r, w, h, 0.7); } },
+  { id: 'perspective10', label: 'Перспектива 10°', fn: tfPerspective10 },
+  { id: 'bright_m30', label: 'Яркость -30%', fn: function (r, w, h) { return tfBrightness(r, w, h, 0.7); } },
+  { id: 'warm_wb', label: 'Тёплый ББ', fn: tfWarmWhiteBalance },
+  { id: 'blur_1_5', label: 'Размытие 1,5 px', fn: function (r, w, h) { return tfGaussianBlur(r, w, h, 1.5); } },
+  { id: 'jpeg_q50', label: 'JPEG качество 50', fn: tfJpegQ50 }
+];
+
+function runRobustPlan(id, imgPath, hint, aiCtx) {
+  const pic = readImage(imgPath);
+  const baseRec = recognize(pic.rgba, pic.w, pic.h, hint, aiCtx);
+  const baseScale = baseRec.scale > 0 ? baseRec.scale : (hint && hint.scale > 0 ? hint.scale : 25);
+  const baseAreas = V.roundAreas(baseRec.out.rooms, baseScale);
+  const baseRooms = baseRec.out.rooms.map(function (r, idx) {
+    return { id: r.id, px: r.px, areaM2: baseAreas[idx], bbox: r.bbox, lx: r.lx, ly: r.ly, poly: r.poly };
+  });
+  const baseCalc = evalRoomSet(baseRooms, baseScale, pic.w, pic.h);
+
+  const transforms = {};
+  let changedCount = 0;
+  for (let i = 0; i < ROBUST_TRANSFORMS.length; i++) {
+    const tf = ROBUST_TRANSFORMS[i];
+    const tPic = tf.fn(pic.rgba, pic.w, pic.h);
+    const tHint = {};
+    if (hint && hint.scale > 0) tHint.scale = hint.scale * tPic.scaleMult;
+    else if (hint && hint.areaM2 > 0) tHint.areaM2 = hint.areaM2;
+    const tRec = recognize(tPic.rgba, tPic.w, tPic.h, tHint, aiCtx);
+    const tScale = tRec.scale > 0 ? tRec.scale : (baseScale * tPic.scaleMult);
+    const tAreas = V.roundAreas(tRec.out.rooms, tScale);
+    const tRooms = tRec.out.rooms.map(function (r, idx) {
+      return { id: r.id, px: r.px, areaM2: tAreas[idx], bbox: r.bbox, lx: r.lx, ly: r.ly, poly: r.poly };
+    });
+    const tCalc = evalRoomSet(tRooms, tScale, tPic.w, tPic.h);
+    const comp = compareCounts(baseCalc.byType, tCalc.byType);
+    const changed = !comp.exact;
+    if (changed) changedCount += 1;
+    transforms[tf.id] = {
+      changed: changed,
+      verdict: comp.verdict,
+      baseTotal: baseCalc.requiredTotal,
+      predTotal: tCalc.requiredTotal,
+      diffTotal: comp.diffTotal,
+      absError: comp.absError
+    };
+  }
+
+  return {
+    id: id,
+    baseRequired: baseCalc.byType,
+    baseTotal: baseCalc.requiredTotal,
+    changed: changedCount,
+    total: ROBUST_TRANSFORMS.length,
+    transforms: transforms
+  };
+}
+
+function runRobustSuite(planSpecs, aiCtx) {
+  const perPlan = [];
+  const byTransform = {};
+  for (let i = 0; i < ROBUST_TRANSFORMS.length; i++) {
+    const tf = ROBUST_TRANSFORMS[i];
+    byTransform[tf.id] = { id: tf.id, label: tf.label, total: 0, changed: 0, undercount: 0, overcount: 0, changeRate: 0 };
+  }
+  let totalChecks = 0, totalChanged = 0, totalUnder = 0;
+
+  for (let i = 0; i < planSpecs.length; i++) {
+    const sp = planSpecs[i];
+    if (!fs.existsSync(sp.imgPath)) continue;
+    const r = runRobustPlan(sp.id, sp.imgPath, sp.hint, aiCtx);
+    perPlan.push(r);
+    for (let j = 0; j < ROBUST_TRANSFORMS.length; j++) {
+      const id = ROBUST_TRANSFORMS[j].id;
+      const tr = r.transforms[id];
+      const agg = byTransform[id];
+      agg.total += 1;
+      totalChecks += 1;
+      if (tr.changed) {
+        agg.changed += 1;
+        totalChanged += 1;
+        if (tr.verdict === 'undercount') { agg.undercount += 1; totalUnder += 1; }
+        else if (tr.verdict === 'overcount') agg.overcount += 1;
+      }
+    }
+  }
+
+  Object.keys(byTransform).forEach(function (k) {
+    const a = byTransform[k];
+    a.changeRate = a.total > 0 ? Math.round((a.changed / a.total) * 10000) / 10000 : 0;
+  });
+
+  return {
+    plans: perPlan,
+    summary: {
+      plans: perPlan.length,
+      totalChecks: totalChecks,
+      totalChanged: totalChanged,
+      totalUndercount: totalUnder,
+      changeRate: totalChecks > 0 ? Math.round((totalChanged / totalChecks) * 10000) / 10000 : 0,
+      byTransform: byTransform
+    }
+  };
+}
+
+function printRobustTable(robust) {
+  const s = robust.summary;
+  console.log('\n=== УСТОЙЧИВОСТЬ К ИСКАЖЕНИЯМ (' + s.plans + ' планов x ' + ROBUST_TRANSFORMS.length + ' искажений) ===');
+  const head = padR('искажение', 22) + padL('измен.', 10) + padL('доля', 8) + padL('заниж.', 8) + padL('завыш.', 8);
+  console.log(head);
+  console.log('-'.repeat(head.length));
+  for (let i = 0; i < ROBUST_TRANSFORMS.length; i++) {
+    const t = s.byTransform[ROBUST_TRANSFORMS[i].id];
+    console.log(
+      padR(t.label, 22) +
+      padL(t.changed + '/' + t.total, 10) +
+      padL((t.changeRate * 100).toFixed(1) + '%', 8) +
+      padL(t.undercount, 8) +
+      padL(t.overcount, 8)
+    );
+  }
+  console.log('-'.repeat(head.length));
+  console.log('Всего изменилось: ' + s.totalChanged + ' / ' + s.totalChecks +
+    ' (' + (s.changeRate * 100).toFixed(1) + '%), из них занижение: ' + s.totalUndercount);
+}
+
 // ---------- вывод таблицы в терминал и HTML-страницы ----------
 
 function padL(s, n) { const t = String(s); return t.length >= n ? t : ' '.repeat(n - t.length) + t; }
@@ -697,6 +1148,37 @@ async function main() {
 
   printReportTable(report);
 
+  if (args.robust) {
+    const specs = [];
+    const seen = new Set();
+    if (args.all) {
+      const expect = readJson(path.join(BENCH_DIR, 'expect.json'), {});
+      Object.keys(expect).sort().forEach(function (id) {
+        const e = expect[id];
+        if (!e || e.plan === false) return;
+        if (onlySet && onlySet.size > 0 && !onlySet.has(id)) return;
+        const imgPath = path.join(IMG_DIR, id + '.png');
+        if (!fs.existsSync(imgPath)) return;
+        const gt = readJson(path.join(GT_DIR, id + '.json'), null);
+        const hint = (gt && gt.pxPerM > 0)
+          ? { scale: gt.pxPerM }
+          : (e.scale > 0 ? { scale: e.scale } : (e.areaM2 > 0 ? { areaM2: e.areaM2 } : { scale: 25 }));
+        specs.push({ id: id, imgPath: imgPath, hint: hint });
+        seen.add(id);
+      });
+    }
+    for (let i = 0; i < evaluated.length; i++) {
+      const r = evaluated[i];
+      if (seen.has(r.id)) continue;
+      const imgPath = path.join(IMG_DIR, r.image);
+      if (!fs.existsSync(imgPath)) continue;
+      specs.push({ id: r.id, imgPath: imgPath, hint: { scale: r.gtScale } });
+      seen.add(r.id);
+    }
+    report.robust = runRobustSuite(specs, aiCtx);
+    printRobustTable(report.robust);
+  }
+
   fs.mkdirSync(OUT_DIR, { recursive: true });
   // В JSON убираем подробные полигоны, чтобы файл отчёта оставался компактным.
   const compact = Object.assign({}, report, {
@@ -727,5 +1209,8 @@ module.exports = {
   compareCounts: compareCounts,
   evaluatePlan: evaluatePlan,
   summarize: summarize,
-  parseArgs: parseArgs
+  parseArgs: parseArgs,
+  ROBUST_TRANSFORMS: ROBUST_TRANSFORMS,
+  runRobustPlan: runRobustPlan,
+  runRobustSuite: runRobustSuite
 };
