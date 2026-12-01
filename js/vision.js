@@ -612,7 +612,7 @@
     const speckA = Math.max(6, Math.round(door * door * p.speckDoor2));
     let i, x, y;
 
-    // 1. Дыры: области "вне", не достающие до края снимка, внутри помещения становятся помещением.
+    // 1. Дыры: области "вне", не достающие до края снимка и граничащие с помещением, становятся помещением.
     if (p.holeRoomFrac >= 0) {
       const out = labelClass(lab, w, h, 0, false);
       const touch = new Uint8Array(out.count + 1);
@@ -633,7 +633,7 @@
       }
       for (i = 0; i < n; i++) {
         const c = out.ids[i];
-        if (c && !touch[c] && nb[c * 2] > 0 && nb[c * 2 + 1] >= p.holeRoomFrac * nb[c * 2]) lab[i] = 3;
+        if (c && !touch[c] && nb[c * 2 + 1] > 0 && nb[c * 2 + 1] >= p.holeRoomFrac * nb[c * 2]) lab[i] = 3;
       }
     }
 
