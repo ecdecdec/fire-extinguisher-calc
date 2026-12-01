@@ -344,6 +344,148 @@ test('этаж по плану с картинки: контуры на свои
   assert.ok(PL.audit(noPlan, E.calculate(noPlan)).floors[0].rects.every(r => !r.fixed));
 });
 
+// ---------- раскраска помещений на схеме ----------
+
+test('раскраска помещений: палитра из 8 цветов, контраст не ниже 4,5:1, без красного и зелёного', () => {
+  assert.equal(PL.ROOM_COLORS.length, 8);
+  function lum(hex) {
+    const n = parseInt(hex.slice(1), 16);
+    const rgb = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map(v => {
+      const c = v / 255;
+      return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+    });
+    return 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
+  }
+  function hue(hex) {
+    const n = parseInt(hex.slice(1), 16);
+    const r = ((n >> 16) & 255) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
+    const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+    if (d === 0) return 0;
+    let h = max === r ? ((g - b) / d + (g < b ? 6 : 0)) : (max === g ? (b - r) / d + 2 : (r - g) / d + 4);
+    return h * 60;
+  }
+  const labelLum = lum('#525252'); // цвет текста подписи (--ink-2)
+  function rgbOf(hex) { const n = parseInt(hex.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
+  PL.ROOM_COLORS.forEach((c, i) => {
+    const ratio = (lum(c) + 0.05) / (labelLum + 0.05);
+    assert.ok(ratio >= 4.5, c + ': контраст ' + ratio.toFixed(2));
+    const h = hue(c);
+    assert.ok(!(h < 20 || h > 340), c + ': не красный, тон ' + h.toFixed(0));
+    assert.ok(!(h >= 80 && h <= 165), c + ': не зелёный, тон ' + h.toFixed(0));
+    for (let j = i + 1; j < PL.ROOM_COLORS.length; j++) {
+      const a = rgbOf(c), b = rgbOf(PL.ROOM_COLORS[j]);
+      const dist = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+      assert.ok(dist >= 20, c + ' и ' + PL.ROOM_COLORS[j] + ' различимы: ' + dist.toFixed(1));
+    }
+  });
+});
+
+test('раскраска помещений: сетка, кольцо вокруг двора и помещения вдоль изогнутого коридора', () => {
+  // 1. Сетка помещений 4x4 (с зазором стены 0,12 м между соседями)
+  const grid = [];
+  const G = 4, side = 4, gap = 0.12;
+  for (let r = 0; r < G; r++) {
+    for (let c = 0; c < G; c++) {
+      grid.push({ key: r + '_' + c, x: c * (side + gap), y: r * (side + gap), w: side, h: side });
+    }
+  }
+  const gridColors = PL.colorRooms(grid);
+  assert.equal(gridColors.length, G * G);
+  gridColors.forEach(c => assert.ok(PL.ROOM_COLORS.includes(c)));
+  for (let r = 0; r < G; r++) {
+    for (let c = 0; c < G; c++) {
+      const idx = r * G + c;
+      if (c + 1 < G) assert.notEqual(gridColors[idx], gridColors[idx + 1], 'сетка по горизонтали ' + r + ',' + c);
+      if (r + 1 < G) assert.notEqual(gridColors[idx], gridColors[idx + G], 'сетка по вертикали ' + r + ',' + c);
+    }
+  }
+
+  // 2. Кольцо из 7 помещений вокруг внутреннего двора (многоугольники-трапеции по кругу)
+  const ringN = 7, rIn = 4, rOut = 8;
+  const ring = [];
+  for (let k = 0; k < ringN; k++) {
+    const a0 = (2 * Math.PI * k) / ringN, a1 = (2 * Math.PI * (k + 1)) / ringN;
+    ring.push({
+      poly: [
+        [rIn * Math.cos(a0), rIn * Math.sin(a0)],
+        [rOut * Math.cos(a0), rOut * Math.sin(a0)],
+        [rOut * Math.cos(a1), rOut * Math.sin(a1)],
+        [rIn * Math.cos(a1), rIn * Math.sin(a1)]
+      ]
+    });
+  }
+  const ringColors = PL.colorRooms(ring);
+  for (let k = 0; k < ringN; k++) {
+    const next = (k + 1) % ringN;
+    assert.notEqual(ringColors[k], ringColors[next], 'кольцо вокруг двора: ' + k + ' и ' + next);
+  }
+
+  // 3. Помещения вдоль изогнутого коридора (дуга из 6 секций, помещения снаружи и внутри дуги)
+  const segs = 6, rInnerRoom = 5, rCorrIn = 8, rCorrOut = 10, rOuterRoom = 14;
+  const angles = [];
+  for (let k = 0; k <= segs; k++) angles.push((Math.PI * 0.75 * k) / segs);
+  const corrPoly = [];
+  for (let k = 0; k <= segs; k++) corrPoly.push([rCorrIn * Math.cos(angles[k]), rCorrIn * Math.sin(angles[k])]);
+  for (let k = segs; k >= 0; k--) corrPoly.push([rCorrOut * Math.cos(angles[k]), rCorrOut * Math.sin(angles[k])]);
+  const curved = [{ poly: corrPoly }]; // 0: изогнутый коридор
+  for (let k = 0; k < segs; k++) {
+    const a0 = angles[k], a1 = angles[k + 1];
+    // внешнее помещение вдоль дуги коридора
+    curved.push({
+      poly: [
+        [rCorrOut * Math.cos(a0), rCorrOut * Math.sin(a0)],
+        [rOuterRoom * Math.cos(a0), rOuterRoom * Math.sin(a0)],
+        [rOuterRoom * Math.cos(a1), rOuterRoom * Math.sin(a1)],
+        [rCorrOut * Math.cos(a1), rCorrOut * Math.sin(a1)]
+      ]
+    });
+  }
+  for (let k = 0; k < segs; k++) {
+    const a0 = angles[k], a1 = angles[k + 1];
+    // внутреннее помещение вдоль дуги коридора
+    curved.push({
+      poly: [
+        [rInnerRoom * Math.cos(a0), rInnerRoom * Math.sin(a0)],
+        [rCorrIn * Math.cos(a0), rCorrIn * Math.sin(a0)],
+        [rCorrIn * Math.cos(a1), rCorrIn * Math.sin(a1)],
+        [rInnerRoom * Math.cos(a1), rInnerRoom * Math.sin(a1)]
+      ]
+    });
+  }
+  const curvedColors = PL.colorRooms(curved);
+  const corrColor = curvedColors[0];
+  for (let k = 0; k < segs; k++) {
+    const outIdx = 1 + k, inIdx = 1 + segs + k;
+    assert.notEqual(curvedColors[outIdx], corrColor, 'внешнее помещение ' + k + ' и изогнутый коридор');
+    assert.notEqual(curvedColors[inIdx], corrColor, 'внутреннее помещение ' + k + ' и изогнутый коридор');
+    if (k + 1 < segs) {
+      assert.notEqual(curvedColors[outIdx], curvedColors[outIdx + 1], 'соседние внешние помещения ' + k);
+      assert.notEqual(curvedColors[inIdx], curvedColors[inIdx + 1], 'соседние внутренние помещения ' + k);
+    }
+  }
+
+  // 4. Одни и те же входные данные всегда дают те же самые цвета, а допуск tol учитывается
+  const copyGrid = grid.map(r => ({ key: r.key, x: r.x, y: r.y, w: r.w, h: r.h }));
+  const copyRing = ring.map(r => ({ poly: r.poly.map(p => p.slice()) }));
+  const copyCurved = curved.map(r => ({ poly: r.poly.map(p => p.slice()) }));
+  assert.deepEqual(PL.colorRooms(copyGrid), gridColors);
+  assert.deepEqual(PL.colorRooms(copyRing), ringColors);
+  assert.deepEqual(PL.colorRooms(copyCurved), curvedColors);
+
+  // 5. На распознанном плане школы используются все 8 цветов и соседи не совпадают по цвету
+  const V = require('../js/vision.js');
+  const { readPng } = require('./helpers.js');
+  const dir = require('node:path').join(__dirname, '..', 'examples');
+  const img = readPng(dir + '/plan-school.png');
+  const found = V.findRooms(img.rgba, img.w, img.h, { scale: 20 });
+  const school = found.rooms.map(r => ({ poly: r.poly.map(p => [p[0] / 20, p[1] / 20]) }));
+  const schoolColors = PL.colorRooms(school);
+  assert.equal(new Set(schoolColors).size, 8);
+  for (let i = 0; i < 7; i++) assert.notEqual(schoolColors[i], schoolColors[i + 1], 'верхний ряд школы ' + i);
+  for (let i = 9; i < 15; i++) assert.notEqual(schoolColors[i], schoolColors[i + 1], 'нижний ряд школы ' + i);
+  for (let i = 0; i < 16; i++) if (i !== 8) assert.notEqual(schoolColors[i], schoolColors[8], 'коридор и помещение ' + i);
+});
+
 // ---------- ссылка на расчёт ----------
 
 test('ссылка: объект упаковывается и восстанавливается с тем же расчётом и теми же нарушениями', async () => {
