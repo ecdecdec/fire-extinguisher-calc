@@ -356,4 +356,268 @@ test('пример плана школы: помещения, площади и 
   });
   assert.ok(out.rooms.some(r => V.looksLikeCorridor(r, meta.scale)), 'коридор узнан');
   assert.ok(out.ms < 3000, 'быстро: ' + out.ms + ' мс');
+  assert.equal(out.engine, 'rules');
+  assert.equal(out.model, null);
+});
+
+// ---------- распознавание по маске классов нейросети (opts.seg) ----------
+
+function makeLabelCanvas(w, h) {
+  const labels = new Uint8Array(w * h); // по умолчанию 0 (outside)
+  function rect(x0, y0, x1, y1, cls) {
+    const ax = Math.max(0, Math.round(x0)), ay = Math.max(0, Math.round(y0));
+    const bx = Math.min(w, Math.round(x1)), by = Math.min(h, Math.round(y1));
+    for (let y = ay; y < by; y++) {
+      for (let x = ax; x < bx; x++) labels[y * w + x] = cls;
+    }
+  }
+  return { labels: labels, w: w, h: h, rect: rect };
+}
+
+test('opts.seg: 4 помещения, коридор, проем между помещениями и легенда класса 0', function () {
+  // Масштаб 10 точек/м. Карта 460 x 260 (46 x 26 м):
+  // Здание 24 x 16 м в левой части (x: 4..28 м, y: 4..20 м):
+  //   сверху 2 комнаты (10 x 6 м и 12.6 x 6 м) с проемом класса 2 прямо между ними
+  //   посередине коридор 23 x 2.6 м
+  //   снизу 2 комнаты (11 x 6 м и 11.6 x 6 м), двери класса 2 в коридор
+  // Справа (x: 31..43 м, y: 4..20 м): блок легенды в классе 0 (в RGBA там черные рамки и клетки).
+  const s = 10;
+  const W = 46 * s, H = 26 * s;
+  const c = makeLabelCanvas(W, H);
+  const P = function (m) { return m * s; };
+
+  // Вся коробка здания: наружные стены (класс 1) и внутренний пол (класс 3)
+  c.rect(P(4), P(4), P(28), P(20), 1);
+  c.rect(P(4.5), P(4.5), P(27.5), P(19.5), 3);
+  // Стены коридора (толщина 0.2 м): y = 10.5..10.7 и 13.3..13.5
+  c.rect(P(4.5), P(10.5), P(27.5), P(10.7), 1);
+  c.rect(P(4.5), P(13.3), P(27.5), P(13.5), 1);
+  // Перегородка между верхними комнатами (x = 14.5..14.9) с широким проемом (класс 2)
+  c.rect(P(14.5), P(4.5), P(14.9), P(10.5), 1);
+  c.rect(P(14.5), P(6.5), P(14.9), P(8.5), 2);
+  // Перегородка между нижними комнатами (x = 15.5..15.9)
+  c.rect(P(15.5), P(13.5), P(15.9), P(19.5), 1);
+  // Проемы (класс 2) из комнат в коридор и вход в здание
+  c.rect(P(8.5), P(10.5), P(9.7), P(10.7), 2);
+  c.rect(P(20.5), P(10.5), P(21.7), P(10.7), 2);
+  c.rect(P(9.0), P(13.3), P(10.2), P(13.5), 2);
+  c.rect(P(21.0), P(13.3), P(22.2), P(13.5), 2);
+  c.rect(P(4.0), P(11.2), P(4.5), P(12.8), 2);
+
+  // Картинка RGBA с заметной таблицей/легендой в зоне класса 0 (проверка, что она игнорируется)
+  const rgba = new Uint8ClampedArray(W * H * 4).fill(255);
+  for (let y = P(4); y < P(20); y++) {
+    for (let x = P(31); x < P(43); x++) {
+      if (x < P(31.4) || x >= P(42.6) || y < P(4.4) || y >= P(19.6) || (y >= P(11.8) && y < P(12.2))) {
+        const o = (y * W + x) * 4;
+        rgba[o] = rgba[o + 1] = rgba[o + 2] = 0;
+      }
+    }
+  }
+
+  const metaModel = { version: '0.2.0', binSha256: 'abc123' };
+  const out = V.findRooms(rgba, W, H, {
+    scale: s,
+    seg: { labels: c.labels, w: W, h: H, model: metaModel }
+  });
+
+  assert.equal(out.engine, 'ai');
+  assert.deepEqual(out.model, metaModel);
+  assert.equal(out.rooms.length, 5, '4 комнаты и коридор: ' + out.rooms.map(function (r) { return r.area; }).join(', '));
+
+  // Ожидаемые площади по внутренним граням:
+  // верх-лево: 10.0 * 6.0 = 60.0 м2, верх-право: 12.6 * 6.0 = 75.6 м2
+  // коридор: 23.0 * 2.6 = 59.8 м2
+  // низ-лево: 11.0 * 6.0 = 66.0 м2, низ-право: 11.6 * 6.0 = 69.6 м2
+  const expAreas = [60.0, 75.6, 59.8, 66.0, 69.6];
+  for (let i = 0; i < expAreas.length; i++) {
+    const got = out.rooms[i].px / (s * s);
+    assert.ok(Math.abs(got - expAreas[i]) / expAreas[i] < 0.02,
+      'помещение ' + (i + 1) + ': ' + got.toFixed(2) + ' вместо ' + expAreas[i]);
+    // Ни одно помещение не должно попасть в блок легенды (x >= 31 м)
+    assert.ok(out.rooms[i].bbox[2] <= P(28), 'помещение ' + (i + 1) + ' не в легенде');
+  }
+  assert.ok(V.looksLikeCorridor(out.rooms[2], s), 'коридор узнан');
+
+  // Масштабирование маски вдвое меньшего разрешения (ближайший сосед) до W x H
+  const sw = W / 2, sh = H / 2;
+  const smallLabels = new Uint8Array(sw * sh);
+  for (let y = 0; y < sh; y++) {
+    for (let x = 0; x < sw; x++) smallLabels[y * sw + x] = c.labels[(y * 2) * W + (x * 2)];
+  }
+  const scaledOut = V.findRooms(rgba, W, H, {
+    scale: s,
+    seg: { labels: smallLabels, w: sw, h: sh, model: null }
+  });
+  assert.equal(scaledOut.engine, 'ai');
+  assert.equal(scaledOut.model, null);
+  assert.equal(scaledOut.rooms.length, 5, 'те же 5 помещений при масштабировании маски');
+  for (let i = 0; i < expAreas.length; i++) {
+    const got = scaledOut.rooms[i].px / (s * s);
+    assert.ok(Math.abs(got - expAreas[i]) / expAreas[i] < 0.05,
+      'масштабированная маска, помещение ' + (i + 1) + ': ' + got.toFixed(2));
+  }
+});
+
+test('opts.seg: изогнутая наружная стена, граница ignore (255) и отсутствие помещений в классе 0', function () {
+  // Полукруглый зал радиусом R = 8 м (площадь 0.5 * pi * 64 = 100.53 м2)
+  // и примыкающий прямоугольный кабинет 6 x 6 м (36 м2) за стеной с проемом класса 2.
+  const s = 10;
+  const W = 32 * s, H = 24 * s;
+  const labels = new Uint8Array(W * H); // все 0 (outside)
+  const cx = 12 * s, cy = 12 * s;
+  const rIn = 8 * s, rOut = 8.6 * s;
+
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const dx = x - cx, dy = y - cy;
+      if (dx <= 0) {
+        const d = Math.hypot(dx, dy);
+        if (d < rIn) labels[y * W + x] = 3;
+        else if (d <= rOut) labels[y * W + x] = 1;
+      }
+    }
+  }
+  // Прямая перегородка по x = cx (толщина 4 точки) и пристройка справа (x: 12.4..18.4 м, y: 9..15 м)
+  for (let y = Math.round(cy - rOut); y <= Math.round(cy + rOut); y++) {
+    for (let x = cx; x < cx + 4; x++) labels[y * W + x] = 1;
+  }
+  for (let y = 8.6 * s; y < 15.4 * s; y++) {
+    for (let x = cx + 4; x < Math.round(18.8 * s); x++) {
+      const inside = y >= 9 * s && y < 15 * s && x < Math.round(18.4 * s);
+      labels[y * W + x] = inside ? 3 : 1;
+    }
+  }
+  // Проем класса 2 между полукруглым залом и кабинетом
+  for (let y = 11.2 * s; y < 12.8 * s; y++) {
+    for (let x = cx; x < cx + 4; x++) labels[y * W + x] = 2;
+  }
+  // Полоска класса 255 (ignore) по одной грани стены не ломает распознавание
+  for (let y = 9 * s; y < 15 * s; y++) labels[y * W + cx + 3] = 255;
+
+  const out = V.findRooms(null, W, H, {
+    scale: s,
+    seg: { labels: labels, w: W, h: H }
+  });
+  assert.equal(out.engine, 'ai');
+  assert.equal(out.rooms.length, 2, 'полукруглый зал и кабинет');
+  const areas = out.rooms.map(function (r) { return r.px / (s * s); }).sort(function (a, b) { return a - b; });
+  assert.ok(Math.abs(areas[0] - 36) / 36 < 0.03, 'кабинет ' + areas[0].toFixed(2) + ' вместо 36');
+  const expSemi = 0.5 * Math.PI * 64;
+  assert.ok(Math.abs(areas[1] - expSemi) / expSemi < 0.03, 'полукруглый зал ' + areas[1].toFixed(2) + ' вместо ' + expSemi.toFixed(2));
+  // Контур полукруглого зала имеет больше 4 вершин (повторяет дугу)
+  const curved = out.rooms.find(function (r) { return r.px / (s * s) > 80; });
+  assert.ok(curved && curved.poly.length > 6, 'изогнутый контур: ' + (curved ? curved.poly.length : 0) + ' вершин');
+
+  // Сплошной класс 0 и замкнутая рамка стен внутри класса 0 без класса 3: помещений быть не должно.
+  const onlyZero = new Uint8Array(W * H);
+  for (let y = 20; y < 180; y++) {
+    for (let x = 20; x < 180; x++) {
+      if (y < 25 || y >= 175 || x < 25 || x >= 175) onlyZero[y * W + x] = 1;
+    }
+  }
+  const emptyOut = V.findRooms(null, W, H, {
+    scale: s,
+    seg: { labels: onlyZero, w: W, h: H }
+  });
+  assert.equal(emptyOut.engine, 'ai');
+  assert.deepEqual(emptyOut.rooms, []);
+});
+
+test('vision.worker.js: тихий откат на rules без модели, флаг ai:false и запуск ИИ при наличии модели', async function () {
+  const vm = require('node:vm');
+  const workerSrc = fs.readFileSync(path.join(__dirname, '..', 'js', 'vision.worker.js'), 'utf8');
+  const nnSrc = fs.readFileSync(path.join(__dirname, '..', 'js', 'nn.js'), 'utf8');
+  const visionSrc = fs.readFileSync(path.join(__dirname, '..', 'js', 'vision.js'), 'utf8');
+
+  function makeWorkerEnv(fetchImpl) {
+    const replies = [];
+    let fetchCalls = 0;
+    const ctx = {
+      Uint8Array: Uint8Array, Uint8ClampedArray: Uint8ClampedArray,
+      Int8Array: Int8Array, Int32Array: Int32Array,
+      Float32Array: Float32Array, Float64Array: Float64Array,
+      ArrayBuffer: ArrayBuffer, DataView: DataView,
+      URL: URL, Promise: Promise, Map: Map, Set: Set, Math: Math,
+      Object: Object, Array: Array, Error: Error, Number: Number, String: String, JSON: JSON,
+      performance: { now: function () { return Date.now(); } },
+      location: { href: 'http://127.0.0.1/js/vision.worker.js?v=1' },
+      importScripts: function (file) {
+        if (file === 'vision.js') vm.runInContext(visionSrc, ctx);
+        else if (file === 'nn.js') vm.runInContext(nnSrc, ctx);
+        else throw new Error('unexpected script: ' + file);
+      },
+      fetch: function (url) {
+        fetchCalls += 1;
+        return fetchImpl(url);
+      },
+      postMessage: function (msg) { replies.push(msg); }
+    };
+    ctx.self = ctx;
+    vm.createContext(ctx);
+    vm.runInContext(workerSrc, ctx);
+    function send(payload) {
+      return new Promise(function (resolve) {
+        const before = replies.length;
+        ctx.onmessage({ data: payload });
+        const tick = function () {
+          if (replies.length > before) resolve(replies[replies.length - 1]);
+          else setImmediate(tick);
+        };
+        setImmediate(tick);
+      });
+    }
+    return { send: send, getFetchCalls: function () { return fetchCalls; } };
+  }
+
+  const img = planImage(10, false);
+
+  // 1. Модель отсутствует (404): тихий откат на rules, причина в out.aiError, повторный запрос не ходит в fetch.
+  const w404 = makeWorkerEnv(function () {
+    return Promise.resolve({ ok: false, status: 404 });
+  });
+  const r1 = await w404.send({ id: 1, w: img.w, h: img.h, buffer: img.rgba.buffer.slice(0), opts: { scale: 10 } });
+  assert.equal(r1.ok, true);
+  assert.equal(r1.out.engine, 'rules');
+  assert.equal(r1.out.model, null);
+  assert.ok(typeof r1.out.aiError === 'string' && r1.out.aiError.length > 0, 'причина отката записана в aiError');
+  assert.equal(r1.out.rooms.length, 16);
+  const callsAfterFirst = w404.getFetchCalls();
+  assert.equal(callsAfterFirst, 2);
+
+  // Второй вызов не дергает fetch повторно
+  const r2 = await w404.send({ id: 2, w: img.w, h: img.h, buffer: img.rgba.buffer.slice(0), opts: { scale: 10 } });
+  assert.equal(r2.ok, true);
+  assert.equal(r2.out.engine, 'rules');
+  assert.equal(w404.getFetchCalls(), callsAfterFirst);
+
+  // 2. Явное отключение opts.ai === false: fetch вообще не вызывается, aiError отсутствует.
+  const wOff = makeWorkerEnv(function () { throw new Error('fetch не должен вызываться'); });
+  const rOff = await wOff.send({ id: 3, w: img.w, h: img.h, buffer: img.rgba.buffer.slice(0), opts: { scale: 10, ai: false } });
+  assert.equal(rOff.ok, true);
+  assert.equal(rOff.out.engine, 'rules');
+  assert.equal(rOff.out.aiError, undefined);
+  assert.equal(wOff.getFetchCalls(), 0);
+
+  // 3. Модель есть (фикстура torch-golden): отрабатывает FireNN, out.engine === 'ai', out.model заполнен.
+  const fixDir = path.join(__dirname, 'fixtures', 'nn');
+  const fixJson = JSON.parse(fs.readFileSync(path.join(fixDir, 'torch-golden.model.json'), 'utf8'));
+  const fixBin = fs.readFileSync(path.join(fixDir, 'torch-golden.model.bin'));
+  const wOk = makeWorkerEnv(function (url) {
+    if (url.endsWith('/models/plan-seg.json')) {
+      return Promise.resolve({ ok: true, status: 200, json: function () { return Promise.resolve(fixJson); } });
+    }
+    if (url.endsWith('/models/plan-seg.bin')) {
+      const ab = fixBin.buffer.slice(fixBin.byteOffset, fixBin.byteOffset + fixBin.byteLength);
+      return Promise.resolve({ ok: true, status: 200, arrayBuffer: function () { return Promise.resolve(ab); } });
+    }
+    return Promise.resolve({ ok: false, status: 404 });
+  });
+  const smallRgba = new Uint8ClampedArray(48 * 36 * 4).fill(255);
+  const rAi = await wOk.send({ id: 4, w: 48, h: 36, buffer: smallRgba.buffer, opts: {} });
+  assert.equal(rAi.ok, true);
+  assert.equal(rAi.out.engine, 'ai');
+  assert.equal(rAi.out.model.version, fixJson.version);
+  assert.equal(rAi.out.model.binSha256, fixJson.binSha256);
+  assert.equal(rAi.out.aiError, undefined);
 });
