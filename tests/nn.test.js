@@ -344,3 +344,29 @@ test('проверка ошибок при загрузке битой моде�
     }, new ArrayBuffer(32));
   });
 });
+
+test('выгруженная модель (tools/ai/golden) против эталона numpy', function () {
+  const dir = path.join(__dirname, '..', 'tools', 'ai', 'golden');
+  const name = 'plan-seg-tiny';
+  const spec = JSON.parse(fs.readFileSync(path.join(dir, name + '.model.json'), 'utf8'));
+  const model = NN.load(spec, fs.readFileSync(path.join(dir, name + '.model.bin')));
+  const io = JSON.parse(fs.readFileSync(path.join(dir, name + '.io.json'), 'utf8'));
+  const rgba = fs.readFileSync(path.join(dir, name + '.rgba.bin'));
+  const expLogits = readFloat32(path.join(dir, name + '.logits.bin'));
+  const expLabels = fs.readFileSync(path.join(dir, name + '.labels.bin'));
+
+  const res = NN.run(model, rgba, io.w, io.h, { returnLogits: true });
+  assert.equal(res.w, io.outW);
+  assert.equal(res.h, io.outH);
+  let maxDiff = 0;
+  for (let i = 0; i < expLogits.length; i++) {
+    const d = Math.abs(res.logits[i] - expLogits[i]);
+    if (d > maxDiff) maxDiff = d;
+  }
+  assert.ok(maxDiff <= 1e-3, 'максимальное расхождение логитов ' + maxDiff + ' > 1e-3');
+  let same = 0;
+  for (let i = 0; i < expLabels.length; i++) if (res.labels[i] === expLabels[i]) same += 1;
+  assert.ok(same / expLabels.length >= 0.999, 'совпадение меток ниже 99,9 %');
+  assert.deepEqual(spec.classes, ['outside', 'wall', 'opening', 'room']);
+  assert.ok(spec.train && spec.binSha256, 'в описании есть train и binSha256');
+});
