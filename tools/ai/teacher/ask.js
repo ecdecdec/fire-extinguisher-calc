@@ -3,15 +3,17 @@
  * области вне плана, по точке в каждом помещении. Только планы из bench/vision (правило 7:
  * реальные планы объектов ДЧС во внешние модели не отправляются).
  *
- *   node tools/ai/teacher/ask.js [--model "Gemini 4 Neon (High)"] [--jobs 2] [--only id] [--force]
+ *   node tools/ai/teacher/ask.js [--model "Gemini 4 Neon (High)"] [--jobs 2] [--only id] [--force] [--all]
  *
- * Результат: bench/vision/teacher/<id>.json. Уже готовые пропускаются.
+ * Результат: bench/vision/teacher/<id>.json. Уже готовые пропускаются. Отложенные для проверки
+ * планы (holdout.js) в обучение не идут, поэтому без --all их не размечаем: бережём лимит модели.
  */
 'use strict';
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
+const { heldOut } = require('./holdout.js');
 
 const ROOT = path.join(__dirname, '..', '..', '..');
 const IMG_DIRS = [path.join(ROOT, 'bench', 'vision', 'img'), path.join(ROOT, 'bench', 'vision', 'img', 'inbox')];
@@ -40,9 +42,10 @@ const PROMPT = [
 ].join(' ');
 
 function args() {
-  const a = process.argv.slice(2), o = { model: 'Gemini 4 Neon (High)', jobs: 2, only: null, force: false };
+  const a = process.argv.slice(2), o = { model: 'Gemini 4 Neon (High)', jobs: 2, only: null, force: false, all: false };
   for (let i = 0; i < a.length; i++) {
     if (a[i] === '--model') o.model = a[++i];
+    else if (a[i] === '--all') o.all = true;
     else if (a[i] === '--jobs') o.jobs = Math.max(1, Number(a[++i]) || 1);
     else if (a[i] === '--only') o.only = a[++i];
     else if (a[i] === '--force') o.force = true;
@@ -93,7 +96,8 @@ function ask(item, model) {
 async function main() {
   const o = args();
   fs.mkdirSync(OUT_DIR, { recursive: true });
-  let queue = images().filter(function (it) { return !o.only || it.id === o.only; });
+  const held = heldOut();
+  let queue = images().filter(function (it) { return o.only ? it.id === o.only : (o.all || !held.has(it.id)); });
   if (!o.force) queue = queue.filter(function (it) { return !fs.existsSync(path.join(OUT_DIR, it.id + '.json')); });
   console.log('планов в очереди: ' + queue.length + ', модель: ' + o.model + ', параллельно: ' + o.jobs);
   let done = 0, failed = 0, quota = false;
