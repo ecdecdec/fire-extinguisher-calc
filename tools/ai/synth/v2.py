@@ -3,7 +3,7 @@
 import math
 import random
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
 
 # Вероятность признака по виду плана (сумма даёт около трети примеров хотя бы с одним признаком).
 FEATURE_RATES = {
@@ -129,10 +129,16 @@ def apply_paper_texture(rng, rgb, lbl, zones, kind):
     yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
 
     if rng.random() < 0.65:
-        tint = np.array([rng.uniform(0.88, 0.99), rng.uniform(0.80, 0.95), rng.uniform(0.58, 0.85)], dtype=np.float32)
+        if rng.random() < 0.65:
+            tint = np.array([rng.uniform(0.88, 0.99), rng.uniform(0.80, 0.95), rng.uniform(0.58, 0.85)], dtype=np.float32)
+            tags.append("paper-yellow")
+        else:
+            g = rng.uniform(0.62, 0.9)
+            tint = np.array([g * rng.uniform(0.97, 1.02), g, g * rng.uniform(0.98, 1.05)], dtype=np.float32)
+            tint = np.clip(tint, 0.0, 1.0)
+            tags.append("paper-grey")
         m = 0.35 + 0.65 * _smooth(nrng, H, W, rng.choice([3, 5, 8]), rng.choice([3, 5, 8]))
         mult *= 1.0 - m[:, :, None] * (1.0 - tint)[None, None, :]
-        tags.append("paper-yellow")
     if rng.random() < 0.5:
         ang = rng.uniform(0.0, math.tau)
         d = ((xx / W - 0.5) * math.cos(ang) + (yy / H - 0.5) * math.sin(ang))
@@ -208,6 +214,49 @@ def apply_paper_texture(rng, rgb, lbl, zones, kind):
         al = rng.uniform(0.35, 0.75)
         out[hm] = out[hm] * (1.0 - al) + ink[None, :] * al
         tags.append("paper-hatch")
+
+    # Помарки вокруг здания: деревья, дорожки, трава, пунктирные линии участка. Только класс 0 и вне зон.
+    if rng.random() < 0.30 and lbl is not None:
+        nonzero = lbl != 0
+        far = _box_any(nonzero, rng.randint(3, 7))
+        near = _box_any(nonzero, rng.randint(40, 110))
+        region = near & ~far & (lbl == 0)
+        for (zx0, zy0, zx1, zy1) in (zones or {}).values():
+            region[max(0, int(zy0) - 4):int(zy1) + 4, max(0, int(zx0) - 4):int(zx1) + 4] = False
+        region[:10, :] = False
+        region[-10:, :] = False
+        region[:, :10] = False
+        region[:, -10:] = False
+        ink_img = Image.new("L", (W, H), 0)
+        dd = ImageDraw.Draw(ink_img)
+        for _ in range(rng.randint(5, 28)):
+            t = rng.random()
+            cx, cy = rng.uniform(0, W), rng.uniform(0, H)
+            if t < 0.35:
+                rad = rng.uniform(4.0, 14.0)
+                dd.ellipse((cx - rad, cy - rad, cx + rad, cy + rad), outline=255, width=1)
+                for _k in range(rng.randint(3, 8)):
+                    a2 = rng.uniform(0, math.tau)
+                    dd.line([(cx, cy), (cx + rad * 0.9 * math.cos(a2), cy + rad * 0.9 * math.sin(a2))], fill=255, width=1)
+            elif t < 0.6:
+                rad = rng.uniform(40.0, 160.0)
+                a0 = rng.uniform(0, 360)
+                dd.arc((cx - rad, cy - rad, cx + rad, cy + rad), a0, a0 + rng.uniform(40, 140), fill=255, width=1)
+            elif t < 0.85:
+                for _k in range(rng.randint(4, 12)):
+                    gx, gy = cx + rng.uniform(-14, 14), cy + rng.uniform(-14, 14)
+                    dd.line([(gx, gy), (gx + rng.uniform(-3, 3), gy - rng.uniform(2, 6))], fill=255, width=1)
+            else:
+                x2, y2 = cx + rng.uniform(-90, 90), cy + rng.uniform(-90, 90)
+                n_seg = max(2, int(math.hypot(x2 - cx, y2 - cy) / 8.0))
+                for k in range(0, n_seg, 2):
+                    f0, f1 = k / n_seg, min(1.0, (k + 1) / n_seg)
+                    dd.line([(cx + (x2 - cx) * f0, cy + (y2 - cy) * f0), (cx + (x2 - cx) * f1, cy + (y2 - cy) * f1)], fill=255, width=1)
+        al = (np.asarray(ink_img, dtype=np.float32) / 255.0) * rng.uniform(0.45, 0.9)
+        al[~region] = 0.0
+        ink = np.array([rng.uniform(40, 90), rng.uniform(40, 85), rng.uniform(40, 80)], dtype=np.float32)
+        out = out * (1.0 - al[:, :, None]) + ink[None, None, :] * al[:, :, None]
+        tags.append("paper-clutter")
 
     return Image.fromarray(np.clip(out, 0, 255).astype(np.uint8), mode="RGB"), tags
 
