@@ -37,11 +37,17 @@
     return { id: uid('f'), name: number + ' этаж', installedOP: '', installedOU: '', rooms: [newRoom(purpose)], plan: adoptPlan(null, {}) };
   }
 
-  // Схема этажа: open — раскрыта ли; view — «как есть» (fact) или «по нормам» (want);
-  // pos — расположение помещений, если их двигали; ext — отмеченные огнетушители.
+  // Схема этажа: open: раскрыта ли; view: «как есть» (fact) или «по нормам» (want);
+  // color: закрашивать ли помещения; pos: расположение помещений, если их двигали; ext: отмеченные огнетушители.
   // Метки привязаны к id помещений; idMap переводит прежние id в новые.
   function adoptPlan(plan, idMap) {
-    const out = { open: !!(plan && plan.open), view: 'fact', pos: null, ext: [] };
+    const out = {
+      open: !!(plan && plan.open),
+      view: plan && plan.view === 'want' ? 'want' : 'fact',
+      color: !plan || plan.color !== false,
+      pos: null,
+      ext: []
+    };
     if (!plan) return out;
     function rekey(k) {
       const m = /^(.*):(\d+)$/.exec(String(k));
@@ -470,6 +476,10 @@
                   <input type="radio" class="sr" :name="'pv' + floor.id" :value="v.id" v-model="floor.plan.view" :data-test="'plan-view-' + v.id"><span>{{ v.label }}</span>
                 </label>
               </div>
+              <label class="check plan__color">
+                <input type="checkbox" data-test="plan-color" v-model="floor.plan.color" @change="onPlanColor(floor.plan.color)">
+                <span>Закрасить помещения</span>
+              </label>
               <span class="spacer"></span>
               <button type="button" class="btn btn--sm btn--quiet" data-test="plan-clear" v-if="floor.plan.view === 'fact' && factOf(floor).hasMarks" @click="clearExt(floor)">Убрать все</button>
               <button type="button" class="btn btn--sm btn--quiet" data-test="plan-reset" v-if="floor.plan.pos" @click="resetLayout(floor)">Расставить заново</button>
@@ -487,13 +497,16 @@
               <image v-if="bgOf(floor)" class="plan__bg" :href="bgOf(floor).src" x="0" y="0" :width="bgOf(floor).w" :height="bgOf(floor).h" preserveAspectRatio="none"></image>
               <template v-for="r in sceneOf(floor).rects" :key="r.key">
                 <polygon v-if="r.poly" :data-key="r.key" :class="['plan__room', 'plan__room--bp', { 'plan__room--sens': r.sensitive }]"
-                         :points="polyPts(r.poly)"><title>{{ r.name }}</title></polygon>
+                         :style="roomStyle(floor, r)" :points="polyPts(r.poly)"><title>{{ r.name }}</title></polygon>
                 <rect v-else :data-key="r.key" :class="['plan__room', { 'plan__room--approx': r.approx, 'plan__room--sens': r.sensitive }]"
-                      :x="r.x" :y="r.y" :width="r.w" :height="r.h"><title>{{ r.name }}</title></rect>
+                      :style="roomStyle(floor, r)" :x="r.x" :y="r.y" :width="r.w" :height="r.h"><title>{{ r.name }}</title></rect>
               </template>
               <rect v-for="(g, gi) in planGaps(floor)" :key="'g' + gi" class="plan__gap" :x="g.x" :y="g.y" :width="g.w" :height="g.h"></rect>
               <circle v-for="e in extMarks(floor)" :key="'c' + e.id" class="plan__reach" :cx="e.x" :cy="e.y" :r="e.rect.limit"></circle>
-              <text v-for="l in planLabels(floor)" :key="'l' + l.key" class="plan__label" :x="l.x" :y="l.y" :font-size="l.size" :text-anchor="l.anchor">{{ l.text }}</text>
+              <text v-for="l in planLabels(floor)" :key="'l' + l.key" class="plan__label" :x="l.x" :y="l.y" :font-size="l.size" :text-anchor="l.anchor">
+                <tspan :x="l.x">{{ l.no }}</tspan>
+                <tspan :x="l.x" :dy="l.dy">{{ l.area }}</tspan>
+              </text>
               <g v-for="e in sceneMarks(floor)" :key="e.id" :data-ext="e.id" :class="['plan__ext', 'plan__ext--' + e.t, { 'plan__ext--obj': !e.isExt }]" :transform="'translate(' + e.x + ' ' + e.y + ')'">
                 <circle class="plan__hit" :r="px(floor, 16)"></circle>
                 <use class="plan__sign" :href="'#sg-' + e.t" :x="-px(floor, 10)" :y="-px(floor, 10)" :width="px(floor, 20)" :height="px(floor, 20)"></use>
@@ -1218,7 +1231,11 @@
       },
 
       // ----- этажи и помещения -----
-      addFloor: function () { this.floors.push(newFloor(this.nextFloorNumber(), this.kind.purpose)); },
+      addFloor: function () {
+        const f = newFloor(this.nextFloorNumber(), this.kind.purpose);
+        if (this.floors[0] && this.floors[0].plan) f.plan.color = this.floors[0].plan.color !== false;
+        this.floors.push(f);
+      },
       nextFloorNumber: function () {
         let max = 0;
         this.floors.forEach(function (f) { const m = /^(\d+)/.exec(f.name || ''); if (m) max = Math.max(max, parseInt(m[1], 10)); });
@@ -1240,7 +1257,7 @@
         copy.installedOU = '';
         copy.rooms.forEach(function (r) { const id = uid('r'); idMap[r.id] = id; r.id = id; });
         // расположение помещений копируется, отметки огнетушителей — нет: факт у каждого этажа свой
-        copy.plan = adoptPlan({ open: copy.plan && copy.plan.open, pos: copy.plan && copy.plan.pos }, idMap);
+        copy.plan = adoptPlan({ open: copy.plan && copy.plan.open, color: copy.plan ? copy.plan.color : true, pos: copy.plan && copy.plan.pos }, idMap);
         // копия с номером следующего этажа встаёт в конец, чтобы этажи шли по порядку
         this.floors.splice(m ? this.floors.length : i + 1, 0, copy);
         this.say('Этаж скопирован: ' + copy.name);
@@ -1472,15 +1489,28 @@
       },
       // Места дальше нормы. Пока ничего не отмечено, красным ничего не закрашивается.
       planGaps: function (floor) { return PL.gaps(this.sceneOf(floor)); },
+      onPlanColor: function (val) {
+        const v = val !== false;
+        this.floors.forEach(function (f) { if (f.plan) f.plan.color = v; });
+      },
+      roomStyle: function (floor, r) {
+        if (!floor.plan || floor.plan.color === false || r.sensitive || !r.color) return null;
+        return { fill: r.color };
+      },
       planLabels: function (floor) {
-        const size = this.px(floor, 11), pad = this.px(floor, 5), out = [];
-        this.sceneOf(floor).rects.forEach(function (r) {
-          const max = Math.floor((r.w - 2 * pad) / (size * 0.58));
-          if (r.h < size * 1.5 || max < 3) return;
-          const text = r.name.length <= max ? r.name : r.name.slice(0, max - 1) + '…';
-          // помещение с плана подписывается в самой просторной точке, остальные — в левом верхнем углу
-          if (r.poly) out.push({ key: r.key, x: r.lx, y: r.ly + size * 0.35, size: size, text: text, anchor: 'middle' });
-          else out.push({ key: r.key, x: r.x + pad, y: r.y + pad + size * 0.8, size: size, text: text, anchor: 'start' });
+        const base = this.px(floor, 11), minSize = this.px(floor, 4.5), pad = this.px(floor, 5), out = [];
+        this.sceneOf(floor).rects.forEach(function (r, idx) {
+          const no = String(r.no || (idx + 1));
+          const area = E.fmt(r.area) + '\u00a0м²';
+          const cols = Math.max(no.length, area.length) * 0.52;
+          const availW = r.poly ? r.w * 0.92 : r.w - 2 * pad;
+          const availH = r.poly ? r.h * 0.92 : r.h - 2 * pad;
+          const size = Math.round(Math.min(base, availW / cols, availH / 2.05) * 1000) / 1000;
+          if (size < minSize) return;
+          const dy = Math.round(size * 1.15 * 1000) / 1000;
+          // помещение с плана подписывается в самой просторной точке, остальные в левом верхнем углу
+          if (r.poly) out.push({ key: r.key, x: r.lx, y: Math.round((r.ly - size * 0.25) * 1000) / 1000, size: size, dy: dy, no: no, area: area, anchor: 'middle' });
+          else out.push({ key: r.key, x: r.x + pad, y: Math.round((r.y + pad + size * 0.85) * 1000) / 1000, size: size, dy: dy, no: no, area: area, anchor: 'start' });
         });
         return out;
       },
@@ -1696,6 +1726,7 @@
         }
         if (!floor) {
           floor = newFloor(this.nextFloorNumber(), this.kind.purpose);
+          if (floors[0] && floors[0].plan) floor.plan.color = floors[0].plan.color !== false;
           floors.push(floor);
         }
         this.openBp(floor);
