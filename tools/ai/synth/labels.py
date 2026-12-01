@@ -73,32 +73,49 @@ def compute_sheet_placement(rng, plan, kind, will_photo=False, edge_touch=None):
     if not edge_touch:
         if kind == "evacuation":
             has_top_header = True
-            mode = rng.random()
-            if mode < 0.45:
+            # Подбираем расположение панелей под пропорции здания, чтобы план не сжимался в угол.
+            if aspect < 0.78:
                 has_side_panel = True
-                side_pos = "right" if rng.random() < 0.78 else "left"
-            elif mode < 0.80:
+                side_pos = "right" if rng.random() < 0.72 else "left"
+            elif aspect > 1.35:
                 has_bottom_panel = True
             else:
-                has_side_panel = True
-                has_bottom_panel = True
+                mode = rng.random()
+                if mode < 0.50:
+                    has_side_panel = True
+                    side_pos = "right" if rng.random() < 0.75 else "left"
+                elif mode < 0.85:
+                    has_bottom_panel = True
+                else:
+                    has_side_panel = True
+                    has_bottom_panel = True
         elif kind == "bti":
             has_top_header = rng.random() < 0.7
-            if rng.random() < 0.55:
+            if aspect < 0.85:
+                has_side_panel = True
+                side_pos = "right"
+            elif aspect > 1.30:
+                has_bottom_panel = True
+            elif rng.random() < 0.55:
                 has_side_panel = True
                 side_pos = "right"
             else:
                 has_bottom_panel = True
         elif kind == "cad":
             has_top_header = rng.random() < 0.4
-            has_bottom_panel = rng.random() < 0.55
-            has_side_panel = (not has_bottom_panel) and (rng.random() < 0.5)
+            if aspect < 0.90:
+                has_side_panel = True
+            elif aspect > 1.25:
+                has_bottom_panel = True
+            else:
+                has_bottom_panel = rng.random() < 0.55
+                has_side_panel = (not has_bottom_panel) and (rng.random() < 0.6)
         elif kind == "colored":
             has_top_header = rng.random() < 0.5
-            has_side_panel = rng.random() < 0.45
+            has_side_panel = (aspect < 1.35) and (rng.random() < 0.45)
         elif kind == "scan":
             has_top_header = rng.random() < 0.6
-            has_bottom_panel = rng.random() < 0.4
+            has_bottom_panel = (aspect > 0.80) and (rng.random() < 0.42)
         elif kind == "sketch":
             has_top_header = rng.random() < 0.35
 
