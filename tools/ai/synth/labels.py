@@ -22,6 +22,10 @@ class SheetPlacement:
 
 def wall_px_thickness(wall, px_per_m, min_ext_px, min_int_px):
     """Точная ширина стены в пикселях листа, общая для RGB-рендера и маски разметки."""
+    thin = getattr(wall, "thin", 0.0)
+    if thin > 0.0:
+        # Перегородка одной линией: настоящая ширина линии, не меньше 1 px.
+        return max(1.1, thin)
     base = wall.thick * px_per_m
     if wall.is_ext:
         return max(min_ext_px, min(14.0, base))
@@ -53,7 +57,7 @@ def _wall_quad(p1, p2, half_t):
     ]
 
 
-def compute_sheet_placement(rng, plan, kind, will_photo=False, edge_touch=None):
+def compute_sheet_placement(rng, plan, kind, will_photo=False, edge_touch=None, long_side=512):
     """Выбирает размер листа (длинная сторона 512, короткая 256..512), масштаб и зоны вне плана."""
     bx0, by0, bx1, by1 = plan.bbox
     bw = max(1.0, bx1 - bx0)
@@ -127,12 +131,14 @@ def compute_sheet_placement(rng, plan, kind, will_photo=False, edge_touch=None):
     sheet_aspect *= rng.uniform(0.86, 1.18)
     sheet_aspect = max(0.55, min(1.88, sheet_aspect))
 
+    # Для листа меньше 512 (поля letterbox в v2) короткая сторона уменьшается пропорционально.
+    min_side = 256 if long_side >= 512 else max(160, int(256 * long_side / 512))
     if sheet_aspect >= 1.0:
-        W = 512
-        H = max(256, min(512, int(round(512.0 / sheet_aspect))))
+        W = long_side
+        H = max(min_side, min(long_side, int(round(long_side / sheet_aspect))))
     else:
-        H = 512
-        W = max(256, min(512, int(round(512.0 * sheet_aspect))))
+        H = long_side
+        W = max(min_side, min(long_side, int(round(long_side * sheet_aspect))))
     # Выравниваем до четного.
     W = (W // 2) * 2
     H = (H // 2) * 2

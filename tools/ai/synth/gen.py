@@ -12,7 +12,7 @@ import numpy as np
 from PIL import Image
 
 from . import VERSION, KINDS, DEFAULT_KIND_WEIGHTS, DEFAULT_PHOTO_RATE
-from . import layout, labels, styles, degrade
+from . import layout, labels, styles, degrade, v2 as v2mod
 
 # Консоль Windows по умолчанию в cp1252: без этого печать русского текста прогресса падает.
 for _stream in (sys.stdout, sys.stderr):
@@ -58,8 +58,10 @@ def _add_subtle_grain(rng, rgb_img, sigma=2.5):
 
 
 def generate_sample(seed, kind=None, photo_rate=DEFAULT_PHOTO_RATE, kind_weights=None,
-                    layout_family=None, force_photo=None):
-    """Детерминированно генерирует один пример: (rgb_pil, label_u8, meta_dict, jpeg_quality)."""
+                    layout_family=None, force_photo=None, features=None):
+    """Детерминированно генерирует один пример: (rgb_pil, label_u8, meta_dict, jpeg_quality).
+
+    features: None (признаки v2 выбираются по seed), {} (без признаков) или словарь признаков v2."""
     weights = kind_weights or DEFAULT_KIND_WEIGHTS
 
     for attempt in range(5):
@@ -91,14 +93,38 @@ def generate_sample(seed, kind=None, photo_rate=DEFAULT_PHOTO_RATE, kind_weights
             base_style = chosen_kind
             will_photo = False
 
-        plan = layout.generate_plan(rng, lang=lang, layout_family=layout_family)
-        pl = labels.compute_sheet_placement(rng, plan, base_style, will_photo=will_photo)
+        # Признаки v2 выбираются отдельным генератором: без них поток основного генератора как в v1.
+        r2 = random.Random((s_eff * 2654435761 + 40503) & 0xFFFFFFFF)
+        if features is None:
+            feats = v2mod.pick_features(r2, chosen_kind, will_photo)
+        else:
+            feats = dict(features)
+        fam = layout_family
+        if fam is None and feats.get("big_rooms"):
+            fam = feats["big_rooms"]
 
-        rgb, style_tags = styles.render_sheet(rng, plan, pl, base_style, lang=lang)
+        plan = layout.generate_plan(rng, lang=lang, layout_family=fam)
+        thin_tags = []
+        if feats.get("thin"):
+            thin_tags = v2mod.apply_thin_partitions(r2, plan, hard_to_warp=(chosen_kind in ("scan", "photo") or will_photo))
+            if not any(w.thin > 0.0 for w in plan.walls):
+                feats["thin"] = False
+
+        # Letterbox: лист рисуется меньше 512 и кладётся на холст; для кадров с перспективой кадр сжимается после.
+        lb_sheet = bool(feats.get("letterbox")) and not will_photo
+        long_side = r2.randint(340, 480) if lb_sheet else 512
+        pl = labels.compute_sheet_placement(rng, plan, base_style, will_photo=will_photo, long_side=long_side)
+
+        rgb, style_tags = styles.render_sheet(rng, plan, pl, base_style, lang=lang, v2=feats)
         lbl, rids = labels.render_labels(plan, pl)
         pre_counts = {int(v): int((rids == v).sum()) for v in np.unique(rids) if v > 0}
 
         tags = list(plan.tags) + list(style_tags)
+        tags.extend(v2mod.feature_tags(feats))
+        tags.extend(thin_tags)
+        if feats.get("texture"):
+            rgb, tex_tags = v2mod.apply_paper_texture(r2, rgb, lbl, pl.zones, chosen_kind)
+            tags.extend(tex_tags)
         if lang != "ru":
             tags.append(f"lang-{lang}")
         if chosen_kind == "photo":
@@ -135,6 +161,11 @@ def generate_sample(seed, kind=None, photo_rate=DEFAULT_PHOTO_RATE, kind_weights
             if rng.random() < 0.25:
                 rgb = _add_subtle_grain(rng, rgb, sigma=rng.uniform(0.8, 2.2))
             jpeg_q = rng.randint(76, 95)
+
+        if feats.get("letterbox"):
+            shrink = r2.uniform(0.75, 0.93) if will_photo else None
+            rgb, lbl, rids, f_sc = v2mod.paste_on_canvas(r2, rgb, lbl, rids, shrink=shrink)
+            eff_px_per_m *= f_sc
 
         lbl_clean, rooms_json = labels.finalize_and_extract_rooms(
             plan, lbl, rids, eff_px_per_m, pre_warp_counts=pre_counts,
@@ -182,7 +213,8 @@ def _worker_task(args):
     rgb, lbl, meta, jq = generate_sample(sample_seed, photo_rate=photo_rate)
     nbytes = save_sample(out_dir, idx, rgb, lbl, meta, jq)
     has_photo = (meta["kind"] == "photo") or ("photo" in meta["tags"])
-    return idx, meta["kind"], has_photo, len(meta["rooms"]), nbytes
+    v2_tags = [t for t in meta["tags"] if t.startswith("v2-")]
+    return idx, meta["kind"], has_photo, len(meta["rooms"]), nbytes, v2_tags
 
 
 def _generate_split(split_name, out_dir, count, base_seed, split_offset, workers, photo_rate, set_name):
@@ -198,10 +230,20 @@ def _generate_split(split_name, out_dir, count, base_seed, split_offset, workers
     total_rooms = 0
     total_bytes = 0
     done = 0
+    feat_counts = collections.Counter()
+    any_feat = 0
+
+    def _note(v2_tags):
+        nonlocal any_feat
+        if v2_tags:
+            any_feat += 1
+        for t in v2_tags:
+            feat_counts[t] += 1
 
     if workers <= 1 or count <= 4:
         for task in tasks:
-            _, k, has_p, nr, nb = _worker_task(task)
+            _, k, has_p, nr, nb, vt = _worker_task(task)
+            _note(vt)
             kind_counts[k] += 1
             if has_p:
                 photo_count += 1
@@ -211,7 +253,8 @@ def _generate_split(split_name, out_dir, count, base_seed, split_offset, workers
     else:
         chunk = max(1, min(24, count // (workers * 6) + 1))
         with multiprocessing.Pool(processes=workers) as pool:
-            for _, k, has_p, nr, nb in pool.imap_unordered(_worker_task, tasks, chunksize=chunk):
+            for _, k, has_p, nr, nb, vt in pool.imap_unordered(_worker_task, tasks, chunksize=chunk):
+                _note(vt)
                 kind_counts[k] += 1
                 if has_p:
                     photo_count += 1
@@ -235,12 +278,16 @@ def _generate_split(split_name, out_dir, count, base_seed, split_offset, workers
         "photoCount": int(photo_count),
         "photoFraction": round(photo_count / max(1, count), 4),
         "avgRooms": round(total_rooms / max(1, count), 2),
+        "v2Features": {t: int(n) for t, n in sorted(feat_counts.items())},
+        "v2FeatureFractions": {t: round(n / max(1, count), 4) for t, n in sorted(feat_counts.items())},
+        "v2AnyFeatureFraction": round(any_feat / max(1, count), 4),
         "generatorVersion": VERSION,
         "params": {
             "seed": base_seed,
             "splitOffset": split_offset,
             "photoRate": photo_rate,
             "kindWeights": DEFAULT_KIND_WEIGHTS,
+            "featureRates": v2mod.FEATURE_RATES,
             "workers": workers,
         },
         "durationSec": round(dt, 2),
