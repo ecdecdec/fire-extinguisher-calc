@@ -21,7 +21,7 @@ from tools.ai.eval import evaluate
 from tools.ai.model import PlanSeg, count_params, DEFAULT_CFG
 
 RUNS = os.path.join(os.environ.get('LOCALAPPDATA', '.'), 'firecalc-build', 'ai-runs')
-CLASS_W = [1.0, 2.0, 3.0, 1.0]
+CLASS_W = [1.0, 2.0, 5.0, 1.0]
 
 
 def dice_loss(logits, y, cls):
@@ -39,7 +39,7 @@ def dice_loss(logits, y, cls):
 
 def loss_fn(logits, y, cw):
     ce = F.cross_entropy(logits, y, weight=cw, ignore_index=255)
-    d = 0.5 * (dice_loss(logits, y, 1) + dice_loss(logits, y, 2))
+    d = 0.5 * dice_loss(logits, y, 1) + 1.0 * dice_loss(logits, y, 2)
     return ce + d, ce, d
 
 
@@ -51,7 +51,7 @@ def lr_at(p, lr, warm=0.03, floor=0.02):
 
 
 def make_loader(sources, crop, batch, workers, epoch_size):
-    ds = PlanData(sources, train=True, crop=crop, scale=(0.6, 1.2) if crop < 512 else (0.6, 1.0))
+    ds = PlanData(sources, train=True, crop=crop, scale=(0.6, 1.2) if crop < 512 else (0.9, 1.2))
     sm = WeightedRandomSampler(ds.weights, num_samples=epoch_size, replacement=True)
     return DataLoader(ds, batch_size=batch, sampler=sm, num_workers=workers, drop_last=True,
                       persistent_workers=workers > 0, prefetch_factor=4 if workers > 0 else None)
@@ -67,7 +67,7 @@ def main():
     ap.add_argument('--epoch-size', type=int, default=6000, help='число кадров в эпохе')
     ap.add_argument('--batch', type=int, default=16)
     ap.add_argument('--crop', type=int, default=256)
-    ap.add_argument('--full-from', type=float, default=0.85, help='с какого прогресса учить на целых 512')
+    ap.add_argument('--full-from', type=float, default=0.9, help='с какого прогресса учить на целых 512')
     ap.add_argument('--full-batch', type=int, default=4)
     ap.add_argument('--lr', type=float, default=3e-3)
     ap.add_argument('--wd', type=float, default=1e-4)
@@ -75,6 +75,7 @@ def main():
     ap.add_argument('--workers', type=int, default=5)
     ap.add_argument('--val-every', type=float, default=0, help='минут между проверками (0: 10 раз за прогон)')
     ap.add_argument('--val-n', type=int, default=60, help='снимков val в промежуточной проверке')
+    ap.add_argument('--final-n', type=int, default=0, help='снимков val в итоговой оценке (0: все)')
     ap.add_argument('--cfg', default='', help='json с ширинами модели')
     ap.add_argument('--resume', action='store_true')
     ap.add_argument('--seed', type=int, default=1)
@@ -135,6 +136,12 @@ def main():
         crop, batch = (512, a.full_batch) if stage == 'full' else (a.crop, a.batch)
         loader = make_loader(src, crop, batch, a.workers, a.epoch_size)
         print('этап %s: кадр %d, пачка %d' % (stage, crop, batch))
+        model.train()
+        if stage == 'full':
+            # на целых снимках статистики BatchNorm не обновляются: белые поля сдвигают их
+            for m in model.modules():
+                if isinstance(m, torch.nn.BatchNorm2d):
+                    m.eval()
         t0 = time.time()
         t_prev = t0
         n0 = 0
@@ -175,6 +182,11 @@ def main():
                     save(os.path.join(run_dir, 'best.pt'))
                 save(last)
                 t_prev = time.time()
+                model.train()
+                if stage == 'full':
+                    for m in model.modules():
+                        if isinstance(m, torch.nn.BatchNorm2d):
+                            m.eval()
             if step % 10 == 0 or vm:
                 cps = n0 / max(1e-9, time.time() - t0)
                 csv.write('%d,%.2f,%.4f,%s,%.5f,%.4f,%.4f,%.4f,%.2f,%s\n' % (
@@ -187,7 +199,7 @@ def main():
             stage = 'full' if progress() >= a.full_from else 'crop'
         del loader
     save(last)
-    r = evaluate(model, val_dir, rooms=True)
+    r = evaluate(model, val_dir, a.final_n or None, rooms=True)
     r['trainMinutes'] = elapsed / 60
     r['steps'] = step
     r['crops'] = seen

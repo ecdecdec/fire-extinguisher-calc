@@ -11,7 +11,7 @@ MULTIPLE = 32
 INPUT_CFG = {'size': 512, 'multiple': MULTIPLE, 'mean': [0.5, 0.5, 0.5], 'std': [0.25, 0.25, 0.25]}
 
 # Ширины по уровням: s0 при 512, e0 при 256, затем 128, 64, 32, 16 (после последнего шага 2 уровня 16 px).
-DEFAULT_CFG = {'s0': 16, 'e0': 24, 'w': [32, 48, 64, 96], 'expand': 3, 'deep': 2}
+DEFAULT_CFG = {'s0': 12, 'e0': 16, 'w': [32, 48, 64, 96], 'expand': 3, 'deep': 2}
 
 
 class ConvBN(nn.Module):
