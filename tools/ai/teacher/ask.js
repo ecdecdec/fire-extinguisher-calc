@@ -93,12 +93,19 @@ async function main() {
   let queue = images().filter(function (it) { return !o.only || it.id === o.only; });
   if (!o.force) queue = queue.filter(function (it) { return !fs.existsSync(path.join(OUT_DIR, it.id + '.json')); });
   console.log('планов в очереди: ' + queue.length + ', модель: ' + o.model + ', параллельно: ' + o.jobs);
-  let done = 0, failed = 0;
+  let done = 0, failed = 0, quota = false;
   async function worker() {
     for (;;) {
+      if (quota) return;
       const it = queue.shift();
       if (!it) return;
       const r = await ask(it, o.model);
+      // Лимит модели исчерпан: остальные планы не трогаем, их возьмёт следующий запуск.
+      if (/RESOURCE_EXHAUSTED|quota reached/i.test(r.text)) {
+        quota = true;
+        console.log('лимит модели исчерпан, остановка: ' + it.id);
+        return;
+      }
       const hints = parseJson(r.text);
       if (!hints || !Array.isArray(hints.rooms)) {
         failed += 1;
