@@ -2,20 +2,20 @@
  "image": "inbox/74-setia-ecohill-mall-level-1-fire-evacuation-plan-di.jpg",
  "model": "Gemini 4 Neon (High)",
  "date": "2026-12-01",
- "seconds": 184,
+ "seconds": 234,
  "hints": {
   "sheet": [
-   58,
-   192,
-   871,
-   892
+   55,
+   189,
+   872,
+   895
   ],
   "building": [
    [
     386,
-    252,
-    641,
-    827
+    253,
+    642,
+    826
    ]
   ],
   "outside": [
@@ -25,22 +25,13 @@
      0,
      0,
      1000,
-     192
+     190
     ]
    },
    {
     "what": "photo-background",
     "box": [
      0,
-     192,
-     58,
-     1000
-    ]
-   },
-   {
-    "what": "photo-background",
-    "box": [
-     58,
      892,
      1000,
      1000
@@ -49,8 +40,17 @@
    {
     "what": "photo-background",
     "box": [
-     871,
-     192,
+     0,
+     190,
+     55,
+     892
+    ]
+   },
+   {
+    "what": "photo-background",
+    "box": [
+     868,
+     190,
      1000,
      892
     ]
@@ -58,19 +58,37 @@
    {
     "what": "title",
     "box": [
-     155,
-     240,
-     355,
-     436
+     153,
+     239,
+     357,
+     437
     ]
    },
    {
     "what": "legend",
     "box": [
-     158,
-     604,
-     270,
-     812
+     157,
+     603,
+     268,
+     811
+    ]
+   },
+   {
+    "what": "text",
+    "box": [
+     671,
+     224,
+     745,
+     426
+    ]
+   },
+   {
+    "what": "keymap",
+    "box": [
+     680,
+     446,
+     829,
+     870
     ]
    },
    {
@@ -78,26 +96,8 @@
     "box": [
      590,
      244,
-     621,
+     622,
      334
-    ]
-   },
-   {
-    "what": "text",
-    "box": [
-     670,
-     224,
-     748,
-     428
-    ]
-   },
-   {
-    "what": "keymap",
-    "box": [
-     679,
-     446,
-     829,
-     869
     ]
    },
    {
@@ -106,22 +106,40 @@
      368,
      226,
      388,
-     252
+     251
     ]
    },
    {
     "what": "other",
     "box": [
-     358,
+     360,
      400,
-     381,
-     550
+     380,
+     426
     ]
    },
    {
     "what": "other",
     "box": [
+     357,
+     478,
      378,
+     504
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     356,
+     523,
+     377,
+     549
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     379,
      704,
      400,
      732
@@ -130,35 +148,35 @@
    {
     "what": "other",
     "box": [
-     450,
-     704,
-     471,
-     732
-    ]
-   },
-   {
-    "what": "other",
-    "box": [
-     465,
-     829,
-     526,
-     860
-    ]
-   },
-   {
-    "what": "other",
-    "box": [
-     460,
-     222,
-     566,
+     459,
+     225,
+     479,
      250
     ]
    },
    {
     "what": "other",
     "box": [
-     635,
-     390,
+     517,
+     222,
+     538,
+     248
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     546,
+     222,
+     567,
+     248
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     636,
+     391,
      656,
      417
     ]
@@ -177,15 +195,60 @@
     "box": [
      641,
      579,
-     662,
+     663,
      606
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     450,
+     704,
+     471,
+     732
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     464,
+     830,
+     486,
+     859
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     504,
+     830,
+     525,
+     859
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     559,
+     309,
+     598,
+     407
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     546,
+     643,
+     628,
+     825
     ]
    }
   ],
   "rooms": [
    {
     "seed": [
-     411,
+     412,
      271
     ],
     "label": "",
@@ -194,7 +257,7 @@
    {
     "seed": [
      411,
-     312
+     311
     ],
     "label": "",
     "kind": "room"
@@ -202,15 +265,31 @@
    {
     "seed": [
      406,
-     376
+     367
+    ],
+    "label": "",
+    "kind": "closet"
+   },
+   {
+    "seed": [
+     406,
+     386
+    ],
+    "label": "",
+    "kind": "closet"
+   },
+   {
+    "seed": [
+     440,
+     370
     ],
     "label": "",
     "kind": "room"
    },
    {
     "seed": [
-     500,
-     312
+     406,
+     602
     ],
     "label": "",
     "kind": "room"
@@ -225,7 +304,15 @@
    },
    {
     "seed": [
-     539,
+     545,
+     338
+    ],
+    "label": "",
+    "kind": "hall"
+   },
+   {
+    "seed": [
+     540,
      358
     ],
     "label": "",
@@ -233,7 +320,7 @@
    },
    {
     "seed": [
-     554,
+     553,
      352
     ],
     "label": "",
@@ -241,32 +328,16 @@
    },
    {
     "seed": [
-     407,
-     602
+     553,
+     366
     ],
     "label": "",
-    "kind": "room"
+    "kind": "lift"
    },
    {
     "seed": [
-     390,
-     655
-    ],
-    "label": "",
-    "kind": "closet"
-   },
-   {
-    "seed": [
-     436,
-     653
-    ],
-    "label": "",
-    "kind": "stair"
-   },
-   {
-    "seed": [
-     497,
-     530
+     496,
+     525
     ],
     "label": "",
     "kind": "corridor"
@@ -289,8 +360,8 @@
    },
    {
     "seed": [
-     623,
-     545
+     622,
+     548
     ],
     "label": "",
     "kind": "stair"
@@ -298,7 +369,7 @@
    {
     "seed": [
      566,
-     611
+     610
     ],
     "label": "",
     "kind": "lift"
@@ -314,14 +385,22 @@
    {
     "seed": [
      590,
-     623
+     622
     ],
     "label": "",
     "kind": "stair"
    },
    {
     "seed": [
-     510,
+     430,
+     653
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     512,
      710
     ],
     "label": "",
@@ -337,6 +416,14 @@
    },
    {
     "seed": [
+     508,
+     816
+    ],
+    "label": "",
+    "kind": "closet"
+   },
+   {
+    "seed": [
      522,
      808
     ],
@@ -348,6 +435,6 @@
   "wallColor": "white",
   "wallStyle": "thin-lines",
   "glare": false,
-  "notes": "Photographed at a slight perspective angle on a curved dark-grey mall evacuation sign with thin white walls, mauve-filled retail blocks, color-coded stairs and fire lifts, exterior hose-reel callout icons, and no room labels."
+  "notes": "Angled photo of a dark-background Malaysian mall Level 1 fire evacuation sign with thin white walls, mauve-filled tenant blocks, yellow emergency staircases, blue fire lifts, red hose-reel callouts, and an overall complex keymap."
  }
 }
