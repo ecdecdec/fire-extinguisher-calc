@@ -472,8 +472,11 @@ def _draw_furniture(rng, dr, plan, pl, line_color, accent_fill, density=0.6):
                     bx1 = min(ix1 - 3, bx0 + unit * 2.4)
                     by0 = iy1 - unit * 1.25
                     by1 = iy1 - 2
-                    dr.rectangle((bx0, by0, bx1, by1), fill=accent_fill, outline=line_color, width=lw)
-                    dr.rounded_rectangle((bx0 + 2, by0 + 2, bx1 - 2, by1 - 2), radius=max(2, int(unit * 0.3)), outline=line_color, width=lw)
+                    if bx1 - bx0 >= 4 and by1 - by0 >= 4:
+                        dr.rectangle((bx0, by0, bx1, by1), fill=accent_fill, outline=line_color, width=lw)
+                        if bx1 - bx0 >= 8 and by1 - by0 >= 8:
+                            r_in = max(1, min(int(unit * 0.3), int(min(bx1 - bx0, by1 - by0) * 0.35)))
+                            dr.rounded_rectangle((bx0 + 2, by0 + 2, bx1 - 2, by1 - 2), radius=r_in, outline=line_color, width=lw)
         elif r.kind == "office":
             # Размещаем мебель чуть в стороне от центра, чтобы не закрывать подпись комнаты.
             style_f = rng.randrange(3)
@@ -944,6 +947,8 @@ def _draw_action_block(rng, dr, box, font_path, font_bold_path, dark_plaque=Fals
         fh, tw, th, bx0, by0 = _text_fit(dr, hdr, font_bold_path, bw - 2 * pad - 10, hdr_h - 4, 14)
         dr.text((x0 + 0.5 * (bw - tw) - bx0, y0 + pad + 0.5 * (hdr_h - th) - by0), hdr, fill=(22, 22, 22), font=fh)
         card_y0 = y0 + pad + hdr_h + 8
+        if y1 - pad <= card_y0 + 12 or x1 - pad <= x0 + pad + 12:
+            return
         dr.rounded_rectangle((x0 + pad, card_y0, x1 - pad, y1 - pad), radius=8, fill=(216, 206, 188))
         cur_y = card_y0 + 8
         step = max(11.0, min(19.0, (y1 - pad - cur_y - 4) / max(1, len(lines))))
@@ -1037,7 +1042,9 @@ def _draw_key_map(rng, dr, box, font_path):
     dr.rectangle((x0, y0, x1, y1), fill=(246, 246, 242), outline=(55, 55, 55), width=max(1, SS))
     pad = 8.0
     ix0, iy0, ix1, iy1 = x0 + pad, y0 + pad + 10, x1 - pad, y1 - pad
-    iw, ih = max(10, ix1 - ix0), max(10, iy1 - iy0)
+    if ix1 - ix0 < 14 or iy1 - iy0 < 14:
+        return
+    iw, ih = ix1 - ix0, iy1 - iy0
     f = fonts.load_font(font_path, 9)
     dr.text((x0 + 5, y0 + 2), rng.choice(fonts.STREETS_RU), fill=(60, 60, 60), font=f)
     variant = rng.randrange(3)
@@ -1393,12 +1400,13 @@ def render_sheet(rng, plan, pl, style_kind, lang="ru"):
         px0, py0, px1, py1 = [v * SS for v in pl.plan_box]
         tx0, ty0 = max(10, px0 - 30), max(10, py0 - 35)
         tx1, ty1 = min(W2 - 10, px0 + 0.55 * (px1 - px0)), min(H2 - 10, py0 + 0.45 * (py1 - py0))
-        dr.rectangle((tx0, ty0, tx1, ty1), fill=(204, 206, 208), outline=(120, 120, 120), width=1)
-        tile_s = 12 * SS
-        for gx in range(int(tx0), int(tx1), int(tile_s)):
-            dr.line([(gx, ty0), (gx, ty1)], fill=(150, 152, 154), width=1)
-        for gy in range(int(ty0), int(ty1), int(tile_s)):
-            dr.line([(tx0, gy), (tx1, gy)], fill=(150, 152, 154), width=1)
+        if tx1 - tx0 >= 16 and ty1 - ty0 >= 16:
+            dr.rectangle((tx0, ty0, tx1, ty1), fill=(204, 206, 208), outline=(120, 120, 120), width=1)
+            tile_s = 12 * SS
+            for gx in range(int(tx0), int(tx1), int(tile_s)):
+                dr.line([(gx, ty0), (gx, ty1)], fill=(150, 152, 154), width=1)
+            for gy in range(int(ty0), int(ty1), int(tile_s)):
+                dr.line([(tx0, gy), (tx1, gy)], fill=(150, 152, 154), width=1)
 
     # Рамка чертежа/стенда на листе (если не касаемся края).
     if not pl.edge_touch and style_kind in ("evacuation", "bti", "cad", "scan") and rng.random() < 0.82:
