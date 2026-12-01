@@ -7,7 +7,9 @@ import unittest
 import numpy as np
 from PIL import Image
 
-from tools.ai.synth import KINDS, gen, labels
+import random
+
+from tools.ai.synth import KINDS, gen, labels, layout, v2
 
 
 VALID_CLASSES = {0, 1, 2, 3, 255}
@@ -156,6 +158,100 @@ class TestSynthGenerator(unittest.TestCase):
                         self.assertEqual(im_j.size, im_p.size)
                         lbl = np.asarray(im_p, dtype=np.uint8)
                         self._assert_sample_invariants(im_j, lbl, meta)
+
+    def test_v2_features_invariants(self):
+        """Все признаки v2 сразу на каждом виде: те же инварианты разметки."""
+        allf = {"big_rooms": "big_rooms", "texture": True, "thin": True, "fill": "floors", "letterbox": True}
+        for idx, kind in enumerate(KINDS):
+            for rep in range(2):
+                f = dict(allf)
+                if rep == 1:
+                    f["big_rooms"] = "long_corridor"
+                    f["fill"] = "zones"
+                rgb, lbl, meta, _ = gen.generate_sample(
+                    40000 + idx * 10 + rep, kind=kind, force_photo=(rep == 1) if kind in ("evacuation", "bti", "colored") else None,
+                    features=f,
+                )
+                self._assert_sample_invariants(rgb, lbl, meta)
+                self.assertIn("v2-letterbox", meta["tags"])
+
+    def test_v2_thin_partitions_are_walls_at_least_one_px(self):
+        """Тонкие перегородки помечены стеной (1), ширина не меньше 1 px, наружные стены остаются толстыми."""
+        for seed in range(5):
+            rng = random.Random(500 + seed)
+            plan = layout.generate_plan(rng, layout_family="bsp_rect")
+            v2.apply_thin_partitions(random.Random(seed), plan)
+            thin = [w for w in plan.walls if w.thin > 0.0]
+            self.assertTrue(thin, "тонкие перегородки не выбраны")
+            pl = labels.compute_sheet_placement(rng, plan, "bti")
+            lbl, _ = labels.render_labels(plan, pl)
+            for w in thin:
+                self.assertFalse(w.is_ext)
+                self.assertGreaterEqual(labels.wall_px_thickness(w, pl.px_per_m, pl.min_ext_px, pl.min_int_px), 1.0)
+                # Середина перегородки (вне проёмов) в разметке: стена или проём, но не помещение и не фон.
+                mx = pl.ox + 0.5 * (w.p1[0] + w.p2[0]) * pl.px_per_m
+                my = pl.oy + 0.5 * (w.p1[1] + w.p2[1]) * pl.px_per_m
+                x0, x1 = int(mx) - 1, int(mx) + 2
+                y0, y1 = int(my) - 1, int(my) + 2
+                self.assertTrue(np.isin(lbl[y0:y1, x0:x1], (1, 2)).any(), "на перегородке нет стены в разметке")
+            ext = [w for w in plan.walls if w.is_ext]
+            self.assertTrue(all(w.thin == 0.0 for w in ext))
+
+    def test_v2_thin_walls_in_sample(self):
+        """В примере с тонкими перегородками в json есть тег и по-прежнему выполняются инварианты."""
+        for kind in ("bti", "cad", "scan", "sketch"):
+            rgb, lbl, meta, _ = gen.generate_sample(51000 + KINDS.index(kind), kind=kind, layout_family="bsp_rect", features={"thin": True})
+            self.assertIn("v2-thin", meta["tags"])
+            self._assert_sample_invariants(rgb, lbl, meta)
+
+    def test_v2_letterbox_margin_is_outside(self):
+        """Поля letterbox: по краю кадра метка 0, длинная сторона 512."""
+        for seed, kind, fp in ((61001, "evacuation", False), (61002, "bti", True), (61003, "scan", None), (61004, "photo", None)):
+            rgb, lbl, meta, _ = gen.generate_sample(seed, kind=kind, force_photo=fp, features={"letterbox": True})
+            h, w = lbl.shape
+            self.assertEqual(max(h, w), 512)
+            ring = np.concatenate([lbl[0, :], lbl[-1, :], lbl[:, 0], lbl[:, -1]])
+            self.assertTrue((ring == 0).all(), "край кадра с полями должен быть классом 0")
+            # Хотя бы одна полоса поля шире 3 px по одной из осей.
+            self.assertTrue((lbl[:, :4] == 0).all() or (lbl[:4, :] == 0).all())
+
+    def test_v2_texture_and_fill_change_only_picture(self):
+        """Текстура бумаги и заливки меняют снимок, но не разметку."""
+        for kind, extra in (("evacuation", {"texture": True}), ("bti", {"fill": "partial"}), ("colored", {"fill": "tile"})):
+            seed = 71000 + KINDS.index(kind)
+            rgb0, lbl0, _, _ = gen.generate_sample(seed, kind=kind, force_photo=False, features={})
+            rgb1, lbl1, meta1, _ = gen.generate_sample(seed, kind=kind, force_photo=False, features=extra)
+            self.assertTrue(np.array_equal(lbl0, lbl1))
+            self.assertFalse(np.array_equal(np.asarray(rgb0), np.asarray(rgb1)))
+            self.assertTrue(any(t.startswith("v2-") for t in meta1["tags"]))
+
+    def test_v2_big_rooms_have_large_room(self):
+        """Крупные помещения: хотя бы одна комната занимает заметную долю кадра."""
+        for fam in ("big_rooms", "long_corridor"):
+            best = 0.0
+            for seed in range(6):
+                rgb, lbl, meta, _ = gen.generate_sample(
+                    81000 + seed, kind="bti", force_photo=False, features={"big_rooms": fam},
+                )
+                self.assertIn("v2-big-rooms" if fam == "big_rooms" else "v2-long-corridor", meta["tags"])
+                best = max(best, float((lbl == 3).sum()) / lbl.size)
+            self.assertGreater(best, 0.2)
+
+    def test_v2_same_seed_gives_identical_files(self):
+        """С признаками v2 одинаковый seed тоже даёт побайтово одинаковые файлы."""
+        allf = {"big_rooms": "big_rooms", "texture": True, "thin": True, "fill": "parquet", "letterbox": True}
+        with tempfile.TemporaryDirectory() as tmp:
+            d1 = os.path.join(tmp, "a")
+            d2 = os.path.join(tmp, "b")
+            os.makedirs(d1)
+            os.makedirs(d2)
+            for seed in (91001, 91002):
+                for d in (d1, d2):
+                    rgb, lbl, meta, jq = gen.generate_sample(seed, features=dict(allf))
+                    gen.save_sample(d, seed, rgb, lbl, meta, jq)
+                for ext in ("jpg", "png", "json"):
+                    with open(os.path.join(d1, f"{seed:06d}.{ext}"), "rb") as f1, open(os.path.join(d2, f"{seed:06d}.{ext}"), "rb") as f2:
+                        self.assertEqual(f1.read(), f2.read())
 
 
 if __name__ == "__main__":
