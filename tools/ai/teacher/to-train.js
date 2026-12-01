@@ -53,7 +53,7 @@ function convert(meta, labelsFile, imageFile, outBase, num, stem) {
     rooms: meta.rooms.map(function (r) {
       return { poly: r.poly.map(function (p) { return [Math.round(p[0] * sx), Math.round(p[1] * sy)]; }), areaM2: null };
     }),
-    seed: num, source: meta.id
+    seed: num, source: meta.id, conf: meta.confidence
   };
   fs.writeFileSync(path.join(outBase, stem + '.json'), JSON.stringify(info));
   return info;
