@@ -7,6 +7,8 @@
     "build": "node tools/build.js",
     "test": "node --test",
     "check:ui": "node tools/check-ui.js",
+    "bench:report": "node tools/bench-report.js",
+    "label": "node tools/label/serve.js",
     "pdf": "node tools/sample-pdf.js",
     "icons": "node tools/make-icons.js",
     "app:android": "node tools/native.js android",

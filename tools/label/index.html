@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Разметка реальных планов</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="app"></div>
+  <script src="/js/presets.js"></script>
+  <script src="png.js"></script>
+  <script src="label-map.js"></script>
+  <script src="store-local.js"></script>
+  <script src="editor.js"></script>
+  <script>
+    (function () {
+      'use strict';
+      var store = window.FireLabelLocalStore.create({ baseUrl: '' });
+      window._labelApp = window.FireLabel.mount(document.getElementById('app'), store, {
+        workerUrl: 'worker.js',
+        guideUrl: 'guide.html'
+      });
+    }());
+  </script>
+</body>
+</html>
