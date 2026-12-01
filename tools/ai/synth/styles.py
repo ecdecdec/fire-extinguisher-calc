@@ -5,6 +5,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 from . import fonts
+from .v2 import STRONG_FILLS
 from . import labels as lbl_mod
 
 # Суперсэмплинг 2x дает четкие тонкие линии, дуги, штриховку и мелкий текст при уменьшении до 512 px.
@@ -129,14 +130,132 @@ def _room_clear_span_x(poly, cx, cy):
     return 2.0 * min(cx - max(lefts), min(rights) - cx)
 
 
+# --- Заливки и рисунок пола (v2): цвет всей зоны, плитка, паркет ---
+
+def _darker(col, d):
+    return (max(0, col[0] - d), max(0, col[1] - d), max(0, col[2] - d))
+
+
+def _paint_floor_pattern(img, pts, pattern, base, pl, rng, step_m, d_line, d_alt):
+    """Рисует плитку или паркет внутри многоугольника. Сетка общая для листа, поэтому швы идут сквозь помещения."""
+    xs = [p[0] for p in pts]
+    ys = [p[1] for p in pts]
+    bx0, by0 = max(0, int(min(xs)) - 1), max(0, int(min(ys)) - 1)
+    bx1, by1 = min(img.size[0], int(max(xs)) + 2), min(img.size[1], int(max(ys)) + 2)
+    w, h = bx1 - bx0, by1 - by0
+    if w < 4 or h < 4:
+        return
+    patch = Image.new("RGB", (w, h), base)
+    d = ImageDraw.Draw(patch)
+    line_col = _darker(base, d_line)
+    alt_col = _darker(base, d_alt)
+    gx = pl.ox * SS - bx0
+    gy = pl.oy * SS - by0
+    if pattern == "tile":
+        st = max(5.0 * SS, step_m * pl.px_per_m * SS)
+        checker = d_alt > 0
+        i0 = int(math.floor(-gx / st)) - 1
+        j0 = int(math.floor(-gy / st)) - 1
+        ni = int(w / st) + 3
+        nj = int(h / st) + 3
+        for j in range(j0, j0 + nj):
+            for i in range(i0, i0 + ni):
+                x0 = gx + i * st
+                y0 = gy + j * st
+                if checker and (i + j) % 2 == 0:
+                    d.rectangle((x0, y0, x0 + st, y0 + st), fill=alt_col)
+        for i in range(i0, i0 + ni):
+            d.line([(gx + i * st, 0), (gx + i * st, h)], fill=line_col, width=1)
+        for j in range(j0, j0 + nj):
+            d.line([(0, gy + j * st), (w, gy + j * st)], fill=line_col, width=1)
+    else:
+        ph = max(4.0 * SS, step_m * pl.px_per_m * SS)
+        plen = ph * rng.uniform(4.0, 7.0)
+        j0 = int(math.floor(-gy / ph)) - 1
+        for j in range(j0, j0 + int(h / ph) + 3):
+            y0 = gy + j * ph
+            d.line([(0, y0), (w, y0)], fill=line_col, width=1)
+            off = (j * 0.37 * plen) % plen
+            k0 = int(math.floor((-gx - off) / plen)) - 1
+            for k in range(k0, k0 + int(w / plen) + 3):
+                x0 = gx + off + k * plen
+                d.line([(x0, y0), (x0, y0 + ph)], fill=line_col, width=1)
+                if d_alt > 0 and (j + k) % 3 == 0:
+                    d.rectangle((x0 + 1, y0 + 1, x0 + plen - 1, y0 + ph - 1), fill=alt_col)
+    mask = Image.new("L", (w, h), 0)
+    ImageDraw.Draw(mask).polygon([(p[0] - bx0, p[1] - by0) for p in pts], fill=255)
+    img.paste(patch, (bx0, by0), mask)
+
+
+def _v2_fill_plan(rng, plan, mode, paper):
+    """Для каждого помещения: (цвет, рисунок или None). Режимы v2: single, zones, partial, tile, parquet, floors."""
+    strong = list(STRONG_FILLS)
+    res = {}
+    if mode == "single":
+        col = rng.choice(strong)
+        for r in plan.rooms:
+            res[r.id] = (col, None)
+    elif mode == "zones":
+        pal = rng.sample(strong, 5)
+        for r in plan.rooms:
+            res[r.id] = (pal[r.zone_id % len(pal)], None)
+    elif mode == "partial":
+        share = rng.uniform(0.35, 0.75)
+        pal = rng.sample(strong, 4)
+        for r in plan.rooms:
+            if rng.random() < share:
+                res[r.id] = (rng.choice(pal), None)
+            else:
+                res[r.id] = (paper, None)
+    elif mode in ("tile", "parquet"):
+        if mode == "tile":
+            base = rng.choice([paper, (226, 230, 232), (214, 222, 226), (236, 232, 222), (204, 210, 214)])
+        else:
+            base = rng.choice([(222, 190, 142), (206, 168, 120), (236, 212, 170), (188, 150, 104)])
+        for r in plan.rooms:
+            res[r.id] = (base, mode)
+    else:
+        tbase = rng.choice([(226, 230, 232), (214, 222, 226), (236, 232, 222)])
+        pbase = rng.choice([(222, 190, 142), (206, 168, 120), (236, 212, 170)])
+        for r in plan.rooms:
+            if r.kind in ("toilet", "cubicle", "corridor", "lobby", "stair", "lift"):
+                res[r.id] = (tbase, "tile")
+            elif r.kind in ("office", "hall"):
+                res[r.id] = (pbase, "parquet")
+            else:
+                res[r.id] = (paper, None)
+    return res
+
+
 # --- Отрисовка стен, проемов, окон, колонн, лестниц, мебели ---
+
+def _draw_thin_walls(rng, dr, plan, pl, color, wobbly=False):
+    """Перегородки одной линией (v2): сплошные, пунктирные или от руки. Ширина как в разметке."""
+    sc = pl.px_per_m
+    for w in plan.walls:
+        thin = getattr(w, "thin", 0.0)
+        if not thin > 0.0:
+            continue
+        t_px = lbl_mod.wall_px_thickness(w, sc, pl.min_ext_px, pl.min_int_px) * SS
+        p1 = _pt(w.p1[0], w.p1[1], pl)
+        p2 = _pt(w.p2[0], w.p2[1], pl)
+        lw = max(1, int(round(t_px)))
+        if getattr(w, "dashed", False):
+            _draw_dashed_line(dr, p1, p2, color, width=lw, dash=rng.uniform(6.0, 12.0) * SS, gap=rng.uniform(1.5, 3.0) * SS)
+        elif wobbly:
+            _draw_wobbly_line(rng, dr, p1, p2, color, width=lw, amp=1.0, step=14.0)
+        else:
+            dr.line([p1, p2], fill=color, width=lw)
+
 
 def _draw_walls(rng, dr, plan, pl, wall_mode, wall_fill, wall_outline, paper_color):
     sc = pl.px_per_m
+    thick_walls = [w for w in plan.walls if not getattr(w, "thin", 0.0) > 0.0]
+    _draw_thin_walls(rng, dr, plan, pl, wall_outline, wobbly=(wall_mode == "wobbly"))
     if wall_mode == "wobbly":
         # Эскиз: сначала легкая заливка/штриховка (опционально), потом неровные ручные штрихи.
         has_wash = rng.random() < 0.55
-        for w in plan.walls:
+        for w in thick_walls:
             t_px = lbl_mod.wall_px_thickness(w, sc, pl.min_ext_px, pl.min_int_px) * SS
             p1 = _pt(w.p1[0], w.p1[1], pl)
             p2 = _pt(w.p2[0], w.p2[1], pl)
@@ -153,7 +272,7 @@ def _draw_walls(rng, dr, plan, pl, wall_mode, wall_fill, wall_outline, paper_col
         return
 
     if wall_mode == "solid":
-        for w in plan.walls:
+        for w in thick_walls:
             t_px = lbl_mod.wall_px_thickness(w, sc, pl.min_ext_px, pl.min_int_px) * SS
             half_t = 0.5 * t_px
             p1 = _pt(w.p1[0], w.p1[1], pl)
@@ -174,7 +293,7 @@ def _draw_walls(rng, dr, plan, pl, wall_mode, wall_fill, wall_outline, paper_col
         inner_fill = (182, 186, 188)
 
     # Проход 1: темная основа на полную толщину.
-    for w in plan.walls:
+    for w in thick_walls:
         t_px = lbl_mod.wall_px_thickness(w, sc, pl.min_ext_px, pl.min_int_px) * SS
         half_t = 0.5 * t_px
         p1 = _pt(w.p1[0], w.p1[1], pl)
@@ -186,7 +305,7 @@ def _draw_walls(rng, dr, plan, pl, wall_mode, wall_fill, wall_outline, paper_col
             dr.ellipse((px - half_t, py - half_t, px + half_t, py + half_t), fill=wall_outline)
 
     # Проход 2: вырезаем сердцевину, оставляя двойные линии стенок.
-    for w in plan.walls:
+    for w in thick_walls:
         t_px = lbl_mod.wall_px_thickness(w, sc, pl.min_ext_px, pl.min_int_px) * SS
         inner_half = max(0.0, 0.5 * t_px - line_w)
         if inner_half < 0.7:
@@ -202,7 +321,7 @@ def _draw_walls(rng, dr, plan, pl, wall_mode, wall_fill, wall_outline, paper_col
     # Проход 3: штриховка внутри стен (45 градусов) для режима double_hatched.
     if wall_mode == "double_hatched":
         hatch_step = max(6.0, 3.6 * SS)
-        for w in plan.walls:
+        for w in thick_walls:
             t_px = lbl_mod.wall_px_thickness(w, sc, pl.min_ext_px, pl.min_int_px) * SS
             inner_half = 0.5 * t_px - line_w * 0.7
             if inner_half < 1.2:
@@ -1292,7 +1411,7 @@ def _draw_building_captions(rng, dr, plan, pl, font_bold_path, text_col):
 
 # --- Главная функция отрисовки листа ---
 
-def render_sheet(rng, plan, pl, style_kind, lang="ru"):
+def render_sheet(rng, plan, pl, style_kind, lang="ru", v2=None):
     """Рисует лист плана этажа в заданном стиле и возвращает PIL RGB размера (pl.W, pl.H)."""
     W2, H2 = pl.W * SS, pl.H * SS
     tags = []
@@ -1382,6 +1501,8 @@ def render_sheet(rng, plan, pl, style_kind, lang="ru"):
         furn_density = rng.uniform(0.35, 0.70)
         draw_arcs = True
 
+    if "big-room" in plan.tags and rng.random() < 0.6:
+        furn_density *= rng.uniform(0.0, 0.25)
     img = Image.new("RGB", (W2, H2), paper)
     dr = ImageDraw.Draw(img)
 
@@ -1422,8 +1543,26 @@ def render_sheet(rng, plan, pl, style_kind, lang="ru"):
     evac_corr_tint = (style_kind == "evacuation") and (rng.random() < 0.38)
     evac_pastel = (style_kind == "evacuation") and (not evac_corr_tint) and (rng.random() < 0.25)
 
+    v2 = v2 or {}
+    fill_mode = v2.get("fill")
+    fill_plan = _v2_fill_plan(rng, plan, fill_mode, paper) if fill_mode else None
+    if fill_mode:
+        tags.append("fill-" + fill_mode)
+    pat_params = {}
     for r in plan.rooms:
         pts = [_pt(p[0], p[1], pl) for p in r.poly]
+        if fill_plan is not None:
+            col, pat = fill_plan[r.id]
+            floor_colors[r.id] = col
+            dr.polygon(pts, fill=col)
+            if pat:
+                if pat not in pat_params:
+                    pat_params[pat] = (rng.choice([0.3, 0.4, 0.6, 0.8]) if pat == "tile" else rng.choice([0.12, 0.16, 0.2]),
+                                       rng.randint(14, 40), rng.choice([0, 0, 10, 18]))
+                st, dl, da = pat_params[pat]
+                _paint_floor_pattern(img, pts, pat, col, pl, rng, st, dl, da)
+                dr = ImageDraw.Draw(img)
+            continue
         if style_kind == "colored":
             col = palette[r.zone_id % len(palette)]
         elif evac_corr_tint and r.kind in ("corridor", "lobby"):

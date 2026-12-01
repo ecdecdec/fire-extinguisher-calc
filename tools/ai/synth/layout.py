@@ -31,6 +31,8 @@ class Wall:
     room_a: int
     room_b: int  # 0 для наружной стены
     is_curved: bool = False
+    thin: float = 0.0  # если больше 0: перегородка одной линией такой ширины в px листа
+    dashed: bool = False  # тонкая перегородка рисуется пунктиром (разметка остаётся сплошной)
 
 
 @dataclass
@@ -1816,6 +1818,82 @@ def _gen_broken_corridor(rng, scale_tier="medium"):
 
 # --- Сборка одного здания (FloorPlan) ---
 
+# --- 8. Новое в v2: крупные помещения и длинные коридоры с малым числом дверей ---
+
+def _gen_big_rooms(rng, scale_tier="large"):
+    """Здание из нескольких крупных помещений: зал, склад, открытый офис, храм."""
+    variant = rng.choice(["hall", "hall", "warehouse", "open_office", "church", "hall_wing"])
+    raw = []
+    tags = ["big-room"]
+    special = ["toilet", "lobby", "stair"]
+    if variant == "hall":
+        bw = rng.uniform(26.0, 58.0)
+        bh = rng.uniform(16.0, 34.0)
+        strip = rng.uniform(3.6, 6.0)
+        hh = bh - strip
+        raw.append((rect_poly(0.0, 0.0, bw, hh), "hall", False))
+        _subdivide_strip(rng, 0.0, hh, bw, bh, True, 4.0, 11.0, raw, special, False, False)
+    elif variant == "warehouse":
+        n = rng.choice([2, 2, 3])
+        bw = rng.uniform(30.0, 60.0)
+        bh = rng.uniform(16.0, 30.0)
+        office_h = rng.uniform(3.6, 5.5) if rng.random() < 0.6 else 0.0
+        cuts = [0.0]
+        for i in range(1, n):
+            cuts.append(bw * (i + rng.uniform(-0.12, 0.12)) / n)
+        cuts.append(bw)
+        for i in range(n):
+            raw.append((rect_poly(cuts[i], office_h, cuts[i + 1], bh), "hall", False))
+        if office_h > 0.0:
+            _subdivide_strip(rng, 0.0, 0.0, bw, office_h, True, 4.0, 9.0, raw, special, False, False)
+    elif variant == "open_office":
+        bw = rng.uniform(24.0, 44.0)
+        bh = rng.uniform(16.0, 28.0)
+        cw = rng.uniform(2.2, 3.2)
+        raw.append((rect_poly(0.0, 0.0, bw, bh - cw - 4.5), "office", False))
+        raw.append((rect_poly(0.0, bh - cw - 4.5, bw, bh - 4.5), "corridor", False))
+        _subdivide_strip(rng, 0.0, bh - 4.5, bw, bh, True, 4.0, 10.0, raw, special, False, False)
+    elif variant == "church":
+        bw = rng.uniform(13.0, 20.0)
+        bh = rng.uniform(26.0, 40.0)
+        nar = rng.uniform(3.5, 5.5)
+        apse = rng.uniform(4.5, 7.0)
+        ax0 = bw * rng.uniform(0.22, 0.32)
+        raw.append((rect_poly(0.0, 0.0, bw, nar), "lobby", False))
+        raw.append((rect_poly(0.0, nar, bw, bh - apse), "hall", False))
+        raw.append((rect_poly(ax0, bh - apse, bw - ax0, bh), "hall", False))
+    else:
+        # Зал с боковым крылом из мелких кабинетов вдоль коридора.
+        hw = rng.uniform(18.0, 34.0)
+        bh = rng.uniform(16.0, 26.0)
+        cw = rng.uniform(2.2, 3.0)
+        wing = rng.uniform(5.5, 8.0)
+        raw.append((rect_poly(0.0, 0.0, hw, bh), "hall", False))
+        raw.append((rect_poly(hw, 0.0, hw + cw, bh), "corridor", False))
+        _subdivide_strip(rng, hw + cw, 0.0, hw + cw + wing, bh, False, 3.5, 7.0, raw, special, False, False)
+    return raw, tags, "big_rooms"
+
+
+def _gen_long_corridor(rng, scale_tier="large"):
+    """Длинный коридор с несколькими большими помещениями по одной стороне, мало дверей."""
+    length = rng.uniform(34.0, 64.0)
+    cw = rng.uniform(1.9, 3.2)
+    depth = rng.uniform(5.5, 10.0)
+    n = rng.randint(2, 5)
+    raw = []
+    tags = ["long-corridor", "corridor"]
+    raw.append((rect_poly(0.0, 0.0, length, cw), "corridor", False))
+    cuts = [0.0]
+    for i in range(1, n):
+        cuts.append(length * (i + rng.uniform(-0.15, 0.15)) / n)
+    cuts.append(length)
+    for i in range(n):
+        w = cuts[i + 1] - cuts[i]
+        kind = "hall" if (w * depth >= 75.0 and rng.random() < 0.5) else "office"
+        raw.append((rect_poly(cuts[i], cw, cuts[i + 1], cw + depth), kind, False))
+    return raw, tags, "long_corridor"
+
+
 def _finalize_building(rng, raw_rooms, layout_type, tags, lang="ru", building_id=0, id_offset=1):
     """Нормализует координаты, поворачивает, строит стены, проемы, окна, колонны и лестницы."""
     # Случайный поворот на 0/90/180/270 и отражение.
@@ -1911,6 +1989,10 @@ def _generate_single_building(rng, layout_family=None, scale_tier=None, lang="ru
         raw, tags, ltype = _gen_courtyard(rng, scale_tier)
     elif layout_family == "open_hall":
         raw, tags, ltype = _gen_open_hall_complex(rng, "large")
+    elif layout_family == "big_rooms":
+        raw, tags, ltype = _gen_big_rooms(rng, scale_tier)
+    elif layout_family == "long_corridor":
+        raw, tags, ltype = _gen_long_corridor(rng, scale_tier)
     elif layout_family == "arc_wing":
         raw, tags, ltype = _gen_arc_wing(rng, scale_tier)
     elif layout_family == "rotunda":
