@@ -226,3 +226,15 @@ test('лишний проём среди "вне" становится "вне"'
   const k = mask(rows), res = V.cleanSeg(k.m, k.w, k.h, DOOR);
   assert.strictEqual(at(res, k.w, 41, 11), 0);
 });
+
+test('два помещения, разделённые только широким пятном проёма без стены с двух сторон, остаются двумя', function () {
+  // пятно как нарисованная дуга двери: касается обоих помещений, стены сверху и снизу нет
+  const rows = box();
+  put(rows, 11, 0, 2, 1, '.');
+  put(rows, 11, 19, 2, 1, '.');
+  put(rows, 11, 1, 2, 18, 'o');
+  const k = mask(rows), res = V.cleanSeg(k.m, k.w, k.h, DOOR);
+  assert.strictEqual(at(res, k.w, 12, 10), 1);
+  assert.strictEqual(at(res, k.w, 5, 10), 3);
+  assert.strictEqual(at(res, k.w, 18, 10), 3);
+});
