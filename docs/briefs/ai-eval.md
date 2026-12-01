@@ -20,6 +20,13 @@ Append a section «Эталон реальных планов» to docs/ai.md de
 
 An offline page (vanilla JS like the app, no dependencies, no network) plus `tools/label/serve.js` (Node 22, `node tools/label/serve.js`, listens on 127.0.0.1 only, serves the page, lists pictures in bench/vision/img and bench/vision/img/inbox, reads and writes `bench/vision/gt/<id>.{png,json}`; refuses paths outside these folders).
 
+Several team members will label and check plans, later also through a shared web page hosted elsewhere. So keep storage behind one adapter object and nothing else in the page may touch storage:
+- `tools/label/editor.js`: the whole editor (UMD like js/vision.js, global `FireLabel`), `FireLabel.mount(rootElement, store, options)`; no fetch calls inside it except through `store`;
+- `store` interface (all methods return promises): `list()` → `[{ id, image, status, labeledBy, checkedBy, comment }]`; `image(id)` → Blob; `load(id)` → `{ png: Blob, json }` or null; `save(id, png Blob, json)`; `setStatus(id, status, comment)`; `me()` → `{ id, name }`;
+- `tools/label/store-local.js`: the adapter for serve.js; `tools/label/index.html` mounts the editor with it;
+- statuses: `new`, `work` (taken by one person), `labeled`, `checked`, `returned` (with a comment why). The page shows a queue: «Разметить» (new and returned), «Проверить» (labeled by someone else; the person who labeled a plan cannot check it), «Готово». Checking means opening the label, fixing it if needed and pressing «Принять» or «Вернуть» with a comment; json keeps `labeledBy`, `checkedBy` and dates;
+- `tools/label/guide.html`: a one-page instruction in Russian for labelers: the four classes with small drawn examples (a door gap is an opening, a window is a wall, a legend and a key map are outside, furniture and text inside a room are room), the order of work (pre-fill, outside, walls, openings, rooms check, scale, save), typical mistakes. The editor links to it.
+
 The page must make labeling one plan take 10 to 20 minutes:
 - pre-fill: run `FireVision.findRooms` (js/vision.js, in a worker) and turn its result into a label map: room polygons as class 3, everything outside the building as 0, the rest between rooms as 1; if `js/nn.js` and `models/plan-seg.*` exist (another job adds them), offer «AI» pre-fill with `FireNN.run` per docs/ai.md;
 - tools: wall brush (class 1) with size, eraser to room (class 3), opening line (class 2, drawn across a wall with the wall thickness), outside lasso and outside fill (class 0), room fill check (shows each connected class-3 region in its own color with its area), undo and redo (at least 30 steps), zoom and pan (wheel, drag with space or middle button, pinch on touch), overlay opacity slider, keyboard shortcuts shown in a small help panel;
@@ -46,6 +53,7 @@ Add npm scripts `bench:report` and `label`.
 
 ## 4. Tests and drafts
 
+- `tools/label/agree.js`: agreement between two labelings of the same plan (per-class IoU, room matching, area difference, required count difference), for calibration when two people label the same plan; prints which areas of the plan differ.
 - `tests/bench-report.test.js` (node:test): label map to rooms and areas (rectangles, L-shape, a room touching the image edge, class 0 inside the building outline not counted), count comparison on a hand-made pair of room sets (undercount detected), polygon matching.
 - Make draft ground truth for 3 plans of different kinds (one evacuation photo, one BTI-like drawing, one clean architectural plan) with your own tool (pre-fill plus corrections, look at the pictures), status draft, labeledBy tool. Run `node tools/bench-report.js --draft --scale gt` and `--robust --all` and put the numbers in the report.
 
