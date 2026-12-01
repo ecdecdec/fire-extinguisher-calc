@@ -28,11 +28,14 @@ const PROMPT = [
   ' "outside": [{"what": "title|legend|keymap|text|stamp|table|dimension|photo-background|other", "box": box}] for everything',
   '   that is not the building floor plan itself: titles, legends, key maps of the whole complex, text blocks, stamps,',
   '   explication tables, labels of streets and exits outside the walls, dimension lines outside the building;',
-  ' "rooms": [{"seed": point on the floor of the room, away from walls, text and signs, "label": text written in the room or "",',
-  '   "kind": "room|corridor|hall|stair|toilet|lift|shaft"}] with exactly one seed per room; a long or branching corridor',
-  '   that is one open space still gets one seed;',
+  '   Also put an outside box over balconies, terraces, bay windows and open galleries that are not rooms;',
+  ' "rooms": [{"seed": point at the centre of the free floor of the room, at least a door width away from every wall, text and sign,',
+  '   "label": text written in the room or "", "kind": "room|corridor|hall|stair|toilet|closet|lift|shaft"}] with exactly one seed',
+  '   per room. Every long, branching or open circulation space is kind "corridor" and gets ONE seed for the whole connected space,',
+  '   even if it is large; small storage rooms and cupboards are "closet";',
   ' "printedAreas": true if room areas are printed in the rooms,',
-  ' "wallColor": main wall color in words, "notes": anything unusual about this plan in one sentence}.',
+  ' "wallColor": main wall color in words, "wallStyle": "thin-lines|solid-black|double-lines|hatched|color-fill",',
+  ' "glare": true if light reflections hide parts of the drawing, "notes": anything unusual about this plan in one sentence}.',
   'List every room you can see, including small ones.'
 ].join(' ');
 
