@@ -575,20 +575,29 @@
     return { ids: ids, sizes: sizes, ext: ext, count: count };
   }
 
+  // Запоминает до двух разных помещений, которых касается область c.
+  function seeRoom(r1, r2, c, r) {
+    if (!r1[c]) r1[c] = r;
+    else if (r1[c] !== r && !r2[c]) r2[c] = r;
+  }
+
   // Области с флагом bad[c] переходят в самый частый из соседних классов 0..3 (кроме skipA и skipB).
   // Класс 255 (ignore) не голосует и не создаётся. Ничья в пользу стены.
-  function mergeFlagged(lab, w, h, ids, bad, skipA, skipB) {
+  // rids (метки связных помещений): область, касающаяся двух разных помещений, становится стеной,
+  // иначе помещения слились бы.
+  function mergeFlagged(lab, w, h, ids, bad, skipA, skipB, rids) {
     const nc = bad.length;
     const votes = new Int32Array(nc * 4);
+    const r1 = rids ? new Int32Array(nc) : null, r2 = rids ? new Int32Array(nc) : null;
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) {
         const i = y * w + x, c = ids[i];
         if (!c || !bad[c]) continue;
         let v;
-        if (x > 0) { v = lab[i - 1]; if (v < 4) votes[c * 4 + v] += 1; }
-        if (x < w - 1) { v = lab[i + 1]; if (v < 4) votes[c * 4 + v] += 1; }
-        if (y > 0) { v = lab[i - w]; if (v < 4) votes[c * 4 + v] += 1; }
-        if (y < h - 1) { v = lab[i + w]; if (v < 4) votes[c * 4 + v] += 1; }
+        if (x > 0) { v = lab[i - 1]; if (v < 4) votes[c * 4 + v] += 1; if (r1 && v === 3) seeRoom(r1, r2, c, rids[i - 1]); }
+        if (x < w - 1) { v = lab[i + 1]; if (v < 4) votes[c * 4 + v] += 1; if (r1 && v === 3) seeRoom(r1, r2, c, rids[i + 1]); }
+        if (y > 0) { v = lab[i - w]; if (v < 4) votes[c * 4 + v] += 1; if (r1 && v === 3) seeRoom(r1, r2, c, rids[i - w]); }
+        if (y < h - 1) { v = lab[i + w]; if (v < 4) votes[c * 4 + v] += 1; if (r1 && v === 3) seeRoom(r1, r2, c, rids[i + w]); }
       }
     }
     const to = new Uint8Array(nc);
@@ -600,7 +609,7 @@
         const v = votes[c * 4 + k];
         if (v > bv || (v === bv && v > 0 && k === 1)) { bv = v; best = k; }
       }
-      to[c] = best;
+      to[c] = (r2 && r2[c]) ? 1 : best;
     }
     const n = w * h;
     for (let i = 0; i < n; i++) {
@@ -611,7 +620,9 @@
 
   // Мелкие области класса cls (площадь до maxArea или протяжённость меньше maxExt) уходят в соседний класс.
   // С alt область считается вместе с классом alt: стена, упирающаяся в проём, не пятно.
-  function mergeSpecks(lab, w, h, cls, maxArea, conn8, maxExt, alt, ws) {
+  // ws2 (если задан): метки помещений; пятно, касающееся двух разных помещений, не убирается (стена остаётся стеной).
+  function mergeSpecks(lab, w, h, cls, maxArea, conn8, maxExt, alt, ws, ws2) {
+    const rids = ws2 ? labelClass(lab, w, h, 3, false, undefined, ws2).ids : null;
     const cc = labelClass(lab, w, h, cls, !!conn8, alt, ws);
     if (!cc.count) return;
     const bad = new Uint8Array(cc.count + 1);
@@ -619,7 +630,7 @@
     for (let c = 1; c <= cc.count; c++) {
       if (cc.sizes[c] <= maxArea || (maxExt > 0 && cc.ext[c] < maxExt)) { bad[c] = 1; any = true; }
     }
-    if (any) mergeFlagged(lab, w, h, cc.ids, bad, cls, alt === undefined ? -1 : alt);
+    if (any) mergeFlagged(lab, w, h, cc.ids, bad, cls, alt === undefined ? -1 : alt, rids);
   }
 
   // Параметры по умолчанию; doorPx - ширина двери в точках маски.
@@ -634,7 +645,7 @@
     const lab = new Uint8Array(labels.subarray ? labels.subarray(0, n) : labels);
     const door = Math.max(3, doorPx || 8);
     const speckA = Math.max(6, Math.round(door * door * p.speckDoor2));
-    const ws = segWork(n);
+    const ws = segWork(n), ws2 = segWork(n);
     let i, x, y;
 
     // 0. Пятна помещения убираются до заделки дыр: иначе пятно в поле листа превращает всё поле в помещение.
@@ -775,12 +786,13 @@
 
     // 3. Мелкие пятна стены, помещения и проёма уходят в соседний класс.
     // Кусок стены, упирающийся в проём (простенок между дверями), считается вместе с проёмом.
-    if (p.wallExt > 0) mergeSpecks(lab, w, h, 1, 2, true, p.wallExt * door, 2, ws);
+    if (p.wallExt > 0) mergeSpecks(lab, w, h, 1, 2, true, p.wallExt * door, 2, ws, ws2);
     mergeSpecks(lab, w, h, 3, speckA, false, 0, undefined, ws);
-    if (p.openingSpeck) mergeSpecks(lab, w, h, 2, speckA, false, 0, undefined, ws);
+    if (p.openingSpeck) mergeSpecks(lab, w, h, 2, speckA, false, 0, undefined, ws, ws2);
 
     // 4. Проём должен упираться в стену с двух противоположных сторон, иначе это не дверь.
     if (p.openingSpeck) {
+      const rids = labelClass(lab, w, h, 3, false, undefined, ws2).ids;
       const oc = labelClass(lab, w, h, 2, false, undefined, ws);
       if (oc.count) {
         const side = new Uint8Array(oc.count + 1);
@@ -800,7 +812,7 @@
         for (let c = 1; c <= oc.count; c++) {
           if ((side[c] & 3) !== 3 && (side[c] & 12) !== 12) { bad[c] = 1; any = true; }
         }
-        if (any) mergeFlagged(lab, w, h, oc.ids, bad, 2, -1);
+        if (any) mergeFlagged(lab, w, h, oc.ids, bad, 2, -1, rids);
       }
     }
     return lab;
