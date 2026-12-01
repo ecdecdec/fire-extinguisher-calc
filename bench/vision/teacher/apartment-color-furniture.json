@@ -1,0 +1,167 @@
+{
+ "image": "apartment-color-furniture.png",
+ "model": "Gemini 4 Neon (High)",
+ "date": "2026-12-01",
+ "seconds": 148,
+ "hints": {
+  "sheet": null,
+  "building": [
+   [
+    5,
+    10,
+    996,
+    996
+   ]
+  ],
+  "outside": [],
+  "rooms": [
+   {
+    "seed": [
+     160,
+     500
+    ],
+    "label": "SUN DECK",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     505,
+     500
+    ],
+    "label": "LIVING ROOM",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     655,
+     150
+    ],
+    "label": "FDR BEDROOM",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     740,
+     80
+    ],
+    "label": "",
+    "kind": "toilet"
+   },
+   {
+    "seed": [
+     720,
+     238
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     773,
+     238
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     850,
+     65
+    ],
+    "label": "ER BEDROOM",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     805,
+     314
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     955,
+     314
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     800,
+     465
+    ],
+    "label": "ENTRANCE HALL",
+    "kind": "hall"
+   },
+   {
+    "seed": [
+     495,
+     860
+    ],
+    "label": "SEC. BEDROOM",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     720,
+     795
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     725,
+     945
+    ],
+    "label": "",
+    "kind": "toilet"
+   },
+   {
+    "seed": [
+     797,
+     642
+    ],
+    "label": "",
+    "kind": "corridor"
+   },
+   {
+    "seed": [
+     797,
+     713
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     792,
+     793
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     955,
+     654
+    ],
+    "label": "KITCHEN",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     900,
+     945
+    ],
+    "label": "",
+    "kind": "room"
+   }
+  ],
+  "printedAreas": false,
+  "wallColor": "olive brown",
+  "notes": "Color-coded simplified architectural diagram without door swing arcs, dimensions, or legends, featuring a large semicircular sun deck at the top."
+ }
+}

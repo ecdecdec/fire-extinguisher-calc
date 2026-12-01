@@ -1,0 +1,118 @@
+{
+ "image": "arch-castle-hatch-legend.png",
+ "model": "Gemini 4 Neon (High)",
+ "date": "2026-12-01",
+ "seconds": 170,
+ "hints": {
+  "sheet": null,
+  "building": [
+   [
+    0,
+    18,
+    903,
+    988
+   ]
+  ],
+  "outside": [
+   {
+    "what": "text",
+    "box": [
+     14,
+     505,
+     42,
+     740
+    ]
+   },
+   {
+    "what": "legend",
+    "box": [
+     762,
+     442,
+     888,
+     872
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     811,
+     883,
+     926,
+     986
+    ]
+   },
+   {
+    "what": "title",
+    "box": [
+     946,
+     50,
+     986,
+     222
+    ]
+   },
+   {
+    "what": "dimension",
+    "box": [
+     913,
+     240,
+     990,
+     752
+    ]
+   },
+   {
+    "what": "title",
+    "box": [
+     942,
+     770,
+     990,
+     958
+    ]
+   }
+  ],
+  "rooms": [
+   {
+    "seed": [
+     315,
+     235
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     750,
+     228
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     272,
+     468
+    ],
+    "label": "UP DN",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     500,
+     575
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     192,
+     862
+    ],
+    "label": "",
+    "kind": "room"
+   }
+  ],
+  "printedAreas": false,
+  "wallColor": "black",
+  "notes": "Historical architectural ground floor plan using solid black, diagonal hatching, and stippling to distinguish construction periods (1607, later, ca. 1800, modern), with pairs of dashed lines marking overhead ceiling beams and un-drawn 19th-century additions to the north."
+ }
+}

@@ -1,0 +1,690 @@
+{
+ "image": "arch-apt-black-walls.png",
+ "model": "Gemini 4 Neon (High)",
+ "date": "2026-12-01",
+ "seconds": 335,
+ "hints": {
+  "sheet": null,
+  "building": [
+   [
+    56,
+    41,
+    888,
+    981
+   ]
+  ],
+  "outside": [
+   {
+    "what": "title",
+    "box": [
+     908,
+     68,
+     990,
+     954
+    ]
+   },
+   {
+    "what": "text",
+    "box": [
+     216,
+     353,
+     272,
+     396
+    ]
+   }
+  ],
+  "rooms": [
+   {
+    "seed": [
+     105,
+     185
+    ],
+    "label": "CHAMBER 16'x19'",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     208,
+     102
+    ],
+    "label": "BATH 7'x11'-6\"",
+    "kind": "toilet"
+   },
+   {
+    "seed": [
+     207,
+     178
+    ],
+    "label": "CLOSET",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     247,
+     178
+    ],
+    "label": "CLOSET",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     282,
+     145
+    ],
+    "label": "CHAMBER 15'x19'",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     390,
+     122
+    ],
+    "label": "BATH 7'x11'",
+    "kind": "toilet"
+   },
+   {
+    "seed": [
+     392,
+     168
+    ],
+    "label": "CLOS.",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     405,
+     187
+    ],
+    "label": "LINEN CLOS",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     460,
+     120
+    ],
+    "label": "CHAMBER 15'x19'",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     572,
+     112
+    ],
+    "label": "BATH 10'x12'",
+    "kind": "toilet"
+   },
+   {
+    "seed": [
+     567,
+     170
+    ],
+    "label": "",
+    "kind": "shaft"
+   },
+   {
+    "seed": [
+     568,
+     191
+    ],
+    "label": "MAIDS CLOS",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     594,
+     182
+    ],
+    "label": "CLOSET JEWEL SAFE",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     785,
+     145
+    ],
+    "label": "CHAMBER 24'x24'",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     594,
+     240
+    ],
+    "label": "CORRIDOR",
+    "kind": "corridor"
+   },
+   {
+    "seed": [
+     640,
+     258
+    ],
+    "label": "CLOSET",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     640,
+     320
+    ],
+    "label": "CLOSET",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     785,
+     285
+    ],
+    "label": "CHAMBER 16'x23'",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     666,
+     362
+    ],
+    "label": "CLOSET",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     713,
+     362
+    ],
+    "label": "CLOSET",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     765,
+     355
+    ],
+    "label": "BATH 7'x12'",
+    "kind": "toilet"
+   },
+   {
+    "seed": [
+     678,
+     435
+    ],
+    "label": "CHAMBER 15'-6\"x23'",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     640,
+     430
+    ],
+    "label": "CLOSETS",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     640,
+     463
+    ],
+    "label": "CLOSETS",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     568,
+     470
+    ],
+    "label": "FOYER 10'x16'-6\"",
+    "kind": "hall"
+   },
+   {
+    "seed": [
+     685,
+     555
+    ],
+    "label": "SALON 21'x24'",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     634,
+     631
+    ],
+    "label": "CLOS.",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     606,
+     630
+    ],
+    "label": "",
+    "kind": "shaft"
+   },
+   {
+    "seed": [
+     580,
+     625
+    ],
+    "label": "RECEPTION FOYER",
+    "kind": "hall"
+   },
+   {
+    "seed": [
+     740,
+     695
+    ],
+    "label": "LIVING ROOM 24'x45'",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     388,
+     695
+    ],
+    "label": "FOYER 10'x16'-6\"",
+    "kind": "hall"
+   },
+   {
+    "seed": [
+     440,
+     785
+    ],
+    "label": "DINING ROOM 24'x35'",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     146,
+     258
+    ],
+    "label": "MAIDS BATH",
+    "kind": "toilet"
+   },
+   {
+    "seed": [
+     180,
+     243
+    ],
+    "label": "WARDROBE",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     282,
+     243
+    ],
+    "label": "WARDROBE",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     392,
+     243
+    ],
+    "label": "WARDROBE",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     260,
+     260
+    ],
+    "label": "PASSAGE",
+    "kind": "corridor"
+   },
+   {
+    "seed": [
+     88,
+     305
+    ],
+    "label": "MAIDS ROOM 8'-6\"x10'",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     135,
+     291
+    ],
+    "label": "CLOS.",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     187,
+     282
+    ],
+    "label": "CLOS.",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     222,
+     286
+    ],
+    "label": "MAIDS ROOM 8'-6\"x10'",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     253,
+     282
+    ],
+    "label": "CLOS.",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     263,
+     310
+    ],
+    "label": "MAIDS ROOM 8'-6\"x10'",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     320,
+     282
+    ],
+    "label": "CLOS.",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     329,
+     312
+    ],
+    "label": "MAIDS ROOM 8'-6\"x10'",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     382,
+     314
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     412,
+     284
+    ],
+    "label": "MAIDS ROOM 7'-6\"x15'",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     475,
+     256
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     497,
+     295
+    ],
+    "label": "TRUNK ROOM 9'-6\"x10'-6\"",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     440,
+     353
+    ],
+    "label": "CLOS.",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     475,
+     362
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     500,
+     362
+    ],
+    "label": "CLOTHES CHUTE",
+    "kind": "shaft"
+   },
+   {
+    "seed": [
+     448,
+     408
+    ],
+    "label": "SERVICE LIFT",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     270,
+     525
+    ],
+    "label": "SERVICE HALL",
+    "kind": "corridor"
+   },
+   {
+    "seed": [
+     546,
+     261
+    ],
+    "label": "MAIDS LINEN",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     553,
+     294
+    ],
+    "label": "VACUUM CLEANER",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     560,
+     326
+    ],
+    "label": "CEDAR CLOSETS",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     560,
+     362
+    ],
+    "label": "CEDAR CLOSETS",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     553,
+     405
+    ],
+    "label": "CEDAR CLOSETS",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     335,
+     480
+    ],
+    "label": "VENT SHAFT",
+    "kind": "shaft"
+   },
+   {
+    "seed": [
+     446,
+     472
+    ],
+    "label": "TOILET",
+    "kind": "toilet"
+   },
+   {
+    "seed": [
+     464,
+     463
+    ],
+    "label": "WARDROBE",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     520,
+     495
+    ],
+    "label": "COAT ROOM",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     386,
+     518
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     418,
+     533
+    ],
+    "label": "ELEVATOR",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     495,
+     530
+    ],
+    "label": "PUBLIC HALL",
+    "kind": "hall"
+   },
+   {
+    "seed": [
+     357,
+     565
+    ],
+    "label": "TOILET",
+    "kind": "toilet"
+   },
+   {
+    "seed": [
+     415,
+     600
+    ],
+    "label": "COAT ROOM",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     366,
+     634
+    ],
+    "label": "WARDROBE",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     378,
+     646
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     282,
+     434
+    ],
+    "label": "STACK",
+    "kind": "shaft"
+   },
+   {
+    "seed": [
+     230,
+     470
+    ],
+    "label": "SERVANTS TOILET",
+    "kind": "toilet"
+   },
+   {
+    "seed": [
+     150,
+     466
+    ],
+    "label": "SERVANTS DINING ROOM 14'-6\"x19'",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     235,
+     596
+    ],
+    "label": "KITCHEN 19'-6\"x23'-6\"",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     296,
+     578
+    ],
+    "label": "REFRIGERATOR",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     318,
+     564
+    ],
+    "label": "FUEL CLOS.",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     332,
+     642
+    ],
+    "label": "KITCHEN STORES 9'x9'-6\"",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     336,
+     661
+    ],
+    "label": "WINE CLOS.",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     287,
+     698
+    ],
+    "label": "ELEV.",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     338,
+     682
+    ],
+    "label": "SILVER SAFE",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     222,
+     764
+    ],
+    "label": "BUTLER'S PANTRY 11'-6\"x25'",
+    "kind": "room"
+   }
+  ],
+  "printedAreas": false,
+  "wallColor": "black",
+  "notes": "Historic black-and-white architectural floor plan of a luxury apartment with an angled eastern wing, Beaux-Arts poché walls, room dimensions instead of areas, and doorways drawn as simple wall gaps without door swings."
+ }
+}
