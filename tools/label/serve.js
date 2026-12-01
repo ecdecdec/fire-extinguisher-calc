@@ -203,6 +203,13 @@ function createServer(options) {
       return;
     }
 
+    // защита от подмены адреса (DNS rebinding): только локальные имена
+    const hostName = String(req.headers.host || '').replace(/:\d+$/, '');
+    if (hostName !== '127.0.0.1' && hostName !== 'localhost') {
+      sendError(res, 403, 'Доступ запрещён');
+      return;
+    }
+
     const method = req.method || 'GET';
 
     // ---------- API ----------
@@ -321,7 +328,8 @@ function createServer(options) {
           if (!data || typeof data !== 'object') { sendError(res, 400, 'Некорректные данные разметки'); return; }
           const prev = fs.existsSync(paths.json) ? readJsonSafe(paths.json, null) : null;
           const nextStatus = VALID_STATUSES[data.status] ? data.status : 'draft';
-          if ((nextStatus === 'checked' || nextStatus === 'returned') && prev && prev.status === 'labeled' && prev.labeledBy === me.id) {
+          const author = (prev && prev.labeledBy) || data.labeledBy;
+          if ((nextStatus === 'checked' || nextStatus === 'returned') && author && author === me.id) {
             sendError(res, 403, 'Разметку должен проверять другой участник');
             return;
           }
