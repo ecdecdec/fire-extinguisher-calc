@@ -4,13 +4,15 @@
  *
  *   node tools/ai/teacher/to-train.js [--min-conf 0.6] [--labels папка] [--out папка] [--gt папка] [--val-every 5]
  *
- * Планы с эталоном человека (bench/vision/gt, status checked) не копируются: это проверочный набор.
+ * Отложенные планы не копируются (holdout.js): стенд bench/vision/expect.json, эталон людей
+ * bench/vision/gt в любом статусе, планы общей страницы разметки bench/vision/holdout.json.
  * Результат по умолчанию: %LOCALAPPDATA%\firecalc-build\ai-data\teacher-v1\{train,val}.
  */
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
 const io = require('./img-io.js');
+const { heldOut } = require('./holdout.js');
 
 const ROOT = path.join(__dirname, '..', '..', '..');
 const IMG_DIR = path.join(ROOT, 'bench', 'vision', 'img');
@@ -30,10 +32,9 @@ function kindOf(id) {
   return 'scan';
 }
 
-function hasChecked(gtDir, id) {
-  const f = path.join(gtDir, id + '.json');
-  if (!fs.existsSync(f)) return false;
-  try { return JSON.parse(fs.readFileSync(f, 'utf8')).status === 'checked'; } catch (e) { return true; }
+// Эталон людей в любом статусе (черновик тоже станет проверочным планом).
+function hasGt(gtDir, id) {
+  return fs.existsSync(path.join(gtDir, id + '.json'));
 }
 
 // Детерминированное разделение: номер по порядку, каждый valEvery-й план в проверочную часть.
@@ -74,11 +75,12 @@ function main() {
   const ids = fs.readdirSync(labelsDir).filter(function (f) { return /\.json$/.test(f) && f !== 'summary.json'; }).sort();
   const counts = { train: 0, val: 0 }, kinds = {};
   let skipped = 0, gtSkipped = 0, n = 0;
+  const held = heldOut();
   ids.forEach(function (f) {
     const id = f.replace(/\.json$/, '');
     const meta = JSON.parse(fs.readFileSync(path.join(labelsDir, f), 'utf8'));
     if (!meta.rooms || meta.confidence === undefined) return;
-    if (hasChecked(gtDir, id)) { gtSkipped++; return; }
+    if (held.has(id) || hasGt(gtDir, id)) { gtSkipped++; return; }
     if (meta.confidence < minConf) { skipped++; return; }
     n++;
     const part = n % valEvery === 0 ? 'val' : 'train';
@@ -96,7 +98,7 @@ function main() {
       count: total, kinds: share, generator: 'teacher/1', params: { minConf: minConf, valEvery: valEvery, size: SIZE }
     }, null, 1));
   });
-  console.log('train ' + counts.train + ', val ' + counts.val + ', ниже порога ' + skipped + ', с эталоном человека ' + gtSkipped + ' -> ' + outDir);
+  console.log('train ' + counts.train + ', val ' + counts.val + ', ниже порога ' + skipped + ', отложено для проверки ' + gtSkipped + ' -> ' + outDir);
 }
 
 if (require.main === module) main();

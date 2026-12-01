@@ -90,3 +90,19 @@ test('PNG масок и снимков читается обратно без п
   assert.strictEqual(back.w, 7);
   for (let i = 0; i < g.length; i++) assert.strictEqual(back.rgba[i * 4], g[i]);
 });
+
+test('планы стенда, эталона и страницы разметки не идут в обучение', function () {
+  const fs = require('node:fs');
+  const os = require('node:os');
+  const path = require('node:path');
+  const { heldOut } = require('../tools/ai/teacher/holdout.js');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'holdout-'));
+  fs.writeFileSync(path.join(dir, 'expect.json'), JSON.stringify({ 'bench-a': { kind: 'scan' } }));
+  fs.writeFileSync(path.join(dir, 'holdout.json'), JSON.stringify({ ids: ['page-b'] }));
+  fs.mkdirSync(path.join(dir, 'gt'));
+  fs.writeFileSync(path.join(dir, 'gt', 'draft-c.json'), JSON.stringify({ status: 'draft' }));
+  const held = heldOut(dir);
+  fs.rmSync(dir, { recursive: true, force: true });
+  assert.ok(held.has('bench-a') && held.has('page-b') && held.has('draft-c'));
+  assert.ok(!held.has('inbox-d'));
+});
