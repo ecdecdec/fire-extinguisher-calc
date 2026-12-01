@@ -526,6 +526,104 @@
     }
   }
 
+  // ---------- распознавание по маске классов нейросети (opts.seg) ----------
+
+  // Классы (docs/ai.md): 0 - вне здания, 1 - стена, 2 - проем, 3 - помещение, 255 - граница ignore.
+  // Стены и проемы разделяют помещения; точки класса 0 никогда не становятся помещениями.
+  function findRoomsFromSeg(w0, h0, o, t0) {
+    const seg = o.seg;
+    const segLabels = seg.labels;
+    const sw = seg.w | 0;
+    const sh = seg.h | 0;
+    const n0 = w0 * h0, big = Math.max(w0, h0);
+    let scale = o.scale > 0 ? o.scale : 0;
+    const pad = 1;
+    const w = w0 + 2 * pad, h = h0 + 2 * pad, n = w * h;
+    const free = new Uint8Array(n);
+    const barrier = new Uint8Array(n);
+    barrier.fill(1);
+
+    // Масштабирование маски классов до рабочего разрешения ближайшим соседом.
+    const xMap = new Int32Array(w0);
+    for (let x = 0; x < w0; x++) {
+      let sx = Math.floor((x + 0.5) * sw / w0);
+      if (sx >= sw) sx = sw - 1;
+      xMap[x] = sx;
+    }
+    let roomPx = 0;
+    for (let y = 0; y < h0; y++) {
+      let sy = Math.floor((y + 0.5) * sh / h0);
+      if (sy >= sh) sy = sh - 1;
+      const sRow = sy * sw;
+      const dRow = (y + pad) * w + pad;
+      for (let x = 0; x < w0; x++) {
+        if (segLabels[sRow + xMap[x]] === 3) {
+          free[dRow + x] = 1;
+          barrier[dRow + x] = 0;
+          roomPx += 1;
+        }
+      }
+    }
+
+    if (!scale && o.areaM2 > 0 && roomPx > 0) scale = Math.sqrt(roomPx / o.areaM2);
+    const rDoor = scale ? o.doorM * scale / 2 : big * 0.008;
+    const modelInfo = seg.model
+      ? { version: seg.model.version || null, binSha256: seg.model.binSha256 || null }
+      : null;
+
+    if (!roomPx) {
+      return {
+        w: w0, h: h0, scale: scale, rooms: [], doorPx: rDoor * 2,
+        ms: Math.round(now() - t0), engine: 'ai', model: modelInfo
+      };
+    }
+
+    const dist = edt(barrier, w, h);
+    const tau = scale ? Math.max(2, o.tauM * scale) : Math.max(2, big * 0.002);
+    const parts = segment(free, dist, w, h, tau, o.openRatio);
+    const label = parts.labels;
+    const K = parts.count;
+
+    const cnt = new Float64Array(K + 1), x0 = new Int32Array(K + 1).fill(w), y0 = new Int32Array(K + 1).fill(h);
+    const x1 = new Int32Array(K + 1).fill(-1), y1 = new Int32Array(K + 1).fill(-1);
+    const first = new Int32Array(K + 1).fill(-1), best = new Float64Array(K + 1).fill(-1), bestI = new Int32Array(K + 1);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const i = y * w + x, L = label[i];
+        if (!L) continue;
+        if (first[L] < 0) first[L] = i;
+        cnt[L] += 1;
+        if (x < x0[L]) x0[L] = x;
+        if (x > x1[L]) x1[L] = x;
+        if (y < y0[L]) y0[L] = y;
+        if (y > y1[L]) y1[L] = y;
+        if (dist[i] > best[L]) { best[L] = dist[i]; bestI[L] = i; }
+      }
+    }
+
+    const minPx = scale ? o.minRoomM2 * scale * scale : n0 * 0.0008;
+    const eps = Math.max(1, scale ? 0.15 * scale : big * 0.002);
+    const halfW = scale ? o.minWideM * scale / 2 : big * 0.003, halfW2 = halfW * halfW;
+    const rooms = [];
+    for (let L = 1; L <= K; L++) {
+      if (cnt[L] < minPx || best[L] < halfW2) continue;
+      const poly = simplify(trace(label, w, h, L, first[L]), eps).map(function (p) { return [p[0] + 0.5 - pad, p[1] + 0.5 - pad]; });
+      const lx = bestI[L] % w, ly = (bestI[L] - lx) / w;
+      rooms.push({
+        px: cnt[L], area: scale ? round1(cnt[L] / (scale * scale)) : 0,
+        bbox: [x0[L] - pad, y0[L] - pad, x1[L] + 1 - pad, y1[L] + 1 - pad], lx: lx + 0.5 - pad, ly: ly + 0.5 - pad, poly: poly
+      });
+    }
+
+    const row = Math.max(1, h0 * 0.05);
+    rooms.sort(function (a, b) { return (Math.round(a.bbox[1] / row) - Math.round(b.bbox[1] / row)) || (a.bbox[0] - b.bbox[0]); });
+    rooms.forEach(function (r, i) { r.id = i + 1; });
+    return {
+      w: w0, h: h0, scale: scale, rooms: rooms, doorPx: rDoor * 2,
+      ms: Math.round(now() - t0), engine: 'ai', model: modelInfo
+    };
+  }
+
   // ---------- главное ----------
 
   // rgba — Uint8ClampedArray (w × h × 4). options.scale — точек на метр (если известен);
@@ -535,6 +633,9 @@
   function findRooms(rgba, w0, h0, options) {
     const t0 = now();
     const o = Object.assign({}, DEFAULTS, options || {});
+    if (o.seg && o.seg.labels && o.seg.w > 0 && o.seg.h > 0) {
+      return findRoomsFromSeg(w0, h0, o, t0);
+    }
     const n0 = w0 * h0, big = Math.max(w0, h0);
     let scale = o.scale > 0 ? o.scale : 0;
     const ink0 = inkMask(rgba, w0, h0);
@@ -725,7 +826,7 @@
     const row = Math.max(1, h0 * 0.05);
     rooms.sort(function (a, b) { return (Math.round(a.bbox[1] / row) - Math.round(b.bbox[1] / row)) || (a.bbox[0] - b.bbox[0]); });
     rooms.forEach(function (r, i) { r.id = i + 1; });
-    return { w: w0, h: h0, scale: scale, rooms: rooms, doorPx: rDoor * 2, ms: Math.round(now() - t0) };
+    return { w: w0, h: h0, scale: scale, rooms: rooms, doorPx: rDoor * 2, ms: Math.round(now() - t0), engine: 'rules', model: null };
   }
 
   // Масштаб по общей площади этажа: сумма площадей найденных помещений = areaM2.
