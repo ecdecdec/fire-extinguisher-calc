@@ -185,7 +185,10 @@
       classes: Array.isArray(spec.classes) ? spec.classes.slice() : [],
       layers: layers,
       output: spec.output,
-      lastUse: lastUse
+      lastUse: lastUse,
+      _arena: null,
+      _planKey: '',
+      _plan: null
     };
   }
 
@@ -240,6 +243,7 @@
       }
     } else {
       // Потоковое разделимое усреднение по площади: один проход по исходному снимку.
+      out.fill(0, 0, padHW * 3);
       const sx = w / inW, sy = h / inH;
       const invSx = 1 / sx, invSy = 1 / sy;
       const xDst0 = new Int32Array(w);
@@ -852,76 +856,88 @@
     }
   }
 
-  // ---------- исполнение графа с переиспользованием буферов ----------
+  // ---------- планировщик единой арены буферов ----------
 
-  function runGraph(model, inputData, padC, padH, padW, ownInput) {
-    const pool = [];
+  // Статический расчет смещений в едином буфере Float32Array (best-fit со слиянием
+  // свободных интервалов): устраняет фрагментацию и повторные выделения памяти.
+  function planArena(model, padC, padH, padW, ownInput) {
+    const layers = model.layers;
+    const lastUse = model.lastUse;
+    const freeList = [];
     const live = {};
+    let arenaLen = 0;
 
-    function alloc(len) {
+    function allocSlice(len) {
+      const alen = (len + 3) & ~3;
       let bestIdx = -1;
-      let bestLen = Infinity;
-      for (let i = 0; i < pool.length; i++) {
-        const bLen = pool[i].length;
-        if (bLen >= len && bLen < bestLen) {
-          bestLen = bLen;
+      let bestSize = Infinity;
+      for (let i = 0; i < freeList.length; i++) {
+        const sz = freeList[i].end - freeList[i].start;
+        if (sz >= alen && sz < bestSize) {
+          bestSize = sz;
           bestIdx = i;
         }
       }
-      if (bestIdx >= 0 && (bestLen <= len * 4 || bestLen <= 262144)) {
-        const backing = pool[bestIdx];
-        pool[bestIdx] = pool[pool.length - 1];
-        pool.pop();
-        return { backing: backing, data: backing.length === len ? backing : backing.subarray(0, len) };
+      if (bestIdx >= 0) {
+        const iv = freeList[bestIdx];
+        const start = iv.start;
+        if (iv.end - iv.start === alen) freeList.splice(bestIdx, 1);
+        else iv.start = start + alen;
+        return { start: start, end: start + alen };
       }
-      const fresh = new Float32Array(len);
-      return { backing: fresh, data: fresh };
+      if (freeList.length > 0 && freeList[freeList.length - 1].end === arenaLen) {
+        const tail = freeList.pop();
+        const start = tail.start;
+        arenaLen = start + alen;
+        return { start: start, end: arenaLen };
+      }
+      const start = arenaLen;
+      arenaLen += alen;
+      return { start: start, end: arenaLen };
+    }
+
+    function freeSlice(slot) {
+      let s = slot.start, e = slot.end;
+      let pos = 0;
+      while (pos < freeList.length && freeList[pos].end < s) pos += 1;
+      if (pos < freeList.length && freeList[pos].end === s) {
+        s = freeList[pos].start;
+        freeList.splice(pos, 1);
+      }
+      if (pos < freeList.length && freeList[pos].start === e) {
+        e = freeList[pos].end;
+        freeList.splice(pos, 1);
+      }
+      freeList.splice(pos, 0, { start: s, end: e });
     }
 
     function releaseName(name) {
       const t = live[name];
       if (!t) return;
       delete live[name];
-      if (t.owned && t.backing) {
-        pool.push(t.backing);
-        t.backing = null;
-        t.data = null;
-      }
+      if (t.slot) freeSlice(t.slot);
     }
 
-    live.input = { c: padC, h: padH, w: padW, data: inputData, backing: inputData, owned: !!ownInput };
+    const inputLen = padC * padH * padW;
+    const inputSlot = ownInput ? allocSlice(inputLen) : null;
+    live.input = { c: padC, h: padH, w: padW, len: inputLen, slot: inputSlot };
 
-    const layers = model.layers;
-    const lastUse = model.lastUse;
-
+    const steps = new Array(layers.length);
     for (let i = 0; i < layers.length; i++) {
       const L = layers[i];
-
       if (L.op === 'conv') {
         const src = live[L.inName];
         if (!src) throw new Error('Не найден тензор ' + L.inName);
         if (src.c !== L.cin) throw new Error('Несовпадение каналов в слое ' + L.outName);
         const outH = L.stride === 1 ? src.h : ((src.h + 1) >> 1);
         const outW = L.stride === 1 ? src.w : ((src.w + 1) >> 1);
-        const buf = alloc(L.cout * outH * outW);
-
-        if (L.k === 1) {
-          if (L.groups === 1) {
-            convPointwise(src.data, buf.data, L.cin, L.cout, src.h, src.w, L.stride, L.w, L.b, L.act);
-          } else {
-            convDepthwise1x1(src.data, buf.data, L.cin, src.h, src.w, L.stride, L.w, L.b, L.act);
-          }
-        } else if (L.groups === L.cin && L.cout === L.cin) {
-          convDepthwise3x3(src.data, buf.data, L.cin, src.h, src.w, L.stride, L.w, L.b, L.act);
-        } else {
-          conv3x3Generic(src.data, buf.data, L.cin, L.cout, src.h, src.w, L.stride, L.w, L.b, L.act);
-        }
-
+        const outLen = L.cout * outH * outW;
+        const slot = allocSlice(outLen);
+        steps[i] = { outOffset: slot.start, outLen: outLen, outC: L.cout, outH: outH, outW: outW };
         if (L.inName !== L.outName && lastUse[L.inName] === i) releaseName(L.inName);
-        live[L.outName] = { c: L.cout, h: outH, w: outW, data: buf.data, backing: buf.backing, owned: true };
+        live[L.outName] = { c: L.cout, h: outH, w: outW, len: outLen, slot: slot };
         if (lastUse[L.outName] === undefined) releaseName(L.outName);
       } else if (L.op === 'upsample' && L.fuseConcat) {
-        // Слитый шаг upsample + concat: без промежуточного буфера.
         const nextL = layers[i + 1];
         const src = live[L.inName];
         if (!src) throw new Error('Не найден тензор ' + L.inName);
@@ -939,27 +955,15 @@
             totalC += t.c;
           }
         }
-        const buf = alloc(totalC * upH * upW);
-        const hw = upH * upW;
-        let cOff = 0;
-        for (let j = 0; j < nextL.inNames.length; j++) {
-          const nm = nextL.inNames[j];
-          if (nm === L.outName) {
-            const slice = buf.data.subarray(cOff * hw, (cOff + src.c) * hw);
-            upsample2x(src.data, slice, src.c, src.h, src.w);
-            cOff += src.c;
-          } else {
-            const t = live[nm];
-            buf.data.set(t.data, cOff * hw);
-            cOff += t.c;
-          }
-        }
+        const outLen = totalC * upH * upW;
+        const slot = allocSlice(outLen);
+        steps[i] = { outOffset: slot.start, outLen: outLen, outC: totalC, outH: upH, outW: upW };
         if (L.inName !== nextL.outName && lastUse[L.inName] <= i + 1) releaseName(L.inName);
         for (let j = 0; j < nextL.inNames.length; j++) {
           const nm = nextL.inNames[j];
           if (nm !== L.outName && nm !== nextL.outName && lastUse[nm] <= i + 1) releaseName(nm);
         }
-        live[nextL.outName] = { c: totalC, h: upH, w: upW, data: buf.data, backing: buf.backing, owned: true };
+        live[nextL.outName] = { c: totalC, h: upH, w: upW, len: outLen, slot: slot };
         if (lastUse[nextL.outName] === undefined) releaseName(nextL.outName);
         i += 1;
       } else if (L.op === 'upsample') {
@@ -967,10 +971,11 @@
         if (!src) throw new Error('Не найден тензор ' + L.inName);
         const outH = src.h * 2;
         const outW = src.w * 2;
-        const buf = alloc(src.c * outH * outW);
-        upsample2x(src.data, buf.data, src.c, src.h, src.w);
+        const outLen = src.c * outH * outW;
+        const slot = allocSlice(outLen);
+        steps[i] = { outOffset: slot.start, outLen: outLen, outC: src.c, outH: outH, outW: outW };
         if (L.inName !== L.outName && lastUse[L.inName] === i) releaseName(L.inName);
-        live[L.outName] = { c: src.c, h: outH, w: outW, data: buf.data, backing: buf.backing, owned: true };
+        live[L.outName] = { c: src.c, h: outH, w: outW, len: outLen, slot: slot };
         if (lastUse[L.outName] === undefined) releaseName(L.outName);
       } else if (L.op === 'concat') {
         const first = live[L.inNames[0]];
@@ -983,50 +988,151 @@
           if (t.h !== h || t.w !== w) throw new Error('Несовпадение размеров в concat ' + L.outName);
           totalC += t.c;
         }
-        const buf = alloc(totalC * h * w);
-        let off = 0;
-        for (let j = 0; j < L.inNames.length; j++) {
-          const t = live[L.inNames[j]];
-          buf.data.set(t.data, off);
-          off += t.data.length;
-        }
+        const outLen = totalC * h * w;
+        const slot = allocSlice(outLen);
+        steps[i] = { outOffset: slot.start, outLen: outLen, outC: totalC, outH: h, outW: w };
         for (let j = 0; j < L.inNames.length; j++) {
           if (L.inNames[j] !== L.outName && lastUse[L.inNames[j]] === i) releaseName(L.inNames[j]);
         }
-        live[L.outName] = { c: totalC, h: h, w: w, data: buf.data, backing: buf.backing, owned: true };
+        live[L.outName] = { c: totalC, h: h, w: w, len: outLen, slot: slot };
         if (lastUse[L.outName] === undefined) releaseName(L.outName);
       } else if (L.op === 'add') {
         const a = live[L.inNames[0]];
         if (!a) throw new Error('Не найден тензор ' + L.inNames[0]);
-        const len = a.data.length;
-        const buf = alloc(len);
-        const out = buf.data;
-        const b0 = live[L.inNames[1]];
-        if (!b0 || b0.c !== a.c || b0.h !== a.h || b0.w !== a.w) {
-          throw new Error('Несовпадение размеров в add ' + L.outName);
-        }
-        const ad = a.data, bd = b0.data;
-        for (let p = 0; p < len; p++) out[p] = ad[p] + bd[p];
-        for (let j = 2; j < L.inNames.length; j++) {
+        for (let j = 1; j < L.inNames.length; j++) {
           const t = live[L.inNames[j]];
           if (!t || t.c !== a.c || t.h !== a.h || t.w !== a.w) {
             throw new Error('Несовпадение размеров в add ' + L.outName);
           }
-          const td = t.data;
-          for (let p = 0; p < len; p++) out[p] += td[p];
         }
+        const slot = allocSlice(a.len);
+        steps[i] = { outOffset: slot.start, outLen: a.len, outC: a.c, outH: a.h, outW: a.w };
         for (let j = 0; j < L.inNames.length; j++) {
           if (L.inNames[j] !== L.outName && lastUse[L.inNames[j]] === i) releaseName(L.inNames[j]);
         }
-        live[L.outName] = { c: a.c, h: a.h, w: a.w, data: out, backing: buf.backing, owned: true };
+        live[L.outName] = { c: a.c, h: a.h, w: a.w, len: a.len, slot: slot };
         if (lastUse[L.outName] === undefined) releaseName(L.outName);
       }
     }
 
-    const outTensor = live[model.output];
-    if (!outTensor) throw new Error('Выходной тензор не вычислен: ' + model.output);
-    pool.length = 0;
-    return outTensor;
+    if (!live[model.output]) throw new Error('Выходной тензор не вычислен: ' + model.output);
+    return {
+      arenaLen: arenaLen,
+      inputOffset: inputSlot ? inputSlot.start : -1,
+      inputLen: inputLen,
+      steps: steps
+    };
+  }
+
+  function getPlanAndArena(model, padC, padH, padW, ownInput) {
+    const key = padC + 'x' + padH + 'x' + padW + ':' + (ownInput ? 1 : 0);
+    let plan = model._planKey === key ? model._plan : null;
+    if (!plan) {
+      plan = planArena(model, padC, padH, padW, ownInput);
+      model._planKey = key;
+      model._plan = plan;
+    }
+    if (!model._arena || model._arena.length < plan.arenaLen) {
+      model._arena = new Float32Array(plan.arenaLen);
+    }
+    return { plan: plan, arena: model._arena };
+  }
+
+  // ---------- исполнение графа на единой арене ----------
+
+  function runGraph(model, plan, arena, externalInput, padC, padH, padW) {
+    const live = {};
+    if (plan.inputOffset >= 0) {
+      live.input = {
+        c: padC, h: padH, w: padW,
+        data: arena.subarray(plan.inputOffset, plan.inputOffset + plan.inputLen)
+      };
+    } else {
+      live.input = { c: padC, h: padH, w: padW, data: externalInput };
+    }
+
+    const layers = model.layers;
+    const steps = plan.steps;
+    const lastUse = model.lastUse;
+
+    for (let i = 0; i < layers.length; i++) {
+      const L = layers[i];
+      const st = steps[i];
+      const outData = arena.subarray(st.outOffset, st.outOffset + st.outLen);
+
+      if (L.op === 'conv') {
+        const src = live[L.inName];
+        if (L.k === 1) {
+          if (L.groups === 1) {
+            convPointwise(src.data, outData, L.cin, L.cout, src.h, src.w, L.stride, L.w, L.b, L.act);
+          } else {
+            convDepthwise1x1(src.data, outData, L.cin, src.h, src.w, L.stride, L.w, L.b, L.act);
+          }
+        } else if (L.groups === L.cin && L.cout === L.cin) {
+          convDepthwise3x3(src.data, outData, L.cin, src.h, src.w, L.stride, L.w, L.b, L.act);
+        } else {
+          conv3x3Generic(src.data, outData, L.cin, L.cout, src.h, src.w, L.stride, L.w, L.b, L.act);
+        }
+        if (L.inName !== L.outName && lastUse[L.inName] === i) delete live[L.inName];
+        live[L.outName] = { c: st.outC, h: st.outH, w: st.outW, data: outData };
+      } else if (L.op === 'upsample' && L.fuseConcat) {
+        const nextL = layers[i + 1];
+        const src = live[L.inName];
+        const hw = st.outH * st.outW;
+        let cOff = 0;
+        for (let j = 0; j < nextL.inNames.length; j++) {
+          const nm = nextL.inNames[j];
+          if (nm === L.outName) {
+            const slice = outData.subarray(cOff * hw, (cOff + src.c) * hw);
+            upsample2x(src.data, slice, src.c, src.h, src.w);
+            cOff += src.c;
+          } else {
+            const t = live[nm];
+            outData.set(t.data, cOff * hw);
+            cOff += t.c;
+          }
+        }
+        if (L.inName !== nextL.outName && lastUse[L.inName] <= i + 1) delete live[L.inName];
+        for (let j = 0; j < nextL.inNames.length; j++) {
+          const nm = nextL.inNames[j];
+          if (nm !== L.outName && nm !== nextL.outName && lastUse[nm] <= i + 1) delete live[nm];
+        }
+        live[nextL.outName] = { c: st.outC, h: st.outH, w: st.outW, data: outData };
+        i += 1;
+      } else if (L.op === 'upsample') {
+        const src = live[L.inName];
+        upsample2x(src.data, outData, src.c, src.h, src.w);
+        if (L.inName !== L.outName && lastUse[L.inName] === i) delete live[L.inName];
+        live[L.outName] = { c: st.outC, h: st.outH, w: st.outW, data: outData };
+      } else if (L.op === 'concat') {
+        let off = 0;
+        for (let j = 0; j < L.inNames.length; j++) {
+          const t = live[L.inNames[j]];
+          outData.set(t.data, off);
+          off += t.data.length;
+        }
+        for (let j = 0; j < L.inNames.length; j++) {
+          if (L.inNames[j] !== L.outName && lastUse[L.inNames[j]] === i) delete live[L.inNames[j]];
+        }
+        live[L.outName] = { c: st.outC, h: st.outH, w: st.outW, data: outData };
+      } else if (L.op === 'add') {
+        const a = live[L.inNames[0]];
+        const b0 = live[L.inNames[1]];
+        const ad = a.data, bd = b0.data;
+        const len = st.outLen;
+        for (let p = 0; p < len; p++) outData[p] = ad[p] + bd[p];
+        for (let j = 2; j < L.inNames.length; j++) {
+          const td = live[L.inNames[j]].data;
+          for (let p = 0; p < len; p++) outData[p] += td[p];
+        }
+        for (let j = 0; j < L.inNames.length; j++) {
+          if (L.inNames[j] !== L.outName && lastUse[L.inNames[j]] === i) delete live[L.inNames[j]];
+        }
+        live[L.outName] = { c: st.outC, h: st.outH, w: st.outW, data: outData };
+      }
+    }
+
+    return live[model.output];
   }
 
   // ---------- публичный запуск ----------
@@ -1036,10 +1142,11 @@
     if (!model || !model.layers) throw new Error('Некорректная модель');
     if (!rgba || !(w > 0) || !(h > 0)) throw new Error('Некорректное изображение');
     const dims = computeInputDims(w | 0, h | 0, model.input);
-    const inputBuf = new Float32Array(3 * dims.padH * dims.padW);
-    preprocess(rgba, w | 0, h | 0, model.input, dims, inputBuf);
+    const pa = getPlanAndArena(model, 3, dims.padH, dims.padW, true);
+    const inputSlice = pa.arena.subarray(pa.plan.inputOffset, pa.plan.inputOffset + pa.plan.inputLen);
+    preprocess(rgba, w | 0, h | 0, model.input, dims, inputSlice);
 
-    const outTensor = runGraph(model, inputBuf, 3, dims.padH, dims.padW, true);
+    const outTensor = runGraph(model, pa.plan, pa.arena, null, 3, dims.padH, dims.padW);
     const C = outTensor.c;
     const outPadH = outTensor.h;
     const outPadW = outTensor.w;
@@ -1106,7 +1213,8 @@
 
   // Прямой прогон по готовому тензору CHW (для модульных тестов отдельных слоев).
   function runTensor(model, inputData, c, h, w) {
-    const out = runGraph(model, inputData, c, h, w, false);
+    const pa = getPlanAndArena(model, c, h, w, false);
+    const out = runGraph(model, pa.plan, pa.arena, inputData, c, h, w);
     const copy = new Float32Array(out.data.length);
     copy.set(out.data);
     return { c: out.c, h: out.h, w: out.w, data: copy };
