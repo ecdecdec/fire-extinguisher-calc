@@ -857,9 +857,14 @@ def _draw_title_header(rng, dr, box, kind, lang, paper_color, font_path, font_bo
             dr.text((x0 + 0.5 * (bw - tw2) - bx2, y0 + bar_h + 4 - by2), f"{sub}  ({floor_txt})", fill=(35, 35, 35), font=f2)
         else:
             t_col = (192, 28, 28) if style_hdr == 1 else (22, 22, 22)
-            has_callbox = bw > 280 * SS and rng.random() < 0.7
-            main_w = bw * 0.68 if has_callbox else bw - 16
-            main_x0 = x0 + (bw - main_w) * 0.35 if has_callbox else x0 + 8
+            has_callbox = bw > 310 * SS and rng.random() < 0.65
+            if has_callbox:
+                cbx0 = x1 - bw * 0.24
+                main_x0 = x0 + 8
+                main_w = max(80.0, cbx0 - main_x0 - 12)
+            else:
+                main_x0 = x0 + 8
+                main_w = bw - 16
             cx_m = main_x0 + 0.5 * main_w
             f, tw, th, _, _ = _text_fit(dr, title, font_bold_path, main_w, bh * 0.38, bh * 0.38)
             _, h1 = _draw_text_centered(dr, cx_m, y0 + 2, title, t_col, f)
@@ -868,7 +873,6 @@ def _draw_title_header(rng, dr, box, kind, lang, paper_color, font_path, font_bo
             f3, _, _, _, _ = _text_fit(dr, floor_txt, font_bold_path, main_w, bh * 0.24, bh * 0.22)
             _draw_text_centered(dr, cx_m, y0 + h1 + h2 + 10, floor_txt, t_col, f3)
             if has_callbox:
-                cbx0 = x1 - bw * 0.24
                 cb_cx = 0.5 * (cbx0 + x1 - 4)
                 dr.rectangle((cbx0, y0 + 4, x1 - 4, y1 - 4), outline=(30, 30, 30), width=max(1, SS))
                 fc1, _, _, _, _ = _text_fit(dr, "ПРИ ПОЖАРЕ ЗВОНИТЕ", font_bold_path, x1 - cbx0 - 12, bh * 0.28, 13)
@@ -924,29 +928,77 @@ def _draw_evac_legend(rng, dr, box, lang, font_path, font_bold_path, border_col=
         cur_y += row_h
 
 
-def _draw_action_block(rng, dr, box, font_path, font_bold_path):
+def _draw_action_block(rng, dr, box, font_path, font_bold_path, dark_plaque=False):
     x0, y0, x1, y1 = [v * SS for v in box]
     bw, bh = x1 - x0, y1 - y0
     if bw < 70 or bh < 50:
         return
+    hdr, lines = rng.choice(fonts.ACTION_BLOCKS_RU)
+
+    if dark_plaque:
+        # Темная табличка с скругленными светлыми карточками (как evac-wall-panel).
+        dr.rectangle((x0, y0, x1, y1), fill=(26, 26, 28))
+        pad = 8.0
+        hdr_h = min(28.0, bh * 0.22)
+        dr.rounded_rectangle((x0 + pad, y0 + pad, x1 - pad, y0 + pad + hdr_h), radius=8, fill=(216, 206, 188))
+        fh, tw, th, bx0, by0 = _text_fit(dr, hdr, font_bold_path, bw - 2 * pad - 10, hdr_h - 4, 14)
+        dr.text((x0 + 0.5 * (bw - tw) - bx0, y0 + pad + 0.5 * (hdr_h - th) - by0), hdr, fill=(22, 22, 22), font=fh)
+        card_y0 = y0 + pad + hdr_h + 8
+        dr.rounded_rectangle((x0 + pad, card_y0, x1 - pad, y1 - pad), radius=8, fill=(216, 206, 188))
+        cur_y = card_y0 + 8
+        step = max(11.0, min(19.0, (y1 - pad - cur_y - 4) / max(1, len(lines))))
+        fl = fonts.load_font(font_path, max(8, min(12, int(step * 0.72))))
+        for ln in lines:
+            if cur_y + 8 > y1 - pad:
+                break
+            txt = ln
+            while len(txt) > 5 and dr.textbbox((0, 0), txt, font=fl)[2] > bw - 2 * pad - 12:
+                txt = txt[:-2] + "."
+            dr.text((x0 + pad + 6, cur_y), txt, fill=(24, 24, 24), font=fl)
+            cur_y += step
+        return
+
+    table_mode = (bw >= 135 * SS and bh >= 80 * SS and rng.random() < 0.35)
     accent = rng.choice([(188, 32, 32), (26, 118, 60), (45, 45, 45)])
     dr.rectangle((x0, y0, x1, y1), fill=(252, 252, 248), outline=accent, width=max(2, SS))
-    hdr, lines = rng.choice(fonts.ACTION_BLOCKS_RU)
     fh, tw, th, bx0, by0 = _text_fit(dr, hdr, font_bold_path, bw - 12, 20, 15)
     dr.rectangle((x0, y0, x1, y0 + th + 9), fill=accent)
     dr.text((x0 + 0.5 * (bw - tw) - bx0, y0 + 4 - by0), hdr, fill=(255, 255, 255), font=fh)
 
     cur_y = y0 + th + 13
-    step = max(11.0, min(20.0, (y1 - cur_y - 4) / max(1, len(lines))))
-    fl = fonts.load_font(font_path, max(8, min(13, int(step * 0.78))))
-    for ln in lines:
-        if cur_y + 8 > y1:
-            break
-        txt = ln
-        while len(txt) > 5 and dr.textbbox((0, 0), txt, font=fl)[2] > bw - 12:
-            txt = txt[:-2] + "."
-        dr.text((x0 + 6, cur_y), txt, fill=(28, 28, 28), font=fl)
-        cur_y += step
+    if table_mode:
+        # Табличная инструкция с двумя колонками и сеткой строк (как evac-ru-kdc-2 / evac-angle-green).
+        col_x = x0 + bw * 0.28
+        dr.line([(col_x, y0 + th + 9), (col_x, y1)], fill=(120, 120, 120), width=1)
+        rows = [
+            ("1. Вызов 101", "Сообщить адрес, место, ФИО"),
+            ("2. Эвакуация", "Вывести людей по указателям"),
+            ("3. Тушение", "Использовать огнетушитель и ПК"),
+            ("4. Встреча", "Обесточить, встретить пожарных"),
+        ]
+        row_h = max(16.0, (y1 - cur_y - 2) / len(rows))
+        fl = fonts.load_font(font_path, max(8, min(11, int(row_h * 0.42))))
+        for left_t, right_t in rows:
+            if cur_y + 10 > y1:
+                break
+            dr.text((x0 + 5, cur_y + 3), left_t, fill=(25, 25, 25), font=fl)
+            txt = right_t
+            while len(txt) > 5 and dr.textbbox((0, 0), txt, font=fl)[2] > (x1 - col_x - 8):
+                txt = txt[:-2] + "."
+            dr.text((col_x + 5, cur_y + 3), txt, fill=(32, 32, 32), font=fl)
+            cur_y += row_h
+            dr.line([(x0, cur_y), (x1, cur_y)], fill=(150, 150, 150), width=1)
+    else:
+        step = max(11.0, min(20.0, (y1 - cur_y - 4) / max(1, len(lines))))
+        fl = fonts.load_font(font_path, max(8, min(13, int(step * 0.78))))
+        for ln in lines:
+            if cur_y + 8 > y1:
+                break
+            txt = ln
+            while len(txt) > 5 and dr.textbbox((0, 0), txt, font=fl)[2] > bw - 12:
+                txt = txt[:-2] + "."
+            dr.text((x0 + 6, cur_y), txt, fill=(28, 28, 28), font=fl)
+            cur_y += step
 
 
 def _draw_approval_and_stamp(rng, dr, box, font_path, font_bold_path):
@@ -983,15 +1035,101 @@ def _draw_key_map(rng, dr, box, font_path):
     if bw < 50 or bh < 40:
         return
     dr.rectangle((x0, y0, x1, y1), fill=(246, 246, 242), outline=(55, 55, 55), width=max(1, SS))
-    # Несколько условных прямоугольных корпусов комплекса + один выделенный цветом.
     pad = 8.0
     ix0, iy0, ix1, iy1 = x0 + pad, y0 + pad + 10, x1 - pad, y1 - pad
     iw, ih = max(10, ix1 - ix0), max(10, iy1 - iy0)
     f = fonts.load_font(font_path, 9)
     dr.text((x0 + 5, y0 + 2), rng.choice(fonts.STREETS_RU), fill=(60, 60, 60), font=f)
-    dr.rectangle((ix0, iy0, ix0 + iw * 0.42, iy0 + ih * 0.55), fill=(190, 194, 198), outline=(50, 50, 50), width=1)
-    dr.rectangle((ix0 + iw * 0.48, iy0 + ih * 0.15, ix1, iy0 + ih * 0.75), fill=(195, 228, 198), outline=(28, 118, 56), width=2)
-    dr.rectangle((ix0 + iw * 0.10, iy0 + ih * 0.65, ix0 + iw * 0.60, iy1), fill=(205, 205, 205), outline=(50, 50, 50), width=1)
+    variant = rng.randrange(3)
+    hi_fill = rng.choice([(195, 228, 198), (242, 196, 196), (244, 226, 178)])
+    hi_out = rng.choice([(28, 118, 56), (185, 36, 36), (165, 110, 20)])
+    if variant == 0:
+        dr.rectangle((ix0, iy0, ix0 + iw * 0.42, iy0 + ih * 0.55), fill=(190, 194, 198), outline=(50, 50, 50), width=1)
+        dr.rectangle((ix0 + iw * 0.48, iy0 + ih * 0.15, ix1, iy0 + ih * 0.75), fill=hi_fill, outline=hi_out, width=2)
+        dr.rectangle((ix0 + iw * 0.10, iy0 + ih * 0.65, ix0 + iw * 0.60, iy1), fill=(205, 205, 205), outline=(50, 50, 50), width=1)
+    elif variant == 1:
+        # Г-образный корпус с дорогами вокруг.
+        dr.line([(ix0, iy1 - 4), (ix1, iy1 - 4)], fill=(150, 150, 150), width=3)
+        l_pts = [
+            (ix0 + iw * 0.12, iy0 + ih * 0.10),
+            (ix1 - iw * 0.12, iy0 + ih * 0.10),
+            (ix1 - iw * 0.12, iy0 + ih * 0.42),
+            (ix0 + iw * 0.45, iy0 + ih * 0.42),
+            (ix0 + iw * 0.45, iy1 - ih * 0.18),
+            (ix0 + iw * 0.12, iy1 - ih * 0.18),
+        ]
+        dr.polygon(l_pts, fill=(198, 200, 204), outline=(50, 50, 50))
+        dr.rectangle((ix0 + iw * 0.12, iy0 + ih * 0.10, ix0 + iw * 0.45, iy0 + ih * 0.42), fill=hi_fill, outline=hi_out, width=2)
+    else:
+        # Схема участка с двором и красной точкой.
+        dr.rectangle((ix0 + iw * 0.08, iy0 + ih * 0.08, ix1 - iw * 0.08, iy1 - ih * 0.08), fill=(200, 202, 204), outline=(50, 50, 50), width=1)
+        dr.rectangle((ix0 + iw * 0.28, iy0 + ih * 0.28, ix1 - iw * 0.28, iy1 - ih * 0.28), fill=(246, 246, 242), outline=(70, 70, 70), width=1)
+        dr.ellipse((ix0 + iw * 0.12, iy0 + ih * 0.14, ix0 + iw * 0.26, iy0 + ih * 0.28), fill=(210, 35, 35))
+
+
+def _draw_interior_nonwall_details(rng, dr, plan, pl, style_kind, line_color, font_path):
+    """Внутренние нестенные линии внутри помещений (класс 3): плитка, балки, внутренние размеры."""
+    sc = pl.px_per_m
+    soft = (
+        min(255, line_color[0] + 115),
+        min(255, line_color[1] + 115),
+        min(255, line_color[2] + 120),
+    )
+    lw = max(1, SS // 2)
+    want_grid = (style_kind in ("cad", "bti", "colored", "scan")) and (rng.random() < 0.22)
+    want_beams = (style_kind in ("cad", "bti", "scan", "evacuation")) and (rng.random() < 0.35)
+    want_int_dims = (style_kind in ("bti", "cad", "scan")) and (rng.random() < 0.45)
+
+    f_dim = fonts.load_font(font_path, max(8, int(5.0 * SS))) if want_int_dims else None
+
+    for r in plan.rooms:
+        if r.is_curved or r.kind in ("cubicle", "lift", "stair"):
+            continue
+        pts = [_pt(p[0], p[1], pl) for p in r.poly]
+        x0 = min(p[0] for p in pts)
+        y0 = min(p[1] for p in pts)
+        x1 = max(p[0] for p in pts)
+        y1 = max(p[1] for p in pts)
+        pad = max(6.0, pl.min_ext_px * 0.9 * SS)
+        ix0, iy0, ix1, iy1 = x0 + pad, y0 + pad, x1 - pad, y1 - pad
+        rw, rh = ix1 - ix0, iy1 - iy0
+        if rw < 24 or rh < 24:
+            continue
+
+        # Тонкая сетка напольной плитки в санузлах и вестибюлях (как в arch-modern-grid).
+        if want_grid and r.kind in ("lobby", "toilet", "corridor") and len(r.poly) == 4:
+            step = max(8.0, min(16.0, 0.75 * sc * SS))
+            gx = ix0 + step
+            while gx < ix1 - 2:
+                dr.line([(gx, iy0), (gx, iy1)], fill=soft, width=1)
+                gx += step
+            gy = iy0 + step
+            while gy < iy1 - 2:
+                dr.line([(ix0, gy), (ix1, gy)], fill=soft, width=1)
+                gy += step
+
+        # Пунктирные линии потолочных балок или сцены в больших залах (как в evac-ru-kdc-1 / arch-dims-lines).
+        if want_beams and r.kind in ("hall", "lobby") and r.area_m2 >= 70.0 and len(r.poly) == 4:
+            n_b = rng.randint(2, 4)
+            if rw >= rh:
+                for k in range(1, n_b + 1):
+                    bx = ix0 + rw * k / (n_b + 1)
+                    _draw_dashed_line(dr, (bx, iy0 + 2), (bx, iy1 - 2), soft, width=lw, dash=6.0 * SS, gap=5.0 * SS)
+            else:
+                for k in range(1, n_b + 1):
+                    by = iy0 + rh * k / (n_b + 1)
+                    _draw_dashed_line(dr, (ix0 + 2, by), (ix1 - 2, by), soft, width=lw, dash=6.0 * SS, gap=5.0 * SS)
+
+        # Внутренние габаритные размеры комнаты в БТИ/CAD (как в arch-dims-lines).
+        if want_int_dims and len(r.poly) == 4 and rw >= 44 and rh >= 36 and rng.random() < 0.45:
+            bw_m = (x1 - x0) / (sc * SS)
+            bh_m = (y1 - y0) / (sc * SS)
+            dy_line = iy0 + 9
+            dr.line([(ix0 + 2, dy_line), (ix1 - 2, dy_line)], fill=soft, width=1)
+            txt = f"{bw_m:.2f}".replace(".", ",")
+            bb = dr.textbbox((0, 0), txt, font=f_dim)
+            if bb[2] - bb[0] < rw - 10:
+                dr.text((0.5 * (ix0 + ix1) - 0.5 * (bb[2] - bb[0]), dy_line - (bb[3] - bb[1]) - 1), txt, fill=soft, font=f_dim)
 
 
 def _draw_explication_table(rng, dr, box, plan, font_path, font_bold_path, line_col=(30, 30, 30)):
@@ -1299,7 +1437,8 @@ def render_sheet(rng, plan, pl, style_kind, lang="ru"):
     elif style_kind == "bti" or (style_kind == "scan" and rng.random() < 0.6):
         _draw_dimension_chains(rng, dr, plan, pl, (55, 55, 58), font_path, mm_mode=(rng.random() < 0.5))
 
-    # 3. Мебель и лестницы (под стенами и текстом; мебель слегка светлее стен).
+    # 3. Внутренние нестенные элементы (плитка, балки, внутренние размеры), лестницы и мебель.
+    _draw_interior_nonwall_details(rng, dr, plan, pl, style_kind, line_color, font_path)
     furn_line = (
         min(255, line_color[0] + 55),
         min(255, line_color[1] + 55),
@@ -1329,8 +1468,11 @@ def render_sheet(rng, plan, pl, style_kind, lang="ru"):
         sx0, sy0, sx1, sy1 = pl.zones["side"]
         sh = sy1 - sy0
         if style_kind == "evacuation":
-            # Делим боковую колонку на 2-3 блока: утверждение / экспликация / легенда / инструкция.
-            if sh >= 220:
+            use_dark_plaque = (rng.random() < 0.16)
+            if use_dark_plaque:
+                tags.append("dark-panel")
+                _draw_action_block(rng, dr, (sx0, sy0, sx1, sy1), font_path, font_bold_path, dark_plaque=True)
+            elif sh >= 220:
                 y_a = sy0 + int(sh * 0.28)
                 y_b = sy0 + int(sh * 0.62)
                 if rng.random() < 0.55:

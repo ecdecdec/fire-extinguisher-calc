@@ -307,9 +307,21 @@ def apply_photo_degradation(rng, sheet_img, label_u8, room_ids_i32, px_per_m):
     ph = max(ys) - min(ys)
 
     # Размер итогового кадра: длинная сторона ровно 512, короткая 256..512.
-    # Вокруг рамки оставляем видимую стену (поля 3..16% кадра).
-    margin_frac = rng.uniform(0.03, 0.14)
-    out_aspect = (pw / max(1.0, ph)) * rng.uniform(0.92, 1.12)
+    # Три реальных варианта кадрирования: плотный крупный план (рамка у края), обычный, широкий со стеной.
+    crop_r = rng.random()
+    if crop_r < 0.24:
+        margin_frac = rng.uniform(-0.02, 0.025)
+        shift_lim = 0.25
+        tags.append("tight-crop")
+    elif crop_r < 0.78:
+        margin_frac = rng.uniform(0.03, 0.13)
+        shift_lim = 0.45
+    else:
+        margin_frac = rng.uniform(0.13, 0.22)
+        shift_lim = 0.75
+        tags.append("wide-wall")
+
+    out_aspect = (pw / max(1.0, ph)) * rng.uniform(0.92, 1.14)
     out_aspect = max(0.55, min(1.85, out_aspect))
     if out_aspect >= 1.0:
         W_out = 512
@@ -326,8 +338,8 @@ def apply_photo_degradation(rng, sheet_img, label_u8, room_ids_i32, px_per_m):
 
     cx_p = 0.5 * (min(xs) + max(xs))
     cy_p = 0.5 * (min(ys) + max(ys))
-    jx = rng.uniform(-0.35, 0.35) * (W_out - pw * fit_s) * 0.5
-    jy = rng.uniform(-0.35, 0.35) * (H_out - ph * fit_s) * 0.5
+    jx = rng.uniform(-shift_lim, shift_lim) * max(0.0, W_out - pw * fit_s) * 0.5
+    jy = rng.uniform(-shift_lim, shift_lim) * max(0.0, H_out - ph * fit_s) * 0.5
     dst_pts = [
         (0.5 * W_out + jx + (p[0] - cx_p) * fit_s, 0.5 * H_out + jy + (p[1] - cy_p) * fit_s)
         for p in proj
@@ -379,7 +391,23 @@ def apply_photo_degradation(rng, sheet_img, label_u8, room_ids_i32, px_per_m):
     light = np.clip(1.0 + grad_strength * grad_dir, 0.58, 1.28) * vignette
     # Общая яркость кадра (чуть недосвеченный или нормальный снимок).
     light *= rng.uniform(0.76, 1.06)
+    # Резковатая диагональная тень от снимающего или проема (в ~25% фото).
+    if rng.random() < 0.25:
+        tags.append("shadow-band")
+        ang_s = rng.uniform(0.0, math.tau)
+        off_s = rng.uniform(-0.35, 0.55)
+        soft_s = rng.uniform(0.08, 0.28)
+        d_s = (nx * math.cos(ang_s) + ny * math.sin(ang_s) - off_s) / soft_s
+        sh_prof = 1.0 - rng.uniform(0.18, 0.42) * (1.0 / (1.0 + np.exp(-np.clip(d_s, -12.0, 12.0))))
+        light *= sh_prof
     comp *= light[:, :, None]
+
+    # Небольшие сгибы бумаги на листе без рамки (как evac-de-1).
+    if frame_style == "none" and rng.random() < 0.35:
+        y_f = rng.uniform(0.3, 0.7) * H_out
+        dist_f = (yy - y_f) + rng.uniform(-0.04, 0.04) * (xx - 0.5 * W_out)
+        w_f = rng.uniform(3.0, 7.0)
+        comp += (rng.uniform(10.0, 22.0) * (dist_f / w_f) * np.exp(-0.5 * (dist_f / w_f) ** 2))[:, :, None] * alpha
 
     # 5. Баланс белого (теплый ламповый или холодный люминесцентный/зеленоватый).
     wb_mode = rng.choice(["warm", "cool", "greenish", "neutral"])
