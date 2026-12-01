@@ -35,3 +35,33 @@ python -m unittest tools/ai/synth/test_synth.py
 ```
 
 Проверяют: в разметке только 0, 1, 2, 3, 255; каждый многоугольник помещения из json совпадает со своей областью класса 3 (IoU не ниже 0,9); помещения разделены только стенами и проёмами; снимок и разметка одного размера; повторяемость по seed.
+
+## Обучение (`model.py`, `dataset.py`, `train.py`, `eval.py`, `export.py`)
+
+Модель: U-Net на depthwise-блоках, только слои из docs/ai.md (conv, BatchNorm, ReLU6, upsample, concat, add). Ширины заданы в `DEFAULT_CFG` (`model.py`): 213 тыс. параметров, веса int8 около 230 КБ, 56 слоёв, около 650 млн умножений на снимок 512 x 512, js/nn.js считает его за 0,4–0,5 с.
+
+Набор: `dataset.py` читает формат docs/ai.md, искажения на лету (повороты на 90 градусов, отражения, масштаб 0,6–1,2, случайный кадр, яркость, контраст, цвет, оттенок, размытие, шум, JPEG). Метки сдвигаются ближайшим соседом, поля кадра получают метку 255.
+
+Обучение: AdamW, разогрев и косинус, потери: перекрёстная энтропия с весами классов (1, 2, 5, 1) и Dice по стене и проёму. Кадры 256 x 256, в конце целые снимки 512 x 512 (BatchNorm на этом этапе заморожен). Несколько наборов задаются повторами `--data имя:вес`, вес это доля выборки: `--data v1:1 --data teacher-v1:4` берёт 20 % кадров из v1 и 80 % из teacher-v1. К наборам учителя применяется `--min-conf` (поле `conf` в json, как пишет `to-train.js`). Чекпоинты и `log.csv` лежат в `%LOCALAPPDATA%\firecalc-build\ai-runs\<имя>\`, `--resume` продолжает с `last.pt`. `best.pt` сохраняется при лучшей промежуточной проверке, итоговые `final.pt` и `eval.json` пишутся в конце.
+
+Скорость на этом компьютере (6 потоков, пачка 16 кадров 256 x 256): 3–8 кадров в секунду, то есть 12–30 с на 100 кадров, в зависимости от загрузки процессора другими программами. Целые снимки 512 x 512: около 2 снимков в секунду.
+
+Быстрый прогон (20 минут, проверка всей цепочки):
+
+```
+python -m tools.ai.train --run smoke --data v1:1 --minutes 20 --workers 4
+python -m tools.ai.eval --ckpt %LOCALAPPDATA%\firecalc-build\ai-runs\smoke\best.pt --data v1
+python -m tools.ai.export --ckpt %LOCALAPPDATA%\firecalc-build\ai-runs\smoke\best.pt --out models
+```
+
+Полный прогон на ночь (около 30 эпох по 6000 кадров, 8–10 часов; при занятом процессоре до 16 часов):
+
+```
+node tools/ai/teacher/refine-all.js
+node tools/ai/teacher/to-train.js --out %LOCALAPPDATA%\firecalc-build\ai-data\teacher-v1
+python -m tools.ai.train --run full --data v1:1 --data teacher-v1:4 --min-conf 0.6 --epochs 30 --full-from 0.95 --workers 4 --val-n 100
+```
+
+Если планов учителя ещё мало, вес `teacher-v1` лучше снизить до 1 или 2. Затем сравнить `final.pt` и `best.pt` (`tools.ai.eval`), выгрузить лучший (`tools.ai.export --ckpt ... --out models`), проверить на стенде (`node tools/bench-vision.js --ai`, `node tools/bench-report.js --draft --scale gt --engine ai`).
+
+`export.py` вливает BatchNorm, переводит веса в int8 по выходному каналу, пишет `models/plan-seg.json` и `.bin`, затем считает 20 снимков val в js/nn.js (через node, `js-labels.js`) и в torch fp32. Совпадение меток должно быть не ниже 99 %, команда возвращает 1 при меньшем. `node tools/ai/bench-model.js` меряет js/nn.js на выгруженной модели (512 x 512, лучшее из 5), `python -m tools.ai.preview_real` рисует предсказания поверх планов. Фикстура для tests/nn.test.js: `python -m tools.ai.golden.make` (малая сеть той же архитектуры и ответ эталона numpy).
