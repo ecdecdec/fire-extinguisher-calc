@@ -14,6 +14,14 @@ from PIL import Image
 from . import VERSION, KINDS, DEFAULT_KIND_WEIGHTS, DEFAULT_PHOTO_RATE
 from . import layout, labels, styles, degrade
 
+# Консоль Windows по умолчанию в cp1252: без этого печать русского текста прогресса падает.
+for _stream in (sys.stdout, sys.stderr):
+    if hasattr(_stream, "reconfigure"):
+        try:
+            _stream.reconfigure(encoding="utf-8", errors="replace")
+        except (ValueError, OSError):
+            pass
+
 
 def default_data_root():
     local = os.environ.get("LOCALAPPDATA")
