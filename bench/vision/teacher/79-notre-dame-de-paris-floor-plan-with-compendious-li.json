@@ -1,0 +1,537 @@
+{
+ "image": "inbox/79-notre-dame-de-paris-floor-plan-with-compendious-li.png",
+ "model": "Gemini 4 Neon (High)",
+ "date": "2026-12-01",
+ "seconds": 293,
+ "hints": {
+  "sheet": null,
+  "building": [
+   [
+    212,
+    104,
+    952,
+    908
+   ]
+  ],
+  "outside": [
+   {
+    "what": "title",
+    "box": [
+     80,
+     144,
+     110,
+     834
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     105,
+     888,
+     196,
+     950
+    ]
+   },
+   {
+    "what": "legend",
+    "box": [
+     786,
+     76,
+     962,
+     522
+    ]
+   },
+   {
+    "what": "text",
+    "box": [
+     248,
+     50,
+     294,
+     102
+    ]
+   },
+   {
+    "what": "text",
+    "box": [
+     312,
+     48,
+     608,
+     110
+    ]
+   },
+   {
+    "what": "text",
+    "box": [
+     702,
+     44,
+     732,
+     168
+    ]
+   },
+   {
+    "what": "text",
+    "box": [
+     188,
+     212,
+     232,
+     422
+    ]
+   },
+   {
+    "what": "text",
+    "box": [
+     134,
+     454,
+     222,
+     845
+    ]
+   },
+   {
+    "what": "text",
+    "box": [
+     318,
+     888,
+     588,
+     950
+    ]
+   },
+   {
+    "what": "text",
+    "box": [
+     570,
+     848,
+     656,
+     916
+    ]
+   },
+   {
+    "what": "text",
+    "box": [
+     680,
+     802,
+     710,
+     845
+    ]
+   },
+   {
+    "what": "text",
+    "box": [
+     716,
+     746,
+     740,
+     792
+    ]
+   },
+   {
+    "what": "text",
+    "box": [
+     684,
+     642,
+     704,
+     675
+    ]
+   },
+   {
+    "what": "text",
+    "box": [
+     672,
+     214,
+     728,
+     258
+    ]
+   },
+   {
+    "what": "text",
+    "box": [
+     690,
+     286,
+     796,
+     578
+    ]
+   }
+  ],
+  "rooms": [
+   {
+    "seed": [
+     422,
+     344
+    ],
+    "label": "NAVE",
+    "kind": "hall"
+   },
+   {
+    "seed": [
+     338,
+     168
+    ],
+    "label": "N TOWER",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     592,
+     170
+    ],
+    "label": "S TOWER",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     258,
+     222
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     274,
+     259
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     251,
+     294
+    ],
+    "label": "P2",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     251,
+     327
+    ],
+    "label": "P3",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     250,
+     360
+    ],
+    "label": "P4",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     251,
+     394
+    ],
+    "label": "P5",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     251,
+     427
+    ],
+    "label": "P6",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     268,
+     460
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     268,
+     592
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     268,
+     624
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     266,
+     656
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     268,
+     690
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     268,
+     722
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     254,
+     754
+    ],
+    "label": "Yver",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     262,
+     788
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     308,
+     816
+    ],
+    "label": "P10",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     362,
+     856
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     414,
+     872
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     466,
+     878
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     520,
+     870
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     574,
+     852
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     620,
+     822
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     656,
+     782
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     644,
+     750
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     662,
+     722
+    ],
+    "label": "Monumental Crucifix",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     660,
+     690
+    ],
+    "label": "Paschal Candle + Font",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     642,
+     658
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     654,
+     624
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     654,
+     593
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     654,
+     460
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     666,
+     418
+    ],
+    "label": "P15 P14",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     668,
+     394
+    ],
+    "label": "P16",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     668,
+     352
+    ],
+    "label": "P18 P17",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     633,
+     326
+    ],
+    "label": "P19",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     665,
+     286
+    ],
+    "label": "P21 P20",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     644,
+     259
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     663,
+     223
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     798,
+     628
+    ],
+    "label": "SACRISTY",
+    "kind": "corridor"
+   },
+   {
+    "seed": [
+     760,
+     600
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     846,
+     600
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     846,
+     627
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     846,
+     651
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     854,
+     688
+    ],
+    "label": "Treasury",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     826,
+     725
+    ],
+    "label": "",
+    "kind": "room"
+   }
+  ],
+  "printedAreas": false,
+  "wallColor": "grey",
+  "wallStyle": "color-fill",
+  "glare": false,
+  "notes": "Annotated architectural floor plan of Notre-Dame de Paris cathedral with numerous overlaid colored labels, icons, leader lines, 2019 fire damage markers, and an attached sacristy and treasury wing."
+ }
+}

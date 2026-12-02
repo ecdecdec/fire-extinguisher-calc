@@ -1,0 +1,551 @@
+{
+ "image": "inbox/84-floor-plan-2.png",
+ "model": "Gemini 4 Neon (High)",
+ "date": "2026-12-02",
+ "seconds": 454,
+ "hints": {
+  "sheet": null,
+  "building": [
+   [
+    0,
+    6,
+    874,
+    656
+   ]
+  ],
+  "outside": [
+   {
+    "what": "title",
+    "box": [
+     86,
+     776,
+     114,
+     868
+    ]
+   },
+   {
+    "what": "legend",
+    "box": [
+     158,
+     775,
+     745,
+     989
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     188,
+     12,
+     286,
+     116
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     82,
+     505,
+     142,
+     558
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     435,
+     195,
+     555,
+     478
+    ]
+   }
+  ],
+  "rooms": [
+   {
+    "seed": [
+     698,
+     565
+    ],
+    "label": "1, 4, 5",
+    "kind": "corridor"
+   },
+   {
+    "seed": [
+     345,
+     50
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     340,
+     64
+    ],
+    "label": "",
+    "kind": "shaft"
+   },
+   {
+    "seed": [
+     404,
+     28
+    ],
+    "label": "",
+    "kind": "closet"
+   },
+   {
+    "seed": [
+     402,
+     48
+    ],
+    "label": "",
+    "kind": "closet"
+   },
+   {
+    "seed": [
+     398,
+     65
+    ],
+    "label": "",
+    "kind": "closet"
+   },
+   {
+    "seed": [
+     485,
+     34
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     336,
+     118
+    ],
+    "label": "",
+    "kind": "toilet"
+   },
+   {
+    "seed": [
+     296,
+     192
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     305,
+     238
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     385,
+     258
+    ],
+    "label": "",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     383,
+     278
+    ],
+    "label": "",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     380,
+     298
+    ],
+    "label": "",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     252,
+     390
+    ],
+    "label": "",
+    "kind": "closet"
+   },
+   {
+    "seed": [
+     248,
+     410
+    ],
+    "label": "",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     265,
+     468
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     211,
+     506
+    ],
+    "label": "",
+    "kind": "toilet"
+   },
+   {
+    "seed": [
+     314,
+     504
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     174,
+     581
+    ],
+    "label": "6",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     644,
+     32
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     592,
+     74
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     670,
+     39
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     663,
+     67
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     730,
+     106
+    ],
+    "label": "",
+    "kind": "corridor"
+   },
+   {
+    "seed": [
+     656,
+     114
+    ],
+    "label": "2",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     708,
+     131
+    ],
+    "label": "",
+    "kind": "toilet"
+   },
+   {
+    "seed": [
+     740,
+     132
+    ],
+    "label": "",
+    "kind": "corridor"
+   },
+   {
+    "seed": [
+     775,
+     133
+    ],
+    "label": "",
+    "kind": "toilet"
+   },
+   {
+    "seed": [
+     660,
+     138
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     654,
+     165
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     722,
+     162
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     820,
+     154
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     672,
+     378
+    ],
+    "label": "3",
+    "kind": "hall"
+   },
+   {
+    "seed": [
+     615,
+     326
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     615,
+     356
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     772,
+     328
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     772,
+     354
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     726,
+     400
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     642,
+     407
+    ],
+    "label": "",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     642,
+     425
+    ],
+    "label": "",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     584,
+     404
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     745,
+     452
+    ],
+    "label": "",
+    "kind": "toilet"
+   },
+   {
+    "seed": [
+     744,
+     485
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     784,
+     485
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     744,
+     514
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     744,
+     540
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     732,
+     568
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     768,
+     593
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     462,
+     544
+    ],
+    "label": "",
+    "kind": "closet"
+   },
+   {
+    "seed": [
+     494,
+     542
+    ],
+    "label": "",
+    "kind": "closet"
+   },
+   {
+    "seed": [
+     480,
+     561
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     480,
+     580
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     478,
+     594
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     475,
+     609
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     478,
+     621
+    ],
+    "label": "",
+    "kind": "corridor"
+   },
+   {
+    "seed": [
+     475,
+     630
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     527,
+     628
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     527,
+     607
+    ],
+    "label": "",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     584,
+     593
+    ],
+    "label": "",
+    "kind": "shaft"
+   },
+   {
+    "seed": [
+     584,
+     618
+    ],
+    "label": "",
+    "kind": "room"
+   }
+  ],
+  "printedAreas": false,
+  "wallColor": "dark grey",
+  "wallStyle": "double-lines",
+  "glare": false,
+  "notes": "Clean digital architectural floor plan of a ring-shaped public library level around an open central atrium, with large open-plan circulation zones, two exterior terraces, and a bilingual numbered legend on the right."
+ }
+}

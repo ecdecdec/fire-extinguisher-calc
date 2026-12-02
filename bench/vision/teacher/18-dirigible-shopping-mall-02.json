@@ -1,0 +1,755 @@
+{
+ "image": "inbox/18-dirigible-shopping-mall-02.jpg",
+ "model": "Gemini 4 Neon (High)",
+ "date": "2026-12-01",
+ "seconds": 347,
+ "hints": {
+  "sheet": [
+   58,
+   3,
+   955,
+   1000
+  ],
+  "building": [
+   [
+    266,
+    74,
+    808,
+    682
+   ]
+  ],
+  "outside": [
+   {
+    "what": "photo-background",
+    "box": [
+     0,
+     0,
+     67,
+     1000
+    ]
+   },
+   {
+    "what": "photo-background",
+    "box": [
+     946,
+     0,
+     1000,
+     1000
+    ]
+   },
+   {
+    "what": "title",
+    "box": [
+     103,
+     242,
+     196,
+     604
+    ]
+   },
+   {
+    "what": "stamp",
+    "box": [
+     80,
+     793,
+     188,
+     963
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     212,
+     858,
+     335,
+     950
+    ]
+   },
+   {
+    "what": "legend",
+    "box": [
+     376,
+     724,
+     514,
+     972
+    ]
+   },
+   {
+    "what": "text",
+    "box": [
+     514,
+     724,
+     893,
+     972
+    ]
+   },
+   {
+    "what": "text",
+    "box": [
+     433,
+     638,
+     495,
+     649
+    ]
+   },
+   {
+    "what": "text",
+    "box": [
+     811,
+     235,
+     825,
+     305
+    ]
+   },
+   {
+    "what": "text",
+    "box": [
+     908,
+     37,
+     923,
+     208
+    ]
+   },
+   {
+    "what": "text",
+    "box": [
+     901,
+     827,
+     916,
+     970
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     314,
+     659,
+     362,
+     710
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     799,
+     118,
+     836,
+     211
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     794,
+     357,
+     832,
+     535
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     716,
+     619,
+     735,
+     669
+    ]
+   }
+  ],
+  "rooms": [
+   {
+    "seed": [
+     312,
+     135
+    ],
+    "label": "",
+    "kind": "corridor"
+   },
+   {
+    "seed": [
+     330,
+     380
+    ],
+    "label": "",
+    "kind": "corridor"
+   },
+   {
+    "seed": [
+     510,
+     298
+    ],
+    "label": "",
+    "kind": "corridor"
+   },
+   {
+    "seed": [
+     425,
+     540
+    ],
+    "label": "",
+    "kind": "corridor"
+   },
+   {
+    "seed": [
+     622,
+     440
+    ],
+    "label": "",
+    "kind": "corridor"
+   },
+   {
+    "seed": [
+     670,
+     125
+    ],
+    "label": "",
+    "kind": "hall"
+   },
+   {
+    "seed": [
+     286,
+     268
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     286,
+     294
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     286,
+     318
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     286,
+     341
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     286,
+     364
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     286,
+     387
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     286,
+     408
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     286,
+     427
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     286,
+     446
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     286,
+     464
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     286,
+     482
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     286,
+     506
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     344,
+     293
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     392,
+     293
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     415,
+     91
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     405,
+     124
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     390,
+     152
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     441,
+     153
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     388,
+     183
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     445,
+     183
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     385,
+     214
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     385,
+     241
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     436,
+     236
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     479,
+     240
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     520,
+     240
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     562,
+     240
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     602,
+     228
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     497,
+     96
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     544,
+     96
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     596,
+     89
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     586,
+     111
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     555,
+     142
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     382,
+     358
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     430,
+     355
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     498,
+     355
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     572,
+     358
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     402,
+     413
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     425,
+     452
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     474,
+     428
+    ],
+    "label": "",
+    "kind": "toilet"
+   },
+   {
+    "seed": [
+     548,
+     422
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     587,
+     406
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     560,
+     472
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     376,
+     497
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     422,
+     495
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     458,
+     497
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     494,
+     495
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     540,
+     508
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     581,
+     510
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     388,
+     577
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     388,
+     603
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     416,
+     588
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     438,
+     590
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     484,
+     594
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     542,
+     600
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     584,
+     566
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     614,
+     595
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     755,
+     95
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     782,
+     95
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     750,
+     260
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     670,
+     365
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     717,
+     366
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     762,
+     376
+    ],
+    "label": "",
+    "kind": "corridor"
+   },
+   {
+    "seed": [
+     712,
+     424
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     675,
+     468
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     752,
+     468
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     668,
+     578
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     728,
+     552
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     774,
+     635
+    ],
+    "label": "",
+    "kind": "room"
+   }
+  ],
+  "printedAreas": false,
+  "scaleHint": "No printed scale; large shopping mall 1st floor (Dirizhabl TC), toilet stalls and stairs indicate scale"
+ }
+}

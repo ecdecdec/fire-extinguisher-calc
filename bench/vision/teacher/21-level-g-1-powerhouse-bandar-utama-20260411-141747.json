@@ -1,0 +1,651 @@
+{
+ "image": "inbox/21-level-g-1-powerhouse-bandar-utama-20260411-141747.jpg",
+ "model": "Gemini 4 Neon (High)",
+ "date": "2026-12-01",
+ "seconds": 528,
+ "hints": {
+  "sheet": [
+   80,
+   66,
+   960,
+   949
+  ],
+  "building": [
+   [
+    182,
+    324,
+    608,
+    882
+   ]
+  ],
+  "outside": [
+   {
+    "what": "photo-background",
+    "box": [
+     0,
+     0,
+     80,
+     1000
+    ]
+   },
+   {
+    "what": "photo-background",
+    "box": [
+     958,
+     0,
+     1000,
+     1000
+    ]
+   },
+   {
+    "what": "photo-background",
+    "box": [
+     80,
+     0,
+     960,
+     68
+    ]
+   },
+   {
+    "what": "photo-background",
+    "box": [
+     80,
+     948,
+     960,
+     1000
+    ]
+   },
+   {
+    "what": "title",
+    "box": [
+     175,
+     117,
+     274,
+     186
+    ]
+   },
+   {
+    "what": "legend",
+    "box": [
+     300,
+     91,
+     720,
+     235
+    ]
+   },
+   {
+    "what": "keymap",
+    "box": [
+     728,
+     80,
+     882,
+     235
+    ]
+   },
+   {
+    "what": "text",
+    "box": [
+     878,
+     212,
+     940,
+     865
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     571,
+     336,
+     758,
+     370
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     518,
+     470,
+     610,
+     830
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     282,
+     828,
+     598,
+     885
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     477,
+     715,
+     518,
+     815
+    ]
+   }
+  ],
+  "rooms": [
+   {
+    "seed": [
+     495,
+     334
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     542,
+     440
+    ],
+    "label": "",
+    "kind": "corridor"
+   },
+   {
+    "seed": [
+     452,
+     495
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     235,
+     765
+    ],
+    "label": "",
+    "kind": "corridor"
+   },
+   {
+    "seed": [
+     256,
+     576
+    ],
+    "label": "",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     255,
+     599
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     306,
+     535
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     306,
+     568
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     306,
+     600
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     315,
+     632
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     302,
+     664
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     425,
+     568
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     425,
+     600
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     408,
+     632
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     415,
+     664
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     482,
+     556
+    ],
+    "label": "",
+    "kind": "closet"
+   },
+   {
+    "seed": [
+     483,
+     569
+    ],
+    "label": "",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     483,
+     580
+    ],
+    "label": "",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     476,
+     598
+    ],
+    "label": "",
+    "kind": "corridor"
+   },
+   {
+    "seed": [
+     481,
+     631
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     506,
+     690
+    ],
+    "label": "",
+    "kind": "corridor"
+   },
+   {
+    "seed": [
+     466,
+     725
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     368,
+     775
+    ],
+    "label": "",
+    "kind": "corridor"
+   },
+   {
+    "seed": [
+     292,
+     688
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     290,
+     706
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     286,
+     722
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     286,
+     737
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     330,
+     718
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     367,
+     720
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     409,
+     730
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     472,
+     684
+    ],
+    "label": "",
+    "kind": "toilet"
+   },
+   {
+    "seed": [
+     448,
+     704
+    ],
+    "label": "",
+    "kind": "closet"
+   },
+   {
+    "seed": [
+     429,
+     706
+    ],
+    "label": "",
+    "kind": "toilet"
+   },
+   {
+    "seed": [
+     439,
+     728
+    ],
+    "label": "",
+    "kind": "toilet"
+   },
+   {
+    "seed": [
+     466,
+     759
+    ],
+    "label": "",
+    "kind": "shaft"
+   },
+   {
+    "seed": [
+     466,
+     781
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     466,
+     800
+    ],
+    "label": "",
+    "kind": "shaft"
+   },
+   {
+    "seed": [
+     289,
+     760
+    ],
+    "label": "",
+    "kind": "corridor"
+   },
+   {
+    "seed": [
+     290,
+     795
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     304,
+     763
+    ],
+    "label": "",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     304,
+     774
+    ],
+    "label": "",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     305,
+     785
+    ],
+    "label": "",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     305,
+     795
+    ],
+    "label": "",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     305,
+     806
+    ],
+    "label": "",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     298,
+     816
+    ],
+    "label": "",
+    "kind": "shaft"
+   },
+   {
+    "seed": [
+     342,
+     764
+    ],
+    "label": "",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     342,
+     775
+    ],
+    "label": "",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     342,
+     785
+    ],
+    "label": "",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     342,
+     796
+    ],
+    "label": "",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     342,
+     806
+    ],
+    "label": "",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     212,
+     782
+    ],
+    "label": "",
+    "kind": "toilet"
+   },
+   {
+    "seed": [
+     212,
+     804
+    ],
+    "label": "",
+    "kind": "toilet"
+   },
+   {
+    "seed": [
+     210,
+     818
+    ],
+    "label": "",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     210,
+     828
+    ],
+    "label": "",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     210,
+     838
+    ],
+    "label": "",
+    "kind": "closet"
+   },
+   {
+    "seed": [
+     202,
+     851
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     228,
+     846
+    ],
+    "label": "",
+    "kind": "corridor"
+   },
+   {
+    "seed": [
+     247,
+     788
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     247,
+     834
+    ],
+    "label": "",
+    "kind": "corridor"
+   },
+   {
+    "seed": [
+     260,
+     806
+    ],
+    "label": "",
+    "kind": "shaft"
+   },
+   {
+    "seed": [
+     272,
+     800
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     270,
+     830
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     270,
+     851
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     270,
+     870
+    ],
+    "label": "",
+    "kind": "room"
+   }
+  ],
+  "printedAreas": false,
+  "wallColor": "black",
+  "wallStyle": "thin-lines",
+  "glare": true,
+  "notes": "Wall-mounted glass ground-floor evacuation sign in Malay and English with bright window glare reflections, folding operable partitions dividing the central meeting halls, and red-highlighted escape stairs and firemen lifts."
+ }
+}

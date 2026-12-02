@@ -1,0 +1,153 @@
+/* Стили инструмента разметки реальных планов (tools/label/) */
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; font: 14px/1.4 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; color: #182026; background: #f3f5f7; }
+
+.fl-app { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+
+/* Верхняя панель */
+.fl-head {
+  display: flex; align-items: center; gap: 10px; padding: 8px 12px;
+  background: #ffffff; border-bottom: 1px solid #d8dee4; flex-shrink: 0; flex-wrap: wrap;
+}
+.fl-brand { font-weight: 700; font-size: 15px; margin-right: 4px; color: #0f172a; }
+.fl-plan-title { font-weight: 600; color: #1e293b; max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fl-badge {
+  display: inline-block; padding: 2px 7px; border-radius: 4px; font-size: 12px; font-weight: 600;
+  background: #e2e8f0; color: #334155;
+}
+.fl-badge--new { background: #e2e8f0; color: #334155; }
+.fl-badge--work, .fl-badge--draft { background: #fef3c7; color: #92400e; }
+.fl-badge--labeled { background: #dbeafe; color: #1e40af; }
+.fl-badge--checked { background: #dcfce7; color: #166534; }
+.fl-badge--returned { background: #fee2e2; color: #991b1b; }
+.fl-spacer { flex: 1 1 auto; }
+.fl-user { display: flex; align-items: center; gap: 6px; font-size: 13px; color: #475569; }
+.fl-user input { width: 110px; padding: 3px 6px; border: 1px solid #cbd5e1; border-radius: 4px; font: inherit; }
+
+/* Кнопки */
+.fl-btn {
+  padding: 5px 10px; border: 1px solid #cbd5e1; border-radius: 5px; background: #ffffff;
+  color: #0f172a; font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap;
+}
+.fl-btn:hover:not(:disabled) { background: #f1f5f9; border-color: #94a3b8; }
+.fl-btn:disabled { opacity: 0.45; cursor: default; }
+.fl-btn--primary { background: #1d4ed8; border-color: #1d4ed8; color: #ffffff; }
+.fl-btn--primary:hover:not(:disabled) { background: #1e40af; }
+.fl-btn--ok { background: #15803d; border-color: #15803d; color: #ffffff; }
+.fl-btn--ok:hover:not(:disabled) { background: #166534; }
+.fl-btn--danger { background: #b91c1c; border-color: #b91c1c; color: #ffffff; }
+.fl-btn--danger:hover:not(:disabled) { background: #991b1b; }
+.fl-btn--on { background: #1e293b; border-color: #1e293b; color: #ffffff; }
+.fl-btn--on:hover:not(:disabled) { background: #0f172a; }
+.fl-link { color: #1d4ed8; text-decoration: none; font-size: 13px; padding: 4px 6px; }
+.fl-link:hover { text-decoration: underline; }
+
+/* Основная область */
+.fl-main { display: flex; flex: 1 1 auto; min-height: 0; overflow: hidden; }
+
+/* Левая колонка: очередь планов */
+.fl-queue {
+  width: 260px; flex-shrink: 0; display: flex; flex-direction: column;
+  background: #ffffff; border-right: 1px solid #d8dee4;
+}
+.fl-queue--collapsed { width: 0; border-right: 0; overflow: hidden; }
+.fl-tabs { display: flex; border-bottom: 1px solid #d8dee4; }
+.fl-tab {
+  flex: 1; padding: 8px 4px; border: 0; background: #f8fafc; cursor: pointer;
+  font: inherit; font-size: 12px; font-weight: 600; color: #475569; border-bottom: 2px solid transparent;
+}
+.fl-tab--on { background: #ffffff; color: #0f172a; border-bottom-color: #1d4ed8; }
+.fl-qsearch { padding: 8px; border-bottom: 1px solid #e2e8f0; }
+.fl-qsearch input { width: 100%; padding: 5px 8px; border: 1px solid #cbd5e1; border-radius: 4px; font: inherit; font-size: 13px; }
+.fl-qlist { flex: 1 1 auto; overflow-y: auto; padding: 4px; }
+.fl-qitem {
+  width: 100%; text-align: left; border: 1px solid transparent; border-radius: 5px; background: transparent;
+  padding: 7px 8px; margin-bottom: 3px; cursor: pointer; display: block; font: inherit;
+}
+.fl-qitem:hover { background: #f1f5f9; }
+.fl-qitem--on { background: #eff6ff; border-color: #93c5fd; }
+.fl-qitem__name { font-weight: 600; font-size: 13px; color: #0f172a; word-break: break-word; }
+.fl-qitem__meta { font-size: 11px; color: #64748b; margin-top: 2px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.fl-qitem__comment { font-size: 11px; color: #991b1b; margin-top: 3px; background: #fef2f2; padding: 3px 5px; border-radius: 3px; }
+.fl-qempty { padding: 16px 10px; color: #64748b; font-size: 13px; text-align: center; }
+
+/* Центр: панель инструментов + холст */
+.fl-center { flex: 1 1 auto; display: flex; flex-direction: column; min-width: 0; background: #e2e8f0; position: relative; }
+.fl-toolbar {
+  display: flex; align-items: center; gap: 6px; padding: 6px 10px;
+  background: #f8fafc; border-bottom: 1px solid #d8dee4; flex-wrap: wrap; flex-shrink: 0;
+}
+.fl-sep { width: 1px; height: 22px; background: #cbd5e1; margin: 0 2px; }
+.fl-ctrl { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: #334155; }
+.fl-ctrl input[type="range"] { width: 78px; }
+.fl-sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; border: 1px solid rgba(0,0,0,0.25); }
+
+.fl-viewport {
+  flex: 1 1 auto; position: relative; overflow: hidden; user-select: none; touch-action: none;
+  background: #cbd5e1;
+}
+.fl-viewport canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.fl-placeholder {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  color: #475569; font-size: 15px; pointer-events: none;
+}
+
+.fl-status {
+  display: flex; align-items: center; gap: 12px; padding: 4px 10px;
+  background: #ffffff; border-top: 1px solid #d8dee4; font-size: 12px; color: #475569; flex-shrink: 0;
+}
+.fl-msg { color: #0f172a; font-weight: 500; }
+.fl-msg--err { color: #b91c1c; }
+
+/* Всплывающая панель горячих клавиш */
+.fl-help {
+  position: absolute; top: 46px; right: 12px; z-index: 20; width: 300px;
+  background: #ffffff; border: 1px solid #cbd5e1; border-radius: 6px; padding: 10px 12px;
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.14); font-size: 12px;
+}
+.fl-help h4 { margin: 0 0 6px; font-size: 13px; }
+.fl-help table { width: 100%; border-collapse: collapse; }
+.fl-help td { padding: 2px 4px; border-bottom: 1px solid #f1f5f9; }
+.fl-help kbd {
+  display: inline-block; padding: 1px 5px; border: 1px solid #cbd5e1; border-radius: 3px;
+  background: #f8fafc; font: 11px/1.3 ui-monospace, Consolas, monospace;
+}
+
+/* Правая колонка: масштаб, проверка, список помещений */
+.fl-side {
+  width: 300px; flex-shrink: 0; display: flex; flex-direction: column;
+  background: #ffffff; border-left: 1px solid #d8dee4; overflow: hidden;
+}
+.fl-box { padding: 10px 12px; border-bottom: 1px solid #e2e8f0; flex-shrink: 0; }
+.fl-box h3 { margin: 0 0 8px; font-size: 13px; font-weight: 700; color: #0f172a; text-transform: uppercase; letter-spacing: 0.03em; }
+.fl-row { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; font-size: 13px; }
+.fl-row label { color: #475569; font-size: 12px; }
+.fl-row input[type="number"], .fl-row input[type="text"], .fl-row select {
+  flex: 1 1 auto; min-width: 0; padding: 4px 6px; border: 1px solid #cbd5e1; border-radius: 4px; font: inherit; font-size: 13px;
+}
+.fl-note { font-size: 12px; color: #475569; margin: 4px 0 0; }
+.fl-warn { font-size: 12px; color: #991b1b; background: #fef2f2; border: 1px solid #fecaca; padding: 6px 8px; border-radius: 4px; margin-top: 6px; }
+
+.fl-rooms-wrap { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }
+.fl-rooms-head { display: flex; align-items: baseline; justify-content: space-between; padding: 10px 12px 6px; border-bottom: 1px solid #e2e8f0; }
+.fl-rooms-head h3 { margin: 0; font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; }
+.fl-rooms-total { font-size: 12px; color: #475569; }
+.fl-rooms { flex: 1 1 auto; overflow-y: auto; padding: 6px 8px; }
+.fl-room {
+  border: 1px solid #e2e8f0; border-radius: 5px; padding: 6px 8px; margin-bottom: 6px; background: #ffffff;
+}
+.fl-room--sel { border-color: #2563eb; background: #eff6ff; }
+.fl-room__top { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; font-size: 13px; cursor: pointer; }
+.fl-room__id { font-weight: 700; }
+.fl-room__area { margin-left: auto; font-weight: 600; color: #0f172a; }
+.fl-room__inputs { display: flex; flex-direction: column; gap: 4px; }
+.fl-room__inputs input, .fl-room__inputs select {
+  width: 100%; padding: 3px 6px; border: 1px solid #cbd5e1; border-radius: 4px; font: inherit; font-size: 12px;
+}
+
+.fl-review-box { background: #f8fafc; }
+.fl-review-box textarea {
+  width: 100%; min-height: 52px; padding: 5px 7px; border: 1px solid #cbd5e1; border-radius: 4px;
+  font: inherit; font-size: 12px; margin-bottom: 6px; resize: vertical;
+}
+.fl-actions { display: flex; gap: 6px; flex-wrap: wrap; }

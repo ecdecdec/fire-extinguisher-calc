@@ -1,0 +1,524 @@
+{
+ "image": "inbox/68-taipei-city-mall-evacuation-plan-at-exit-y28-20211.jpg",
+ "model": "Gemini 4 Neon (High)",
+ "date": "2026-12-01",
+ "seconds": 279,
+ "hints": {
+  "sheet": [
+   13,
+   126,
+   989,
+   919
+  ],
+  "building": [
+   [
+    191,
+    338,
+    932,
+    827
+   ]
+  ],
+  "outside": [
+   {
+    "what": "photo-background",
+    "box": [
+     0,
+     0,
+     1000,
+     126
+    ]
+   },
+   {
+    "what": "photo-background",
+    "box": [
+     0,
+     919,
+     1000,
+     1000
+    ]
+   },
+   {
+    "what": "photo-background",
+    "box": [
+     0,
+     126,
+     47,
+     919
+    ]
+   },
+   {
+    "what": "photo-background",
+    "box": [
+     955,
+     126,
+     1000,
+     919
+    ]
+   },
+   {
+    "what": "title",
+    "box": [
+     47,
+     132,
+     189,
+     919
+    ]
+   },
+   {
+    "what": "legend",
+    "box": [
+     395,
+     146,
+     646,
+     330
+    ]
+   },
+   {
+    "what": "legend",
+    "box": [
+     702,
+     142,
+     748,
+     376
+    ]
+   },
+   {
+    "what": "text",
+    "box": [
+     270,
+     297,
+     296,
+     344
+    ]
+   },
+   {
+    "what": "text",
+    "box": [
+     256,
+     835,
+     281,
+     881
+    ]
+   },
+   {
+    "what": "text",
+    "box": [
+     673,
+     326,
+     700,
+     373
+    ]
+   },
+   {
+    "what": "text",
+    "box": [
+     798,
+     330,
+     811,
+     376
+    ]
+   },
+   {
+    "what": "text",
+    "box": [
+     634,
+     860,
+     659,
+     904
+    ]
+   },
+   {
+    "what": "text",
+    "box": [
+     697,
+     825,
+     718,
+     905
+    ]
+   }
+  ],
+  "rooms": [
+   {
+    "seed": [
+     810,
+     695
+    ],
+    "label": "1號廣場 / 2號廣場 / 通道",
+    "kind": "corridor"
+   },
+   {
+    "seed": [
+     232,
+     376
+    ],
+    "label": "店鋪 16",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     286,
+     396
+    ],
+    "label": "14",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     318,
+     390
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     306,
+     420
+    ],
+    "label": "",
+    "kind": "shaft"
+   },
+   {
+    "seed": [
+     355,
+     398
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     398,
+     402
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     451,
+     400
+    ],
+    "label": "13-2",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     477,
+     412
+    ],
+    "label": "13-1",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     576,
+     416
+    ],
+    "label": "店鋪 12",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     606,
+     420
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     637,
+     402
+    ],
+    "label": "11",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     678,
+     418
+    ],
+    "label": "1-1",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     716,
+     422
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     765,
+     425
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     823,
+     427
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     896,
+     421
+    ],
+    "label": "",
+    "kind": "toilet"
+   },
+   {
+    "seed": [
+     897,
+     463
+    ],
+    "label": "",
+    "kind": "toilet"
+   },
+   {
+    "seed": [
+     267,
+     530
+    ],
+    "label": "17 店鋪 9",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     228,
+     595
+    ],
+    "label": "18",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     247,
+     593
+    ],
+    "label": "",
+    "kind": "closet"
+   },
+   {
+    "seed": [
+     270,
+     600
+    ],
+    "label": "10",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     395,
+     540
+    ],
+    "label": "7",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     436,
+     614
+    ],
+    "label": "8",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     508,
+     548
+    ],
+    "label": "5",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     507,
+     622
+    ],
+    "label": "6",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     536,
+     550
+    ],
+    "label": "3",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     576,
+     614
+    ],
+    "label": "4",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     623,
+     560
+    ],
+    "label": "",
+    "kind": "shaft"
+   },
+   {
+    "seed": [
+     620,
+     618
+    ],
+    "label": "",
+    "kind": "shaft"
+   },
+   {
+    "seed": [
+     656,
+     558
+    ],
+    "label": "店鋪 1",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     646,
+     628
+    ],
+    "label": "2",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     696,
+     629
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     729,
+     578
+    ],
+    "label": "機械房",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     201,
+     704
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     234,
+     709
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     309,
+     715
+    ],
+    "label": "S10-1 店鋪",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     249,
+     747
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     347,
+     750
+    ],
+    "label": "",
+    "kind": "hall"
+   },
+   {
+    "seed": [
+     427,
+     716
+    ],
+    "label": "S15-2 店鋪",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     492,
+     722
+    ],
+    "label": "15",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     532,
+     724
+    ],
+    "label": "15-2 店鋪",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     591,
+     729
+    ],
+    "label": "15-1",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     617,
+     731
+    ],
+    "label": "",
+    "kind": "closet"
+   },
+   {
+    "seed": [
+     649,
+     733
+    ],
+    "label": "配電室",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     691,
+     735
+    ],
+    "label": "S2-1 店鋪",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     657,
+     785
+    ],
+    "label": "",
+    "kind": "stair"
+   }
+  ],
+  "printedAreas": false,
+  "wallColor": "light grey",
+  "wallStyle": "double-lines",
+  "glare": false,
+  "notes": "Framed Taipei City Mall evacuation sign photographed outdoors at a slight perspective tilt with very faint grey double-line CAD walls, red staircases, and minor glare only on the top-left title banner."
+ }
+}

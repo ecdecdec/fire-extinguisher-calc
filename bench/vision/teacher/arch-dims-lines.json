@@ -1,0 +1,311 @@
+{
+ "image": "arch-dims-lines.png",
+ "model": "Gemini 4 Neon (High)",
+ "date": "2026-12-01",
+ "seconds": 298,
+ "hints": {
+  "sheet": null,
+  "building": [
+   [
+    162,
+    148,
+    680,
+    845
+   ]
+  ],
+  "outside": [
+   {
+    "what": "other",
+    "box": [
+     98,
+     513,
+     122,
+     540
+    ]
+   },
+   {
+    "what": "dimension",
+    "box": [
+     122,
+     148,
+     138,
+     848
+    ]
+   },
+   {
+    "what": "text",
+    "box": [
+     138,
+     265,
+     162,
+     348
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     120,
+     526,
+     160,
+     580
+    ]
+   },
+   {
+    "what": "dimension",
+    "box": [
+     138,
+     663,
+     160,
+     848
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     158,
+     148,
+     276,
+     664
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     276,
+     146,
+     563,
+     241
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     562,
+     146,
+     682,
+     820
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     682,
+     118,
+     735,
+     820
+    ]
+   },
+   {
+    "what": "text",
+    "box": [
+     735,
+     170,
+     752,
+     260
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     745,
+     514,
+     764,
+     542
+    ]
+   },
+   {
+    "what": "dimension",
+    "box": [
+     160,
+     116,
+     680,
+     146
+    ]
+   },
+   {
+    "what": "dimension",
+    "box": [
+     160,
+     816,
+     180,
+     845
+    ]
+   },
+   {
+    "what": "dimension",
+    "box": [
+     160,
+     845,
+     279,
+     860
+    ]
+   },
+   {
+    "what": "dimension",
+    "box": [
+     279,
+     816,
+     680,
+     860
+    ]
+   },
+   {
+    "what": "text",
+    "box": [
+     235,
+     858,
+     260,
+     927
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     791,
+     33,
+     830,
+     229
+    ]
+   },
+   {
+    "what": "title",
+    "box": [
+     807,
+     407,
+     852,
+     545
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     857,
+     692,
+     916,
+     943
+    ]
+   },
+   {
+    "what": "text",
+    "box": [
+     896,
+     21,
+     913,
+     114
+    ]
+   },
+   {
+    "what": "stamp",
+    "box": [
+     916,
+     8,
+     964,
+     972
+    ]
+   }
+  ],
+  "rooms": [
+   {
+    "seed": [
+     364,
+     300
+    ],
+    "label": "DINING ROOM",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     362,
+     412
+    ],
+    "label": "KITCHEN",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     367,
+     512
+    ],
+    "label": "KITCHEN",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     368,
+     688
+    ],
+    "label": "BED ROOM",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     258,
+     748
+    ],
+    "label": "KITCHEN",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     416,
+     283
+    ],
+    "label": "BED ROOM",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     428,
+     358
+    ],
+    "label": "LIVING BED ROOM",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     480,
+     465
+    ],
+    "label": "CLOS.",
+    "kind": "closet"
+   },
+   {
+    "seed": [
+     434,
+     512
+    ],
+    "label": "LIVING ROOM",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     504,
+     652
+    ],
+    "label": "BED ROOM",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     428,
+     758
+    ],
+    "label": "LIVING ROOM (Part of original porch closed in)",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     402,
+     795
+    ],
+    "label": "UP",
+    "kind": "stair"
+   }
+  ],
+  "printedAreas": false,
+  "wallColor": "black",
+  "wallStyle": "double-lines",
+  "glare": false,
+  "notes": "Historic American Buildings Survey ink plan of The Bolduc House with wrap-around open porches on three sides, a hatched stone-walled L-shaped kitchen wing, interior linear dimensions, and a vertical section cut line A-A running through the building."
+ }
+}

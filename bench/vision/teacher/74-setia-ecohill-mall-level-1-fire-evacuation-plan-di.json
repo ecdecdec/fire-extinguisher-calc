@@ -1,0 +1,440 @@
+{
+ "image": "inbox/74-setia-ecohill-mall-level-1-fire-evacuation-plan-di.jpg",
+ "model": "Gemini 4 Neon (High)",
+ "date": "2026-12-01",
+ "seconds": 234,
+ "hints": {
+  "sheet": [
+   55,
+   189,
+   872,
+   895
+  ],
+  "building": [
+   [
+    386,
+    253,
+    642,
+    826
+   ]
+  ],
+  "outside": [
+   {
+    "what": "photo-background",
+    "box": [
+     0,
+     0,
+     1000,
+     190
+    ]
+   },
+   {
+    "what": "photo-background",
+    "box": [
+     0,
+     892,
+     1000,
+     1000
+    ]
+   },
+   {
+    "what": "photo-background",
+    "box": [
+     0,
+     190,
+     55,
+     892
+    ]
+   },
+   {
+    "what": "photo-background",
+    "box": [
+     868,
+     190,
+     1000,
+     892
+    ]
+   },
+   {
+    "what": "title",
+    "box": [
+     153,
+     239,
+     357,
+     437
+    ]
+   },
+   {
+    "what": "legend",
+    "box": [
+     157,
+     603,
+     268,
+     811
+    ]
+   },
+   {
+    "what": "text",
+    "box": [
+     671,
+     224,
+     745,
+     426
+    ]
+   },
+   {
+    "what": "keymap",
+    "box": [
+     680,
+     446,
+     829,
+     870
+    ]
+   },
+   {
+    "what": "text",
+    "box": [
+     590,
+     244,
+     622,
+     334
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     368,
+     226,
+     388,
+     251
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     360,
+     400,
+     380,
+     426
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     357,
+     478,
+     378,
+     504
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     356,
+     523,
+     377,
+     549
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     379,
+     704,
+     400,
+     732
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     459,
+     225,
+     479,
+     250
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     517,
+     222,
+     538,
+     248
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     546,
+     222,
+     567,
+     248
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     636,
+     391,
+     656,
+     417
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     638,
+     463,
+     659,
+     490
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     641,
+     579,
+     663,
+     606
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     450,
+     704,
+     471,
+     732
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     464,
+     830,
+     486,
+     859
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     504,
+     830,
+     525,
+     859
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     559,
+     309,
+     598,
+     407
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     546,
+     643,
+     628,
+     825
+    ]
+   }
+  ],
+  "rooms": [
+   {
+    "seed": [
+     412,
+     271
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     411,
+     311
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     406,
+     367
+    ],
+    "label": "",
+    "kind": "closet"
+   },
+   {
+    "seed": [
+     406,
+     386
+    ],
+    "label": "",
+    "kind": "closet"
+   },
+   {
+    "seed": [
+     440,
+     370
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     406,
+     602
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     502,
+     394
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     545,
+     338
+    ],
+    "label": "",
+    "kind": "hall"
+   },
+   {
+    "seed": [
+     540,
+     358
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     553,
+     352
+    ],
+    "label": "",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     553,
+     366
+    ],
+    "label": "",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     496,
+     525
+    ],
+    "label": "",
+    "kind": "corridor"
+   },
+   {
+    "seed": [
+     524,
+     532
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     585,
+     505
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     622,
+     548
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     566,
+     610
+    ],
+    "label": "",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     566,
+     625
+    ],
+    "label": "",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     590,
+     622
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     430,
+     653
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     512,
+     710
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     486,
+     786
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     508,
+     816
+    ],
+    "label": "",
+    "kind": "closet"
+   },
+   {
+    "seed": [
+     522,
+     808
+    ],
+    "label": "",
+    "kind": "stair"
+   }
+  ],
+  "printedAreas": false,
+  "wallColor": "white",
+  "wallStyle": "thin-lines",
+  "glare": false,
+  "notes": "Angled photo of a dark-background Malaysian mall Level 1 fire evacuation sign with thin white walls, mauve-filled tenant blocks, yellow emergency staircases, blue fire lifts, red hose-reel callouts, and an overall complex keymap."
+ }
+}

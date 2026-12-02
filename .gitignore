@@ -18,3 +18,6 @@ bench/vision/out/
 dist/
 test-results/
 playwright-report/
+
+# байткод Python
+__pycache__/

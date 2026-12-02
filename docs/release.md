@@ -1,6 +1,6 @@
 # Порядок выпуска и обновления
 
-Документ описывает подготовку новой версии приложения «Огнетушители», автоматическую сборку в GitHub Actions, ручную сборку на рабочем компьютере, работу с ключом подписи APK и установку обновлений без доступа к интернету.
+Документ описывает подготовку новой версии приложения flan, автоматическую сборку в GitHub Actions, ручную сборку на рабочем компьютере, работу с ключом подписи APK и установку обновлений без доступа к интернету.
 
 ## 1. Подготовка выпуска
 
@@ -46,11 +46,11 @@
 
 1. Задание `verify` (Ubuntu): сверяет имя метки `vX.Y.Z` с полем `version` в `package.json`, проверяет наличие раздела `## [X.Y.Z]` в `CHANGELOG.md` и прогоняет модульные тесты (`node --test`).
 2. Задание `android` (Ubuntu): ставит Node 22, JDK 21 (Temurin), Android SDK (платформа `android-36`, `build-tools;36.0.0`), декодирует ключ подписи из секретов репозитория во временную папку `FIRECALC_KEYS_DIR`, собирает подписанный APK командой `node tools/native.js android`, проверяет подпись через `apksigner verify` и удаляет ключ с сервера сборки.
-3. Задание `windows` (Windows): ставит Node 22 и собирает установщик (`Ognetushiteli-Setup-X.Y.Z.exe`) и переносную версию (`Ognetushiteli-X.Y.Z-portable.exe`) командой `node tools/native.js windows`.
+3. Задание `windows` (Windows): ставит Node 22 и собирает установщик (`flan-Setup-X.Y.Z.exe`) и переносную версию (`flan-X.Y.Z-portable.exe`) командой `node tools/native.js windows`.
 4. Задание `publish` (Ubuntu): скачивает собранные файлы, считает для каждого контрольную сумму SHA-256 в файл `SHA256SUMS.txt`, вырезает описание версии из `CHANGELOG.md` и создаёт выпуск (GitHub Release) с прикреплёнными файлами:
-   - `Ognetushiteli-X.Y.Z.apk`
-   - `Ognetushiteli-Setup-X.Y.Z.exe`
-   - `Ognetushiteli-X.Y.Z-portable.exe`
+   - `flan-X.Y.Z.apk`
+   - `flan-Setup-X.Y.Z.exe`
+   - `flan-X.Y.Z-portable.exe`
    - `SHA256SUMS.txt`
 
 ### Секреты репозитория GitHub
@@ -103,7 +103,7 @@ base64 -w 0 ~/.cache/firecalc-build/keys/firecalc-release.jks
 3. Готовые файлы появятся в папке `release/`. Сформируйте файл контрольных сумм `release/SHA256SUMS.txt` в PowerShell:
    ```powershell
    Push-Location release
-   Get-ChildItem Ognetushiteli-* | ForEach-Object {
+   Get-ChildItem flan-* | ForEach-Object {
      $h = (Get-FileHash $_.Name -Algorithm SHA256).Hash.ToLower()
      "$h  $($_.Name)"
    } | Set-Content -Encoding ascii SHA256SUMS.txt
@@ -143,7 +143,7 @@ Android разрешает установить новую версию APK по
 3. Откройте `keystore.properties` в текстовом редакторе и проверьте строку `storeFile=`: путь должен указывать на фактическое расположение `firecalc-release.jks` на этом компьютере (с прямыми косыми чертами `/`).
 4. После сборки проверьте, что APK подписан именно этим ключом:
    ```
-   apksigner verify --print-certs release\Ognetushiteli-X.Y.Z.apk
+   apksigner verify --print-certs release\flan-X.Y.Z.apk
    ```
    Отпечаток `Signer #1 certificate SHA-256 digest` должен совпадать с записанным отпечатком ключа выпуска.
 
@@ -154,15 +154,15 @@ Android разрешает установить новую версию APK по
 Windows (PowerShell):
 
 ```powershell
-Get-FileHash .\Ognetushiteli-Setup-1.0.1.exe -Algorithm SHA256
-Get-FileHash .\Ognetushiteli-1.0.1-portable.exe -Algorithm SHA256
-Get-FileHash .\Ognetushiteli-1.0.1.apk -Algorithm SHA256
+Get-FileHash .\flan-Setup-1.0.1.exe -Algorithm SHA256
+Get-FileHash .\flan-1.0.1-portable.exe -Algorithm SHA256
+Get-FileHash .\flan-1.0.1.apk -Algorithm SHA256
 ```
 
 Windows (`certutil`, работает во всех редакциях без PowerShell):
 
 ```cmd
-certutil -hashfile Ognetushiteli-Setup-1.0.1.exe SHA256
+certutil -hashfile flan-Setup-1.0.1.exe SHA256
 ```
 
 Linux и macOS:
@@ -177,18 +177,18 @@ sha256sum -c SHA256SUMS.txt
 
 ### Android (APK)
 
-- **Установка**: файл `Ognetushiteli-X.Y.Z.apk` передаётся на телефон способом, разрешённым политикой ИБ ведомства (по кабелю USB с рабочего компьютера, через внутренний портал ведомства или систему управления мобильными устройствами MDM). При первом открытии файла Android запросит разрешение на установку из этого источника («Настройки -> Разрешить установку из этого источника»).
-- **Обновление**: откройте новый файл `Ognetushiteli-X.Y.Z.apk` поверх установленного приложения и нажмите «Обновить». Удалять старую версию не нужно: все сохранённые объекты и планы этажей останутся на месте.
+- **Установка**: файл `flan-X.Y.Z.apk` передаётся на телефон способом, разрешённым политикой ИБ ведомства (по кабелю USB с рабочего компьютера, через внутренний портал ведомства или систему управления мобильными устройствами MDM). При первом открытии файла Android запросит разрешение на установку из этого источника («Настройки -> Разрешить установку из этого источника»).
+- **Обновление**: откройте новый файл `flan-X.Y.Z.apk` поверх установленного приложения и нажмите «Обновить». Удалять старую версию не нужно: все сохранённые объекты и планы этажей останутся на месте.
 
-### Windows: установщик (`Ognetushiteli-Setup-X.Y.Z.exe`)
+### Windows: установщик (`flan-Setup-X.Y.Z.exe`)
 
-- **Установка**: запустите `Ognetushiteli-Setup-X.Y.Z.exe`. Права администратора не требуются (установка идёт в профиль пользователя `%LOCALAPPDATA%\Programs\Ognetushiteli`). Создаются ярлыки на рабочем столе и в меню «Пуск». Если файл не подписан сертификатом издателя Windows и появляется окно SmartScreen «Система Windows защитила ваш компьютер», сверьте контрольную сумму файла с `SHA256SUMS.txt`, нажмите «Подробнее» и «Выполнить в любом случае».
+- **Установка**: запустите `flan-Setup-X.Y.Z.exe`. Права администратора не требуются (установка идёт в профиль пользователя `%LOCALAPPDATA%\Programs\flan`). Создаются ярлыки на рабочем столе и в меню «Пуск». Если файл не подписан сертификатом издателя Windows и появляется окно SmartScreen «Система Windows защитила ваш компьютер», сверьте контрольную сумму файла с `SHA256SUMS.txt`, нажмите «Подробнее» и «Выполнить в любом случае».
 - **Обновление**: запустите установщик новой версии поверх установленной. Программа обновит исполняемые файлы, а сохранённые объекты в `%APPDATA%\firecalc-apps` останутся без изменений.
 
-### Windows: переносная версия (`Ognetushiteli-X.Y.Z-portable.exe`)
+### Windows: переносная версия (`flan-X.Y.Z-portable.exe`)
 
-- **Установка**: положите `Ognetushiteli-X.Y.Z-portable.exe` в отдельную папку на компьютере или на разрешённом съёмном носителе. При первом запуске рядом с файлом создаётся папка `Огнетушители-данные`, где хранятся все объекты и планы этажей.
-- **Обновление**: положите новый файл `Ognetushiteli-X.Y.Z-portable.exe` в ту же папку рядом с `Огнетушители-данные` и запускайте новую версию. Старый `.exe` можно удалить.
+- **Установка**: положите `flan-X.Y.Z-portable.exe` в отдельную папку на компьютере или на разрешённом съёмном носителе. При первом запуске рядом с файлом создаётся папка `Огнетушители-данные`, где хранятся все объекты и планы этажей.
+- **Обновление**: положите новый файл `flan-X.Y.Z-portable.exe` в ту же папку рядом с `Огнетушители-данные` и запускайте новую версию. Старый `.exe` можно удалить.
 
 ### Внутренний сервер ведомства (PWA по HTTPS)
 

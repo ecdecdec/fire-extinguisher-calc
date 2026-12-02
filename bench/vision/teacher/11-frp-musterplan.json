@@ -1,0 +1,344 @@
+{
+ "image": "inbox/11-frp-musterplan.jpg",
+ "model": "Gemini 4 Neon (High)",
+ "date": "2026-12-01",
+ "seconds": 391,
+ "hints": {
+  "sheet": [
+   25,
+   9,
+   975,
+   991
+  ],
+  "building": [
+   [
+    153,
+    33,
+    593,
+    975
+   ]
+  ],
+  "outside": [
+   {
+    "what": "title",
+    "box": [
+     25,
+     9,
+     82,
+     991
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     575,
+     38,
+     690,
+     142
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     535,
+     171,
+     568,
+     194
+    ]
+   },
+   {
+    "what": "text",
+    "box": [
+     702,
+     46,
+     772,
+     144
+    ]
+   },
+   {
+    "what": "text",
+    "box": [
+     702,
+     174,
+     926,
+     332
+    ]
+   },
+   {
+    "what": "text",
+    "box": [
+     702,
+     348,
+     926,
+     506
+    ]
+   },
+   {
+    "what": "legend",
+    "box": [
+     686,
+     580,
+     945,
+     738
+    ]
+   },
+   {
+    "what": "text",
+    "box": [
+     608,
+     775,
+     677,
+     873
+    ]
+   },
+   {
+    "what": "stamp",
+    "box": [
+     836,
+     765,
+     973,
+     990
+    ]
+   }
+  ],
+  "rooms": [
+   {
+    "seed": [
+     255,
+     82
+    ],
+    "label": "7.01",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     322,
+     90
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     358,
+     90
+    ],
+    "label": "",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     520,
+     122
+    ],
+    "label": "INST. SCHACHT",
+    "kind": "shaft"
+   },
+   {
+    "seed": [
+     475,
+     235
+    ],
+    "label": "",
+    "kind": "corridor"
+   },
+   {
+    "seed": [
+     275,
+     208
+    ],
+    "label": "7.02",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     255,
+     265
+    ],
+    "label": "7.03",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     215,
+     380
+    ],
+    "label": "7.04 7.05 7.06",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     210,
+     505
+    ],
+    "label": "7.07",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     210,
+     577
+    ],
+    "label": "7.08",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     210,
+     665
+    ],
+    "label": "7.09 7.10",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     210,
+     756
+    ],
+    "label": "7.11",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     295,
+     860
+    ],
+    "label": "7.12 7.13",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     215,
+     950
+    ],
+    "label": "7.14",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     490,
+     395
+    ],
+    "label": "7.29 7.28",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     480,
+     628
+    ],
+    "label": "7.27",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     548,
+     642
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     430,
+     668
+    ],
+    "label": "7.25",
+    "kind": "toilet"
+   },
+   {
+    "seed": [
+     456,
+     673
+    ],
+    "label": "",
+    "kind": "toilet"
+   },
+   {
+    "seed": [
+     520,
+     683
+    ],
+    "label": "7.24",
+    "kind": "toilet"
+   },
+   {
+    "seed": [
+     562,
+     682
+    ],
+    "label": "",
+    "kind": "toilet"
+   },
+   {
+    "seed": [
+     428,
+     745
+    ],
+    "label": "",
+    "kind": "toilet"
+   },
+   {
+    "seed": [
+     484,
+     745
+    ],
+    "label": "7.23",
+    "kind": "toilet"
+   },
+   {
+    "seed": [
+     526,
+     755
+    ],
+    "label": "",
+    "kind": "toilet"
+   },
+   {
+    "seed": [
+     562,
+     745
+    ],
+    "label": "",
+    "kind": "toilet"
+   },
+   {
+    "seed": [
+     548,
+     790
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     468,
+     825
+    ],
+    "label": "",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     542,
+     909
+    ],
+    "label": "7.22",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     500,
+     958
+    ],
+    "label": "",
+    "kind": "room"
+   }
+  ],
+  "printedAreas": false,
+  "wallColor": "dark gray",
+  "wallStyle": "color-fill",
+  "glare": false,
+  "notes": "Clean digital German evacuation plan showing a partial office wing cut off on the right edge, with several large open-plan rooms carrying multiple bay numbers (7.04-7.06, 7.09-7.10, 7.12-7.13, 7.28-7.29) and a central toilet core with unlabelled cubicles."
+ }
+}

@@ -1,0 +1,1381 @@
+{
+ "image": "inbox/34-sjacs-61-floor-plans.png",
+ "model": "Gemini 4 Neon (High)",
+ "date": "2026-12-01",
+ "seconds": 644,
+ "hints": {
+  "sheet": null,
+  "building": [
+   [
+    98,
+    122,
+    198,
+    297
+   ],
+   [
+    221,
+    123,
+    373,
+    881
+   ],
+   [
+    357,
+    122,
+    508,
+    880
+   ],
+   [
+    493,
+    114,
+    643,
+    881
+   ],
+   [
+    628,
+    125,
+    790,
+    882
+   ],
+   [
+    778,
+    128,
+    969,
+    820
+   ]
+  ],
+  "outside": [
+   {
+    "what": "title",
+    "box": [
+     19,
+     133,
+     68,
+     865
+    ]
+   },
+   {
+    "what": "text",
+    "box": [
+     105,
+     28,
+     121,
+     79
+    ]
+   },
+   {
+    "what": "text",
+    "box": [
+     241,
+     29,
+     257,
+     81
+    ]
+   },
+   {
+    "what": "text",
+    "box": [
+     373,
+     31,
+     389,
+     82
+    ]
+   },
+   {
+    "what": "text",
+    "box": [
+     505,
+     31,
+     521,
+     83
+    ]
+   },
+   {
+    "what": "text",
+    "box": [
+     638,
+     36,
+     654,
+     84
+    ]
+   },
+   {
+    "what": "text",
+    "box": [
+     788,
+     33,
+     804,
+     94
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     241,
+     297,
+     272,
+     878
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     272,
+     661,
+     333,
+     696
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     272,
+     696,
+     331,
+     769
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     272,
+     734,
+     351,
+     878
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     470,
+     234,
+     498,
+     297
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     407,
+     679,
+     472,
+     769
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     543,
+     299,
+     583,
+     617
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     543,
+     680,
+     608,
+     770
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     678,
+     300,
+     718,
+     618
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     678,
+     681,
+     742,
+     770
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     815,
+     134,
+     884,
+     236
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     836,
+     302,
+     901,
+     588
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     846,
+     588,
+     908,
+     619
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     829,
+     684,
+     861,
+     744
+    ]
+   }
+  ],
+  "rooms": [
+   {
+    "seed": [
+     106,
+     174
+    ],
+    "label": "Stairs 6",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     159,
+     189
+    ],
+    "label": "Staff Common Room 520",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     171,
+     131
+    ],
+    "label": "Lift",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     176,
+     209
+    ],
+    "label": "Stairs1",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     176,
+     267
+    ],
+    "label": "Church",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     242,
+     175
+    ],
+    "label": "Stairs 6",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     295,
+     140
+    ],
+    "label": "Staff Room 420",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     309,
+     132
+    ],
+    "label": "Lift",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     297,
+     214
+    ],
+    "label": "Lift",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     312,
+     210
+    ],
+    "label": "Stairs1",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     260,
+     264
+    ],
+    "label": "402 Staff Room",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     236,
+     544
+    ],
+    "label": "Stairs2",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     351,
+     717
+    ],
+    "label": "Store Room",
+    "kind": "closet"
+   },
+   {
+    "seed": [
+     378,
+     174
+    ],
+    "label": "Stairs 6",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     409,
+     186
+    ],
+    "label": "320",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     442,
+     132
+    ],
+    "label": "Lift",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     430,
+     214
+    ],
+    "label": "Lift",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     447,
+     210
+    ],
+    "label": "Stairs1",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     386,
+     280
+    ],
+    "label": "300B",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     419,
+     251
+    ],
+    "label": "300A Music Room",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     387,
+     343
+    ],
+    "label": "301",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     386,
+     407
+    ],
+    "label": "302",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     386,
+     470
+    ],
+    "label": "303",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     386,
+     534
+    ],
+    "label": "304",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     372,
+     544
+    ],
+    "label": "Stairs2",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     386,
+     566
+    ],
+    "label": "305",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     385,
+     630
+    ],
+    "label": "306",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     385,
+     694
+    ],
+    "label": "307",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     416,
+     630
+    ],
+    "label": "308",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     457,
+     631
+    ],
+    "label": "311",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     408,
+     772
+    ],
+    "label": "",
+    "kind": "hall"
+   },
+   {
+    "seed": [
+     414,
+     842
+    ],
+    "label": "Toilet",
+    "kind": "toilet"
+   },
+   {
+    "seed": [
+     427,
+     822
+    ],
+    "label": "309 IS Lab",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     458,
+     769
+    ],
+    "label": "Prep. Room",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     467,
+     756
+    ],
+    "label": "310 Chem Lab",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     492,
+     710
+    ],
+    "label": "Stairs 3",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     513,
+     167
+    ],
+    "label": "Stairs 6",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     545,
+     179
+    ],
+    "label": "220",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     577,
+     124
+    ],
+    "label": "Lift",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     569,
+     229
+    ],
+    "label": "Lift",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     582,
+     212
+    ],
+    "label": "Stairs1",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     531,
+     266
+    ],
+    "label": "200 Library",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     612,
+     284
+    ],
+    "label": "212",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     522,
+     345
+    ],
+    "label": "201",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     522,
+     376
+    ],
+    "label": "202",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     522,
+     473
+    ],
+    "label": "203",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     522,
+     536
+    ],
+    "label": "204",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     508,
+     548
+    ],
+    "label": "Stairs2",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     522,
+     568
+    ],
+    "label": "205",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     521,
+     664
+    ],
+    "label": "206",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     521,
+     696
+    ],
+    "label": "207",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     551,
+     665
+    ],
+    "label": "208",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     592,
+     313
+    ],
+    "label": "Hall",
+    "kind": "hall"
+   },
+   {
+    "seed": [
+     592,
+     377
+    ],
+    "label": "Hall",
+    "kind": "hall"
+   },
+   {
+    "seed": [
+     592,
+     441
+    ],
+    "label": "Hall",
+    "kind": "hall"
+   },
+   {
+    "seed": [
+     592,
+     504
+    ],
+    "label": "Hall",
+    "kind": "hall"
+   },
+   {
+    "seed": [
+     591,
+     568
+    ],
+    "label": "Hall",
+    "kind": "hall"
+   },
+   {
+    "seed": [
+     591,
+     632
+    ],
+    "label": "211",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     619,
+     367
+    ],
+    "label": "Band",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     627,
+     619
+    ],
+    "label": "Student Affairs Office",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     543,
+     773
+    ],
+    "label": "",
+    "kind": "hall"
+   },
+   {
+    "seed": [
+     549,
+     844
+    ],
+    "label": "Toilet",
+    "kind": "toilet"
+   },
+   {
+    "seed": [
+     562,
+     790
+    ],
+    "label": "209 Bio Lab",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     572,
+     771
+    ],
+    "label": "Prep. Room",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     602,
+     750
+    ],
+    "label": "210 IS Lab",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     626,
+     686
+    ],
+    "label": "Stairs 3",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     638,
+     647
+    ],
+    "label": "Store Room",
+    "kind": "closet"
+   },
+   {
+    "seed": [
+     648,
+     177
+    ],
+    "label": "Stairs 6",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     700,
+     143
+    ],
+    "label": "Social Worker's Room & Conference Room 120",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     712,
+     136
+    ],
+    "label": "Lift",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     703,
+     218
+    ],
+    "label": "Lift",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     717,
+     213
+    ],
+    "label": "Stairs1",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     657,
+     272
+    ],
+    "label": "100A/B School Office/ Principal Room",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     747,
+     285
+    ],
+    "label": "112",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     657,
+     314
+    ],
+    "label": "101",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     657,
+     378
+    ],
+    "label": "102",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     657,
+     441
+    ],
+    "label": "103",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     657,
+     505
+    ],
+    "label": "104",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     643,
+     540
+    ],
+    "label": "Stairs2",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     656,
+     569
+    ],
+    "label": "105",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     656,
+     632
+    ],
+    "label": "106",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     656,
+     696
+    ],
+    "label": "107",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     687,
+     633
+    ],
+    "label": "108",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     727,
+     339
+    ],
+    "label": "Stairs4",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     727,
+     378
+    ],
+    "label": "Hall",
+    "kind": "hall"
+   },
+   {
+    "seed": [
+     727,
+     441
+    ],
+    "label": "Hall",
+    "kind": "hall"
+   },
+   {
+    "seed": [
+     726,
+     539
+    ],
+    "label": "Hall",
+    "kind": "hall"
+   },
+   {
+    "seed": [
+     726,
+     578
+    ],
+    "label": "Stairs5",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     725,
+     668
+    ],
+    "label": "111 Discipline Board",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     763,
+     369
+    ],
+    "label": "MO1",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     774,
+     372
+    ],
+    "label": "Red Cross",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     763,
+     571
+    ],
+    "label": "MO2",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     678,
+     774
+    ],
+    "label": "",
+    "kind": "hall"
+   },
+   {
+    "seed": [
+     684,
+     845
+    ],
+    "label": "Toilet",
+    "kind": "toilet"
+   },
+   {
+    "seed": [
+     720,
+     771
+    ],
+    "label": "109",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     726,
+     736
+    ],
+    "label": "110A",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     736,
+     718
+    ],
+    "label": "110B",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     762,
+     688
+    ],
+    "label": "Stairs 3",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     774,
+     681
+    ],
+    "label": "Teaching Assistant Room",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     792,
+     179
+    ],
+    "label": "Stairs 6",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     897,
+     138
+    ],
+    "label": "Lift",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     887,
+     232
+    ],
+    "label": "Lift",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     902,
+     215
+    ],
+    "label": "Stairs1",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     932,
+     223
+    ],
+    "label": "Main Entrance",
+    "kind": "hall"
+   },
+   {
+    "seed": [
+     822,
+     288
+    ],
+    "label": "Janitor Room",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     842,
+     259
+    ],
+    "label": "",
+    "kind": "corridor"
+   },
+   {
+    "seed": [
+     864,
+     282
+    ],
+    "label": "PE Room",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     896,
+     278
+    ],
+    "label": "",
+    "kind": "corridor"
+   },
+   {
+    "seed": [
+     915,
+     277
+    ],
+    "label": "Statue of St. Joseph",
+    "kind": "hall"
+   },
+   {
+    "seed": [
+     946,
+     288
+    ],
+    "label": "Road Safety Patrol",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     807,
+     348
+    ],
+    "label": "Table",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     808,
+     412
+    ],
+    "label": "Table",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     807,
+     476
+    ],
+    "label": "Table",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     807,
+     540
+    ],
+    "label": "Table",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     793,
+     554
+    ],
+    "label": "Stairs2",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     806,
+     604
+    ],
+    "label": "GO4B",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     806,
+     634
+    ],
+    "label": "GO5",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     807,
+     694
+    ],
+    "label": "GO6 Student Teacher Room",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     841,
+     671
+    ],
+    "label": "GO4A Student Association",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     865,
+     635
+    ],
+    "label": "Female Toilet",
+    "kind": "toilet"
+   },
+   {
+    "seed": [
+     865,
+     662
+    ],
+    "label": "",
+    "kind": "corridor"
+   },
+   {
+    "seed": [
+     832,
+     329
+    ],
+    "label": "Stair",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     838,
+     612
+    ],
+    "label": "Stair",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     905,
+     407
+    ],
+    "label": "Stair",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     905,
+     535
+    ],
+    "label": "Stair",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     895,
+     351
+    ],
+    "label": "Store Room",
+    "kind": "closet"
+   },
+   {
+    "seed": [
+     917,
+     342
+    ],
+    "label": "Canteen",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     917,
+     408
+    ],
+    "label": "Canteen",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     917,
+     470
+    ],
+    "label": "Canteen",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     917,
+     535
+    ],
+    "label": "Canteen",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     922,
+     581
+    ],
+    "label": "",
+    "kind": "corridor"
+   },
+   {
+    "seed": [
+     946,
+     338
+    ],
+    "label": "Stairs4",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     947,
+     390
+    ],
+    "label": "Scout",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     944,
+     443
+    ],
+    "label": "Tuck Shop",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     944,
+     483
+    ],
+    "label": "Janitor Room",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     946,
+     531
+    ],
+    "label": "Stairs5",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     810,
+     760
+    ],
+    "label": "",
+    "kind": "hall"
+   },
+   {
+    "seed": [
+     835,
+     783
+    ],
+    "label": "Toilet",
+    "kind": "toilet"
+   },
+   {
+    "seed": [
+     848,
+     769
+    ],
+    "label": "GO7 Visual Art",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     857,
+     711
+    ],
+    "label": "Prep. Room",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     888,
+     694
+    ],
+    "label": "GO8 Phy Lab",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     912,
+     651
+    ],
+    "label": "Stairs 3",
+    "kind": "stair"
+   }
+  ],
+  "printedAreas": false,
+  "wallColor": "black",
+  "wallStyle": "thin-lines",
+  "glare": false,
+  "notes": "Multi-floor schematic campus plan showing six stacked levels (G/F to 5/F) with thin single-line partitions, no doors drawn, gray gradient shading on select rooms and stairs, and open gardens, yards, courtyards, playground, and car park."
+ }
+}

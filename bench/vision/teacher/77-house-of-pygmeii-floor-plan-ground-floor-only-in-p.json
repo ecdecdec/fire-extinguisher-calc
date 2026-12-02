@@ -1,0 +1,409 @@
+{
+ "image": "inbox/77-house-of-pygmeii-floor-plan-ground-floor-only-in-p.jpg",
+ "model": "Gemini 4 Neon (High)",
+ "date": "2026-12-01",
+ "seconds": 249,
+ "hints": {
+  "sheet": null,
+  "building": [
+   [
+    292,
+    252,
+    873,
+    748
+   ]
+  ],
+  "outside": [
+   {
+    "what": "title",
+    "box": [
+     45,
+     90,
+     92,
+     912
+    ]
+   },
+   {
+    "what": "text",
+    "box": [
+     116,
+     308,
+     145,
+     692
+    ]
+   },
+   {
+    "what": "text",
+    "box": [
+     172,
+     404,
+     195,
+     598
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     197,
+     252,
+     274,
+     748
+    ]
+   },
+   {
+    "what": "text",
+    "box": [
+     274,
+     252,
+     292,
+     748
+    ]
+   },
+   {
+    "what": "dimension",
+    "box": [
+     898,
+     210,
+     935,
+     786
+    ]
+   },
+   {
+    "what": "text",
+    "box": [
+     958,
+     422,
+     978,
+     572
+    ]
+   }
+  ],
+  "rooms": [
+   {
+    "seed": [
+     335,
+     388
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     398,
+     348
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     398,
+     416
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     360,
+     480
+    ],
+    "label": "",
+    "kind": "corridor"
+   },
+   {
+    "seed": [
+     356,
+     596
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     448,
+     340
+    ],
+    "label": "a",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     452,
+     648
+    ],
+    "label": "b",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     548,
+     492
+    ],
+    "label": "Atrium",
+    "kind": "hall"
+   },
+   {
+    "seed": [
+     564,
+     384
+    ],
+    "label": "f",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     567,
+     654
+    ],
+    "label": "g",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     604,
+     382
+    ],
+    "label": "h",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     656,
+     632
+    ],
+    "label": "l",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     650,
+     354
+    ],
+    "label": "Viridarium",
+    "kind": "hall"
+   },
+   {
+    "seed": [
+     652,
+     552
+    ],
+    "label": "Peristylium",
+    "kind": "corridor"
+   },
+   {
+    "seed": [
+     732,
+     626
+    ],
+    "label": "m",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     782,
+     616
+    ],
+    "label": "n",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     806,
+     405
+    ],
+    "label": "o",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     808,
+     540
+    ],
+    "label": "p",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     822,
+     668
+    ],
+    "label": "q",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     862,
+     440
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     862,
+     636
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     326,
+     270
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     385,
+     276
+    ],
+    "label": "b",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     474,
+     276
+    ],
+    "label": "d",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     522,
+     282
+    ],
+    "label": "f",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     664,
+     276
+    ],
+    "label": "h",
+    "kind": "corridor"
+   },
+   {
+    "seed": [
+     720,
+     278
+    ],
+    "label": "p",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     794,
+     280
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     844,
+     276
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     332,
+     704
+    ],
+    "label": "a",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     392,
+     690
+    ],
+    "label": "b",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     448,
+     692
+    ],
+    "label": "e",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     505,
+     704
+    ],
+    "label": "g",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     566,
+     704
+    ],
+    "label": "k",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     612,
+     698
+    ],
+    "label": "o",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     646,
+     708
+    ],
+    "label": "p",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     687,
+     710
+    ],
+    "label": "q",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     727,
+     712
+    ],
+    "label": "r",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     786,
+     714
+    ],
+    "label": "E",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     848,
+     722
+    ],
+    "label": "",
+    "kind": "room"
+   }
+  ],
+  "printedAreas": false,
+  "wallColor": "black",
+  "wallStyle": "solid-black",
+  "glare": false,
+  "notes": "Historical 1882 archaeological plan of a Roman Pompeii house shaded in peach, flanked by cropped blue and white neighboring buildings and a cobblestone street at the top."
+ }
+}

@@ -1,0 +1,543 @@
+{
+ "image": "inbox/81-floor-plan-4.png",
+ "model": "Gemini 4 Neon (High)",
+ "date": "2026-12-02",
+ "seconds": 487,
+ "hints": {
+  "sheet": null,
+  "building": [
+   [
+    85,
+    21,
+    823,
+    625
+   ]
+  ],
+  "outside": [
+   {
+    "what": "title",
+    "box": [
+     154,
+     744,
+     178,
+     828
+    ]
+   },
+   {
+    "what": "legend",
+    "box": [
+     214,
+     744,
+     778,
+     972
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     174,
+     326,
+     218,
+     429
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     432,
+     245,
+     592,
+     424
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     135,
+     558,
+     236,
+     610
+    ]
+   }
+  ],
+  "rooms": [
+   {
+    "seed": [
+     375,
+     173
+    ],
+    "label": "1, 2",
+    "kind": "corridor"
+   },
+   {
+    "seed": [
+     710,
+     95
+    ],
+    "label": "3",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     645,
+     362
+    ],
+    "label": "4",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     668,
+     445
+    ],
+    "label": "5",
+    "kind": "corridor"
+   },
+   {
+    "seed": [
+     795,
+     550
+    ],
+    "label": "6",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     655,
+     595
+    ],
+    "label": "7",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     390,
+     520
+    ],
+    "label": "8",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     395,
+     32
+    ],
+    "label": "",
+    "kind": "closet"
+   },
+   {
+    "seed": [
+     373,
+     62
+    ],
+    "label": "",
+    "kind": "shaft"
+   },
+   {
+    "seed": [
+     424,
+     46
+    ],
+    "label": "",
+    "kind": "shaft"
+   },
+   {
+    "seed": [
+     421,
+     63
+    ],
+    "label": "",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     420,
+     81
+    ],
+    "label": "",
+    "kind": "closet"
+   },
+   {
+    "seed": [
+     310,
+     114
+    ],
+    "label": "",
+    "kind": "toilet"
+   },
+   {
+    "seed": [
+     304,
+     147
+    ],
+    "label": "",
+    "kind": "toilet"
+   },
+   {
+    "seed": [
+     366,
+     132
+    ],
+    "label": "",
+    "kind": "toilet"
+   },
+   {
+    "seed": [
+     302,
+     205
+    ],
+    "label": "",
+    "kind": "hall"
+   },
+   {
+    "seed": [
+     334,
+     205
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     318,
+     234
+    ],
+    "label": "",
+    "kind": "closet"
+   },
+   {
+    "seed": [
+     410,
+     263
+    ],
+    "label": "",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     406,
+     282
+    ],
+    "label": "",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     403,
+     300
+    ],
+    "label": "",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     297,
+     384
+    ],
+    "label": "",
+    "kind": "closet"
+   },
+   {
+    "seed": [
+     292,
+     405
+    ],
+    "label": "",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     556,
+     38
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     553,
+     56
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     550,
+     72
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     610,
+     41
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     605,
+     67
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     574,
+     111
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     580,
+     148
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     676,
+     106
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     674,
+     123
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     640,
+     149
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     634,
+     174
+    ],
+    "label": "",
+    "kind": "closet"
+   },
+   {
+    "seed": [
+     678,
+     143
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     705,
+     143
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     733,
+     143
+    ],
+    "label": "",
+    "kind": "closet"
+   },
+   {
+    "seed": [
+     694,
+     173
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     425,
+     214
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     548,
+     456
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     172,
+     535
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     788,
+     508
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     231,
+     480
+    ],
+    "label": "",
+    "kind": "closet"
+   },
+   {
+    "seed": [
+     252,
+     498
+    ],
+    "label": "",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     289,
+     494
+    ],
+    "label": "",
+    "kind": "hall"
+   },
+   {
+    "seed": [
+     348,
+     494
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     525,
+     562
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     491,
+     587
+    ],
+    "label": "",
+    "kind": "closet"
+   },
+   {
+    "seed": [
+     527,
+     587
+    ],
+    "label": "",
+    "kind": "closet"
+   },
+   {
+    "seed": [
+     527,
+     608
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     578,
+     597
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     639,
+     384
+    ],
+    "label": "",
+    "kind": "closet"
+   },
+   {
+    "seed": [
+     621,
+     411
+    ],
+    "label": "",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     710,
+     398
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     714,
+     442
+    ],
+    "label": "",
+    "kind": "toilet"
+   },
+   {
+    "seed": [
+     768,
+     434
+    ],
+    "label": "",
+    "kind": "closet"
+   },
+   {
+    "seed": [
+     710,
+     474
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     710,
+     504
+    ],
+    "label": "",
+    "kind": "hall"
+   },
+   {
+    "seed": [
+     747,
+     471
+    ],
+    "label": "",
+    "kind": "closet"
+   }
+  ],
+  "printedAreas": false,
+  "wallColor": "dark gray",
+  "wallStyle": "solid-black",
+  "glare": false,
+  "notes": "Bilingual digital library floor plan color-coded in light blue (OPL) and light pink (LAC) around a large central open-to-below atrium with connecting bridges and a north green terrace."
+ }
+}

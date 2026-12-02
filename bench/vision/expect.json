@@ -1780,5 +1780,118 @@
   ],
   "note": "Hand-drawn colored outdoor site map of the Monumental Cemetery of Mortara showing cloister porches, pathways, and burial areas rather than interior building rooms.",
   "labeledBy": "Gemini 4 Neon (High), 2026-11-23"
+ },
+ "evac-de-muster-iso23601": {
+  "plan": true,
+  "kind": "evacuation-plan-flat",
+  "plans": 1,
+  "rooms": 14,
+  "roomsRange": [
+   12,
+   17
+  ],
+  "longM": 27,
+  "box": [
+   0.175,
+   0.195,
+   0.62,
+   0.92
+  ],
+  "scale": 30,
+  "scaleBasis": "door leaves about 0.9 m (about 27 px), meeting room about 11 x 5.5 m",
+  "areas": [],
+  "difficulties": [
+   "colored-fills",
+   "heavy-text",
+   "watermark"
+  ],
+  "note": "Sample German escape plan (DIN ISO 23601): 12 named rooms (Archiv, Kopierer, Lager, 4 Büro, Empfang, Garderobe, Besprechung, 2 WC), green L-shaped hall split by doors into 1-3 parts, spiral stair, large grey \"Muster\" watermark across the plan.",
+  "labeledBy": "Claude Opus 5.5, подсчёт по картинке без ответов распознавания, 02.12.2026",
+  "inboxId": "53-muster-flucht-und-rettungsplan-nach-din-iso-23601"
+ },
+ "evac-de-muster-buddesiegel": {
+  "plan": true,
+  "kind": "evacuation-plan-flat",
+  "plans": 1,
+  "rooms": 15,
+  "roomsRange": [
+   13,
+   16
+  ],
+  "longM": 30,
+  "box": [
+   0.23,
+   0.095,
+   0.765,
+   0.905
+  ],
+  "scale": 30,
+  "scaleBasis": "office rooms about 4.5 m (about 135 px), door leaves about 0.9-1.0 m",
+  "areas": [],
+  "difficulties": [
+   "colored-fills",
+   "rotated-walls",
+   "heavy-text"
+  ],
+  "note": "Sample German escape plan: 13 offices in four rotated wings around a large green hall (hall split by a double door into 1-2 parts), lift shaft, legend and overview panels left and right of the building.",
+  "labeledBy": "Claude Opus 5.5, подсчёт по картинке без ответов распознавания, 02.12.2026",
+  "inboxId": "52-muster-eines-flucht-und-rettungsplans"
+ },
+ "evac-de-frp-muster": {
+  "plan": true,
+  "kind": "evacuation-plan-flat",
+  "plans": 1,
+  "rooms": 26,
+  "roomsRange": [
+   22,
+   30
+  ],
+  "longM": 44,
+  "box": [
+   0.03,
+   0.15,
+   0.98,
+   0.69
+  ],
+  "scale": 25,
+  "scaleBasis": "office depth about 5.5-6 m (about 147 px), door leaves about 0.9 m",
+  "areas": [],
+  "difficulties": [
+   "colored-fills",
+   "thin-lines",
+   "small-rooms"
+  ],
+  "note": "Sample German escape route plan of an office floor: 17 offices (open-plan rooms with several numbers counted once), long green corridor, lobby, two stairwells with lift shafts, installation shaft and 5-6 small rooms in the core near 7.23-7.27.",
+  "labeledBy": "Claude Opus 5.5, подсчёт по картинке без ответов распознавания, 02.12.2026",
+  "inboxId": "11-frp-musterplan"
+ },
+ "evac-de-iso23601-hall": {
+  "plan": true,
+  "kind": "evacuation-plan-flat",
+  "plans": 1,
+  "rooms": 13,
+  "roomsRange": [
+   10,
+   16
+  ],
+  "longM": 30,
+  "box": [
+   0.415,
+   0.15,
+   0.77,
+   0.945
+  ],
+  "scale": 30,
+  "scaleBasis": "auditorium seats about 0.5 m (about 14 px), hall about 15 m wide",
+  "areas": [],
+  "difficulties": [
+   "curved-walls",
+   "furniture",
+   "watermark",
+   "heavy-text"
+  ],
+  "note": "Sample German escape plan (DIN ISO 23601) of a lens-shaped building: auditorium with seat rows counted as one room, open foyer with cafe tables around it (1-2 parts), room above the top stair, technician booths, WC cluster of 4-6 small rooms, stairwell and a room below it, grey \"Muster\" watermark.",
+  "labeledBy": "Claude Opus 5.5, подсчёт по картинке без ответов распознавания, 02.12.2026",
+  "inboxId": "58-flucht-und-rettungsplan-din-iso-23601-muster"
  }
 }
