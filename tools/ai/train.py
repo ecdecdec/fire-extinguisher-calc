@@ -52,13 +52,30 @@ def lr_at(p, lr, warm=0.03, floor=0.02):
     return lr * (floor + (1 - floor) * 0.5 * (1 + math.cos(math.pi * q)))
 
 
+_POWER = []
+
+
 def keep_awake():
-    # Windows не уходит в сон по простою, пока идёт обучение; запрет снимается при выходе процесса
+    # Windows не уходит в сон по простою, пока идёт обучение; запрет снимается при выходе процесса.
+    # Закрытая крышка всё равно усыпляет ноутбук: это решают настройки питания.
     if os.name != 'nt':
         return
     try:
         import ctypes
-        ctypes.windll.kernel32.SetThreadExecutionState(0x80000000 | 0x00000001)
+        k32 = ctypes.windll.kernel32
+        k32.SetThreadExecutionState(0x80000000 | 0x00000001)
+
+        class REASON_CONTEXT(ctypes.Structure):
+            _fields_ = [('Version', ctypes.c_ulong), ('Flags', ctypes.c_ulong),
+                        ('SimpleReasonString', ctypes.c_wchar_p)]
+
+        ctx = REASON_CONTEXT(0, 1, 'обучение сети сегментации плана')
+        k32.PowerCreateRequest.restype = ctypes.c_void_p
+        h = k32.PowerCreateRequest(ctypes.byref(ctx))
+        if h and h != ctypes.c_void_p(-1).value:
+            k32.PowerSetRequest(ctypes.c_void_p(h), 1)  # PowerRequestSystemRequired
+            k32.PowerSetRequest(ctypes.c_void_p(h), 3)  # PowerRequestExecutionRequired
+            _POWER.append((ctx, h))
     except Exception as e:  # noqa: BLE001
         print('не удалось запретить сон: %s' % e)
 
@@ -94,6 +111,8 @@ def main():
     ap.add_argument('--resume', action='store_true')
     ap.add_argument('--save-every', type=float, default=5, help='минут между записями last.pt')
     ap.add_argument('--loader-timeout', type=float, default=300, help='секунд ожидания пачки от загрузчика')
+    ap.add_argument('--max-gap', type=float, default=120,
+                    help='перерыв между шагами дольше этого (сон, пауза) не входит во время обучения, с')
     ap.add_argument('--seed', type=int, default=1)
     a = ap.parse_args()
 
@@ -180,7 +199,11 @@ def main():
             loss.backward()
             opt.step()
             now = time.time()
-            elapsed += now - t_prev
+            dt = now - t_prev
+            if dt > a.max_gap:
+                print('перерыв %.0f с не учтён во времени обучения' % dt)
+                dt = 0.0
+            elapsed += dt
             t_prev = now
             step += 1
             seen += len(x)
