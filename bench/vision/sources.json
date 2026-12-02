@@ -529,5 +529,41 @@
   "page": "https://commons.wikimedia.org/wiki/File:Floor_Plan_Sketch_of_the_Monumental_Cemetery_of_Mortara.jpg",
   "license": "CC BY-SA 4.0",
   "author": "LIUC06sms"
+ },
+ "evac-de-muster-iso23601": {
+  "kind": "evac-clean",
+  "w": 1600,
+  "h": 1137,
+  "title": "File:Muster Flucht- und Rettungsplan nach DIN ISO 23601.png",
+  "page": "https://commons.wikimedia.org/wiki/File:Muster_Flucht-_und_Rettungsplan_nach_DIN_ISO_23601.png",
+  "license": "CC BY-SA 4.0",
+  "author": "Graß"
+ },
+ "evac-de-muster-buddesiegel": {
+  "kind": "evac-clean",
+  "w": 1600,
+  "h": 1132,
+  "title": "File:Muster eines Flucht- und Rettungsplans.PNG",
+  "page": "https://commons.wikimedia.org/wiki/File:Muster_eines_Flucht-_und_Rettungsplans.PNG",
+  "license": "CC BY-SA 4.0",
+  "author": "stefanbuddesiegel"
+ },
+ "evac-de-frp-muster": {
+  "kind": "evac-clean",
+  "w": 1169,
+  "h": 826,
+  "title": "File:FRP Musterplan.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:FRP_Musterplan.jpg",
+  "license": "Public domain",
+  "author": "GrupsniHexe"
+ },
+ "evac-de-iso23601-hall": {
+  "kind": "evac-clean",
+  "w": 1600,
+  "h": 1132,
+  "title": "File:Flucht- und Rettungsplan DIN ISO 23601 Muster.png",
+  "page": "https://commons.wikimedia.org/wiki/File:Flucht-_und_Rettungsplan_DIN_ISO_23601_Muster.png",
+  "license": "CC BY-SA 4.0",
+  "author": "Jantar18"
  }
 }
