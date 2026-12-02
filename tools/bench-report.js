@@ -119,6 +119,8 @@ function loadAiEngine() {
 function runFindRooms(rgba, w, h, opts, aiCtx) {
   const o = Object.assign({}, opts || {});
   if (aiCtx) {
+    // как в js/vision.worker.js: зелёные пути эвакуации убираются перед сетью
+    rgba = V.stripRouteInk(rgba, w, h);
     const segRes = aiCtx.NN.run(aiCtx.model, rgba, w, h, {});
     o.seg = { labels: segRes.labels, w: segRes.w, h: segRes.h, model: aiCtx.meta };
   }

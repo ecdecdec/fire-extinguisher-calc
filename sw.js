@@ -13,7 +13,7 @@
  * VERSION ставит tools/build.js (npm run build) по содержимому файлов: любое изменение
  * файла из ASSETS даёт новую версию. Новый файл приложения добавьте в ASSETS.
  */
-const VERSION = '1.0.1-ccf47e2349';
+const VERSION = '1.0.1-731a18dc35';
 const CACHE = 'firecalc-' + VERSION;
 const INBOX = 'firecalc-inbox';
 const ASSETS = [
@@ -29,6 +29,7 @@ const ASSETS = [
   'vendor/fonts/ibm-plex-mono-latin-400-normal.woff2', 'vendor/fonts/ibm-plex-mono-latin-500-normal.woff2',
   'vendor/fonts/ibm-plex-mono-cyrillic-400-normal.woff2', 'vendor/fonts/ibm-plex-mono-cyrillic-500-normal.woff2',
   'vendor/fonts/ibm-plex-mono-cyrillic-ext-400-normal.woff2', 'vendor/fonts/ibm-plex-mono-cyrillic-ext-500-normal.woff2',
+  'models/plan-seg.json', 'models/plan-seg.bin',
   'examples/plan-school.png',
   'icons/favicon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
   'icons/icon-maskable-192.png', 'icons/icon-maskable-512.png'

@@ -114,6 +114,8 @@ function recognize(rgba, w, h, hint, aiModel, presetSeg) {
   let nnMs = 0;
   if (!segOpt && aiModel) {
     const tn0 = performance.now();
+    // как в js/vision.worker.js: зелёные пути эвакуации убираются перед сетью
+    rgba = V.stripRouteInk(rgba, w, h);
     const segRes = NN.run(aiModel, rgba, w, h);
     nnMs = Math.round(performance.now() - tn0);
     segOpt = {
