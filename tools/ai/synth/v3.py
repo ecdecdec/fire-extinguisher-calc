@@ -449,7 +449,7 @@ def _draw_corridor_text(r3, overlay, seg_a, seg_b, clear_hw, axis, room_kind, la
     dx = seg_b[0] - seg_a[0]
     dy = seg_b[1] - seg_a[1]
     seg_len = math.hypot(dx, dy)
-    if seg_len < 48.0 or clear_hw < 4.5:
+    if seg_len < 65.0 or clear_hw < 4.5:
         return False
 
     lang_tbl = CORRIDOR_LABELS.get(lang) or CORRIDOR_LABELS["ru"]
@@ -460,7 +460,7 @@ def _draw_corridor_text(r3, overlay, seg_a, seg_b, clear_hw, axis, room_kind, la
     fp = fonts.pick_font_path(r3, grp)
 
     max_h_512 = min(14.0, max(7.5, clear_hw * 1.45))
-    max_w_512 = seg_len * 0.55
+    max_w_512 = seg_len * 0.42
 
     dr = ImageDraw.Draw(overlay)
     sz = max(12, int(round(max_h_512 * SS)))
