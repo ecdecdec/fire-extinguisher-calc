@@ -4,6 +4,8 @@
 # Прогресс p идёт от 0 до 1 по времени (--minutes) или по шагам (--epochs); по нему же скорость
 # обучения (разогрев и косинус) и переход на целые снимки 512 x 512 в конце (--full-from).
 # Чекпоинты и csv: %LOCALAPPDATA%\firecalc-build\ai-runs\<run>\ ; --resume продолжает с last.pt.
+# last.pt пишется каждые --save-every минут. Если загрузчик данных молчит --loader-timeout секунд
+# (умер процесс-загрузчик), обучение падает с ошибкой, а не висит: скрипт запуска продолжит с last.pt.
 
 import argparse
 import json
@@ -50,11 +52,23 @@ def lr_at(p, lr, warm=0.03, floor=0.02):
     return lr * (floor + (1 - floor) * 0.5 * (1 + math.cos(math.pi * q)))
 
 
-def make_loader(sources, crop, batch, workers, epoch_size):
+def keep_awake():
+    # Windows не уходит в сон по простою, пока идёт обучение; запрет снимается при выходе процесса
+    if os.name != 'nt':
+        return
+    try:
+        import ctypes
+        ctypes.windll.kernel32.SetThreadExecutionState(0x80000000 | 0x00000001)
+    except Exception as e:  # noqa: BLE001
+        print('не удалось запретить сон: %s' % e)
+
+
+def make_loader(sources, crop, batch, workers, epoch_size, timeout=0):
     ds = PlanData(sources, train=True, crop=crop, scale=(0.6, 1.2) if crop < 512 else (0.9, 1.2))
     sm = WeightedRandomSampler(ds.weights, num_samples=epoch_size, replacement=True)
     return DataLoader(ds, batch_size=batch, sampler=sm, num_workers=workers, drop_last=True,
-                      persistent_workers=workers > 0, prefetch_factor=4 if workers > 0 else None)
+                      persistent_workers=workers > 0, prefetch_factor=4 if workers > 0 else None,
+                      timeout=timeout if workers > 0 else 0)
 
 
 def main():
@@ -78,10 +92,13 @@ def main():
     ap.add_argument('--final-n', type=int, default=0, help='снимков val в итоговой оценке (0: все)')
     ap.add_argument('--cfg', default='', help='json с ширинами модели')
     ap.add_argument('--resume', action='store_true')
+    ap.add_argument('--save-every', type=float, default=5, help='минут между записями last.pt')
+    ap.add_argument('--loader-timeout', type=float, default=300, help='секунд ожидания пачки от загрузчика')
     ap.add_argument('--seed', type=int, default=1)
     a = ap.parse_args()
 
     torch.set_num_threads(a.threads)
+    keep_awake()
     torch.manual_seed(a.seed)
     run_dir = os.path.join(RUNS, a.run)
     os.makedirs(run_dir, exist_ok=True)
@@ -129,12 +146,13 @@ def main():
 
     stage = 'full' if progress() >= a.full_from else 'crop'
     t_last_val = elapsed
+    t_last_save = elapsed
     ema_loss, ema_ce, ema_d = None, None, None
     model.train()
     done = False
     while not done:
         crop, batch = (512, a.full_batch) if stage == 'full' else (a.crop, a.batch)
-        loader = make_loader(src, crop, batch, a.workers, a.epoch_size)
+        loader = make_loader(src, crop, batch, a.workers, a.epoch_size, a.loader_timeout)
         print('этап %s: кадр %d, пачка %d' % (stage, crop, batch))
         model.train()
         if stage == 'full':
@@ -181,12 +199,17 @@ def main():
                     best = r['miou']
                     save(os.path.join(run_dir, 'best.pt'))
                 save(last)
+                t_last_save = elapsed
                 t_prev = time.time()
                 model.train()
                 if stage == 'full':
                     for m in model.modules():
                         if isinstance(m, torch.nn.BatchNorm2d):
                             m.eval()
+            if a.save_every and elapsed - t_last_save >= a.save_every * 60:
+                save(last)
+                t_last_save = elapsed
+                t_prev = time.time()
             if step % 10 == 0 or vm:
                 cps = n0 / max(1e-9, time.time() - t0)
                 csv.write('%d,%.2f,%.4f,%s,%.5f,%.4f,%.4f,%.4f,%.2f,%s\n' % (
