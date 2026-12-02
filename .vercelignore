@@ -6,3 +6,10 @@ out
 native
 release
 README.md
+# приложение 2.0: исходники, собираются Vite отдельно (npm run app:build)
+app
+eslint.config.mjs
+vite.config.mts
+playwright.config.mts
+tsconfig.json
+.prettierrc

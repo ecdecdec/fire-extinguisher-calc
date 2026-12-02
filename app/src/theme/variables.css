@@ -1,0 +1,142 @@
+/*
+ * Палитра и переменные Ionic (docs/design.md).
+ * Системный шрифт, один красный (#C1121C) только для нехватки, нарушений и знаков пожарной безопасности,
+ * зелёный (#008351) для статуса «Соответствует» и эвакуации, нейтральные оттенки серого в остальном.
+ * Контраст текста >= 4.5:1, рамок элементов >= 3:1 (WCAG 2.1 AA).
+ */
+
+:root {
+  --ion-font-family:
+    system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --app-mono-font: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+
+  /* Цвета интерфейса (светлая тема) */
+  --app-bg: #ffffff;
+  --app-surface: #f5f6f8;
+  --app-surface-elevated: #ffffff;
+  --app-ink: #16181d;
+  --app-ink-secondary: #484f5c;
+  --app-border: #727986;
+  --app-border-subtle: #c8cdd6;
+
+  /* Семантические цвета (ГОСТ 12.4.026-2015): один красный #C1121C и один зелёный #008351 */
+  --app-red: #c1121c;
+  --app-red-bg: #fcebec;
+  --app-red-ink: #c1121c;
+  --app-green: #008351;
+  --app-green-bg: #e8f5ef;
+  --app-green-ink: #008351;
+
+  /* Ionic: нейтральный графитовый акцент вместо стандартного синего */
+  --ion-background-color: #ffffff;
+  --ion-background-color-rgb: 255, 255, 255;
+  --ion-text-color: #16181d;
+  --ion-text-color-rgb: 22, 24, 29;
+  --ion-toolbar-background: #ffffff;
+  --ion-toolbar-color: #16181d;
+  --ion-toolbar-border-color: #c8cdd6;
+  --ion-item-background: #ffffff;
+  --ion-item-border-color: #c8cdd6;
+  --ion-card-background: #ffffff;
+
+  --ion-color-primary: #1f242d;
+  --ion-color-primary-rgb: 31, 36, 45;
+  --ion-color-primary-contrast: #ffffff;
+  --ion-color-primary-contrast-rgb: 255, 255, 255;
+  --ion-color-primary-shade: #171b22;
+  --ion-color-primary-tint: #353b47;
+
+  --ion-color-secondary: #484f5c;
+  --ion-color-secondary-rgb: 72, 79, 92;
+  --ion-color-secondary-contrast: #ffffff;
+  --ion-color-secondary-contrast-rgb: 255, 255, 255;
+  --ion-color-secondary-shade: #3d434e;
+  --ion-color-secondary-tint: #5b6373;
+
+  --ion-color-danger: #c1121c;
+  --ion-color-danger-rgb: 193, 18, 28;
+  --ion-color-danger-contrast: #ffffff;
+  --ion-color-danger-contrast-rgb: 255, 255, 255;
+  --ion-color-danger-shade: #a60f18;
+  --ion-color-danger-tint: #cc2b34;
+
+  --ion-color-success: #008351;
+  --ion-color-success-rgb: 0, 131, 81;
+  --ion-color-success-contrast: #ffffff;
+  --ion-color-success-contrast-rgb: 255, 255, 255;
+  --ion-color-success-shade: #006f45;
+  --ion-color-success-tint: #199062;
+
+  --ion-color-medium: #525965;
+  --ion-color-medium-rgb: 82, 89, 101;
+  --ion-color-medium-contrast: #ffffff;
+  --ion-color-medium-contrast-rgb: 255, 255, 255;
+  --ion-color-medium-shade: #454b56;
+  --ion-color-medium-tint: #646c79;
+
+  --ion-color-light: #f5f6f8;
+  --ion-color-light-rgb: 245, 246, 248;
+  --ion-color-light-contrast: #16181d;
+  --ion-color-light-contrast-rgb: 22, 24, 29;
+  --ion-color-light-shade: #e5e8ec;
+  --ion-color-light-tint: #f8f9fa;
+
+  --ion-border-color: #727986;
+
+  /* Шаг сетки 4 px */
+  --app-control-height: 48px;
+  --app-radius: 6px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --app-bg: #121417;
+    --app-surface: #1b1e24;
+    --app-surface-elevated: #22262e;
+    --app-ink: #f1f3f6;
+    --app-ink-secondary: #b5bcc8;
+    --app-border: #8a92a1;
+    --app-border-subtle: #3a404d;
+
+    --app-red: #c1121c;
+    --app-red-bg: #3b1518;
+    --app-red-ink: #ff8a90;
+    --app-green: #008351;
+    --app-green-bg: #123326;
+    --app-green-ink: #43c995;
+
+    --ion-background-color: #121417;
+    --ion-background-color-rgb: 18, 20, 23;
+    --ion-text-color: #f1f3f6;
+    --ion-text-color-rgb: 241, 243, 246;
+    --ion-toolbar-background: #1b1e24;
+    --ion-toolbar-color: #f1f3f6;
+    --ion-toolbar-border-color: #3a404d;
+    --ion-item-background: #1b1e24;
+    --ion-item-border-color: #3a404d;
+    --ion-card-background: #1b1e24;
+
+    --ion-color-primary: #e8ecf2;
+    --ion-color-primary-rgb: 232, 236, 242;
+    --ion-color-primary-contrast: #121417;
+    --ion-color-primary-contrast-rgb: 18, 20, 23;
+    --ion-color-primary-shade: #cfd5df;
+    --ion-color-primary-tint: #f2f5f9;
+
+    --ion-color-light: #22262e;
+    --ion-color-light-rgb: 34, 38, 46;
+    --ion-color-light-contrast: #f1f3f6;
+    --ion-color-light-contrast-rgb: 241, 243, 246;
+    --ion-color-light-shade: #1c1f26;
+    --ion-color-light-tint: #2d323c;
+
+    --ion-border-color: #8a92a1;
+  }
+}
+
+@media (min-width: 1024px) and (pointer: fine) {
+  :root {
+    --app-control-height: 40px;
+    --app-radius: 4px;
+  }
+}
