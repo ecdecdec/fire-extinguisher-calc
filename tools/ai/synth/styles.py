@@ -701,27 +701,28 @@ def _draw_fire_icon(dr, kind, cx, cy, sz, font_bold_path=None):
         _draw_arrow_head(dr, (x0, cy), (x1 + h * 0.25, cy), (18, 136, 54), size=sz * 0.48)
 
 
-def _draw_evac_routes_and_signs(rng, dr, plan, pl):
-    route_col = rng.choice([(18, 132, 52), (24, 152, 62), (16, 112, 46)])
-    lw = max(2, int(round(1.65 * SS)))
-    arrow_sz = max(7.0, min(14.0, 0.65 * pl.px_per_m * SS))
+def _draw_evac_routes_and_signs(rng, dr, plan, pl, draw_paths=True):
+    if draw_paths:
+        route_col = rng.choice([(18, 132, 52), (24, 152, 62), (16, 112, 46)])
+        lw = max(2, int(round(1.65 * SS)))
+        arrow_sz = max(7.0, min(14.0, 0.65 * pl.px_per_m * SS))
 
-    for idx, path in enumerate(plan.evac_paths):
-        pts = [_pt(p[0], p[1], pl) for p in path]
-        dashed = (idx % 4 == 3)
-        for k in range(len(pts) - 1):
-            a, b = pts[k], pts[k + 1]
-            if dashed:
-                _draw_dashed_line(dr, a, b, route_col, width=lw, dash=7.0 * SS, gap=4.5 * SS)
-            else:
-                dr.line([a, b], fill=route_col, width=lw)
-            # Стрелка посередине длинного сегмента или в конце пути.
-            seg_l = math.hypot(b[0] - a[0], b[1] - a[1])
-            if seg_l >= arrow_sz * 2.2:
-                mid = (0.5 * (a[0] + b[0]), 0.5 * (a[1] + b[1]))
-                _draw_arrow_head(dr, a, mid, route_col, size=arrow_sz)
-            if k == len(pts) - 2 and seg_l >= arrow_sz * 1.1:
-                _draw_arrow_head(dr, a, b, route_col, size=arrow_sz)
+        for idx, path in enumerate(plan.evac_paths):
+            pts = [_pt(p[0], p[1], pl) for p in path]
+            dashed = (idx % 4 == 3)
+            for k in range(len(pts) - 1):
+                a, b = pts[k], pts[k + 1]
+                if dashed:
+                    _draw_dashed_line(dr, a, b, route_col, width=lw, dash=7.0 * SS, gap=4.5 * SS)
+                else:
+                    dr.line([a, b], fill=route_col, width=lw)
+                # Стрелка посередине длинного сегмента или в конце пути.
+                seg_l = math.hypot(b[0] - a[0], b[1] - a[1])
+                if seg_l >= arrow_sz * 2.2:
+                    mid = (0.5 * (a[0] + b[0]), 0.5 * (a[1] + b[1]))
+                    _draw_arrow_head(dr, a, mid, route_col, size=arrow_sz)
+                if k == len(pts) - 2 and seg_l >= arrow_sz * 1.1:
+                    _draw_arrow_head(dr, a, b, route_col, size=arrow_sz)
 
     sign_sz = max(10.0, min(20.0, 0.95 * pl.px_per_m * SS))
     for sg in plan.signs:
@@ -1602,7 +1603,7 @@ def render_sheet(rng, plan, pl, style_kind, lang="ru", v2=None):
 
     # 5. Эвакуационные маршруты и знаки пожарной безопасности.
     if style_kind == "evacuation":
-        _draw_evac_routes_and_signs(rng, dr, plan, pl)
+        _draw_evac_routes_and_signs(rng, dr, plan, pl, draw_paths=not bool(v2.get("route_only")))
 
     # 6. Текстовые подписи внутри помещений.
     _draw_room_labels(rng, dr, plan, pl, style_kind, lang, text_color, font_path, font_bold_path)
