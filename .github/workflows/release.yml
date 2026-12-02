@@ -84,7 +84,7 @@ jobs:
 
       - name: Проверка подписи APK
         run: |
-          apk="release/Ognetushiteli-${GITHUB_REF_NAME#v}.apk"
+          apk="release/flan-${GITHUB_REF_NAME#v}.apk"
           test -f "$apk"
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$apk"
 
@@ -137,7 +137,7 @@ jobs:
         working-directory: dist
         run: |
           ls -l
-          sha256sum Ognetushiteli-* > SHA256SUMS.txt
+          sha256sum flan-* > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
       - name: Описание выпуска из CHANGELOG.md
@@ -156,5 +156,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$GITHUB_REF_NAME" dist/* \
-            --title "Огнетушители ${GITHUB_REF_NAME#v}" \
+            --title "flan ${GITHUB_REF_NAME#v}" \
             --notes-file notes.md

@@ -28,6 +28,7 @@
     doorM: 1.2,       // типичный дверной проём, м (для подсказок; разделение — по глубине, см. tauM)
     outM: 1.5,        // вход уже 2 × outM не соединяет здание с улицей, м
     minRoomM2: 1,     // меньше — не помещение (ниша, шахта, толщина стены)
+    minWideM: 0.6,    // уже — не помещение (просвет между линиями двойной стены или окна), м
     tauM: 0.2,        // помещение отделяется проёмом, если поднимается над ним хотя бы на столько, м
     openRatio: 0.75,  // проём не уже 3/4 ширины помещения — это одно помещение (арка, сужение)
     furnitureM: 3,    // отдельно стоящий предмет меньше этого (мебель, колонна, значок) — не стена, м
@@ -476,6 +477,449 @@
     return merged;
   }
 
+  // Улица: от края картинки через проходы шире 2 × rOut, плюс полоса rOut вдоль наружных стен.
+  // wall — стены, rOut2 — квадрат rOut в точках, d — квадрат расстояния до стен, если уже посчитан.
+  function streetMask(wall, w, h, rOut2, d) {
+    const n = w * h, wide = new Uint8Array(n), queue = new Int32Array(n);
+    if (!d) d = edt(wall, w, h);
+    let head = 0, tail = 0;
+    function out(i) { if (!wide[i] && !wall[i] && d[i] > rOut2) { wide[i] = 1; queue[tail++] = i; } }
+    for (let x = 0; x < w; x++) { out(x); out((h - 1) * w + x); }
+    for (let y = 0; y < h; y++) { out(y * w); out(y * w + w - 1); }
+    while (head < tail) {
+      const i = queue[head++], x = i % w;
+      if (x > 0) out(i - 1);
+      if (x < w - 1) out(i + 1);
+      if (i >= w) out(i - w);
+      if (i < n - w) out(i + w);
+    }
+    const dOut = edt(wide, w, h), street = new Uint8Array(n);
+    for (let i = 0; i < n; i++) if (!wall[i] && dOut[i] <= rOut2) street[i] = 1;
+    return street;
+  }
+
+  // Место, которое было улицей по основным стенам (street0) и стало внутренним из-за остальных
+  // линий, снова становится улицей, если граничит с улицей больше чем седьмой частью своей
+  // границы. Коридор вдоль наружной стены выходит на улицу только дверями и остаётся внутри.
+  function openPockets(street, street0, wall, w, h) {
+    const n = w * h, pocket = new Uint8Array(n);
+    let any = false;
+    for (let i = 0; i < n; i++) if (street0[i] && !street[i] && !wall[i]) { pocket[i] = 1; any = true; }
+    if (!any) return;
+    const parts = components(pocket, w, h, false), K = parts.count;
+    const edge = new Float64Array(K + 1), open = new Float64Array(K + 1);
+    for (let i = 0; i < n; i++) {
+      const k = parts.labels[i];
+      if (!k) continue;
+      const x = i % w;
+      for (let s = 0; s < 4; s++) {
+        let j;
+        if (s === 0) { if (x === 0) continue; j = i - 1; } else if (s === 1) { if (x === w - 1) continue; j = i + 1; } else if (s === 2) { if (i < w) continue; j = i - w; } else { if (i >= n - w) continue; j = i + w; }
+        if (pocket[j]) continue;
+        edge[k] += 1;
+        if (street[j]) open[k] += 1;
+      }
+    }
+    for (let i = 0; i < n; i++) {
+      const k = parts.labels[i];
+      if (k && open[k] > edge[k] / 7) street[i] = 1;
+    }
+  }
+
+  // ---------- чистка маски классов нейросети (до построения помещений) ----------
+
+  // Рабочая память чистки: один набор буферов на все вызовы labelClass.
+  function segWork(n) { return { ids: new Int32Array(n), stack: new Int32Array(n) }; }
+
+  // Связные области класса cls (и alt, если задан): ids (0 - не этот класс), sizes, ext. conn8 - с диагоналями.
+  // ids и stack берутся из ws: результат действует до следующего вызова с тем же ws.
+  function labelClass(lab, w, h, cls, conn8, alt, ws) {
+    const n = w * h;
+    const work = ws || segWork(n);
+    const ids = work.ids, stack = work.stack;
+    ids.fill(0);
+    const a2 = alt === undefined ? -1 : alt;
+    const sizes = [0], ext = [0];
+    let count = 0;
+    for (let s = 0; s < n; s++) {
+      const vs = lab[s];
+      if ((vs !== cls && vs !== a2) || ids[s]) continue;
+      count += 1;
+      let sp = 0, size = 0, ex0 = w, ex1 = -1, ey0 = h, ey1 = -1;
+      stack[sp++] = s;
+      ids[s] = count;
+      while (sp) {
+        const i = stack[--sp];
+        size += 1;
+        const x = i % w, y = (i - x) / w;
+        if (x < ex0) ex0 = x;
+        if (x > ex1) ex1 = x;
+        if (y < ey0) ey0 = y;
+        if (y > ey1) ey1 = y;
+        const l = x > 0, r = x < w - 1, u = y > 0, d = y < h - 1;
+        let j;
+        if (l) { j = i - 1; if (!ids[j] && (lab[j] === cls || lab[j] === a2)) { ids[j] = count; stack[sp++] = j; } }
+        if (r) { j = i + 1; if (!ids[j] && (lab[j] === cls || lab[j] === a2)) { ids[j] = count; stack[sp++] = j; } }
+        if (u) { j = i - w; if (!ids[j] && (lab[j] === cls || lab[j] === a2)) { ids[j] = count; stack[sp++] = j; } }
+        if (d) { j = i + w; if (!ids[j] && (lab[j] === cls || lab[j] === a2)) { ids[j] = count; stack[sp++] = j; } }
+        if (conn8) {
+          if (l && u) { j = i - w - 1; if (!ids[j] && (lab[j] === cls || lab[j] === a2)) { ids[j] = count; stack[sp++] = j; } }
+          if (r && u) { j = i - w + 1; if (!ids[j] && (lab[j] === cls || lab[j] === a2)) { ids[j] = count; stack[sp++] = j; } }
+          if (l && d) { j = i + w - 1; if (!ids[j] && (lab[j] === cls || lab[j] === a2)) { ids[j] = count; stack[sp++] = j; } }
+          if (r && d) { j = i + w + 1; if (!ids[j] && (lab[j] === cls || lab[j] === a2)) { ids[j] = count; stack[sp++] = j; } }
+        }
+      }
+      sizes.push(size);
+      ext.push(Math.max(ex1 - ex0, ey1 - ey0) + 1);
+    }
+    return { ids: ids, sizes: sizes, ext: ext, count: count };
+  }
+
+  // Запоминает до двух разных помещений, которых касается область c.
+  function seeRoom(r1, r2, c, r) {
+    if (!r1[c]) r1[c] = r;
+    else if (r1[c] !== r && !r2[c]) r2[c] = r;
+  }
+
+  // Области с флагом bad[c] переходят в самый частый из соседних классов 0..3 (кроме skipA и skipB).
+  // Класс 255 (ignore) не голосует и не создаётся. Ничья в пользу стены.
+  // rids (метки связных помещений): область, касающаяся двух разных помещений, становится стеной,
+  // иначе помещения слились бы.
+  function mergeFlagged(lab, w, h, ids, bad, skipA, skipB, rids) {
+    const nc = bad.length;
+    const votes = new Int32Array(nc * 4);
+    const r1 = rids ? new Int32Array(nc) : null, r2 = rids ? new Int32Array(nc) : null;
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const i = y * w + x, c = ids[i];
+        if (!c || !bad[c]) continue;
+        let v;
+        if (x > 0) { v = lab[i - 1]; if (v < 4) votes[c * 4 + v] += 1; if (r1 && v === 3) seeRoom(r1, r2, c, rids[i - 1]); }
+        if (x < w - 1) { v = lab[i + 1]; if (v < 4) votes[c * 4 + v] += 1; if (r1 && v === 3) seeRoom(r1, r2, c, rids[i + 1]); }
+        if (y > 0) { v = lab[i - w]; if (v < 4) votes[c * 4 + v] += 1; if (r1 && v === 3) seeRoom(r1, r2, c, rids[i - w]); }
+        if (y < h - 1) { v = lab[i + w]; if (v < 4) votes[c * 4 + v] += 1; if (r1 && v === 3) seeRoom(r1, r2, c, rids[i + w]); }
+      }
+    }
+    const to = new Uint8Array(nc);
+    for (let c = 1; c < nc; c++) {
+      if (!bad[c]) continue;
+      let best = 0, bv = 0;
+      for (let k = 0; k < 4; k++) {
+        if (k === skipA || k === skipB) continue;
+        const v = votes[c * 4 + k];
+        if (v > bv || (v === bv && v > 0 && k === 1)) { bv = v; best = k; }
+      }
+      to[c] = (r2 && r2[c]) ? 1 : best;
+    }
+    const n = w * h;
+    for (let i = 0; i < n; i++) {
+      const c = ids[i];
+      if (c && bad[c]) lab[i] = to[c];
+    }
+  }
+
+  // Мелкие области класса cls (площадь до maxArea или протяжённость меньше maxExt) уходят в соседний класс.
+  // С alt область считается вместе с классом alt: стена, упирающаяся в проём, не пятно.
+  // ws2 (если задан): метки помещений; пятно, касающееся двух разных помещений, не убирается (стена остаётся стеной).
+  function mergeSpecks(lab, w, h, cls, maxArea, conn8, maxExt, alt, ws, ws2) {
+    const rids = ws2 ? labelClass(lab, w, h, 3, false, undefined, ws2).ids : null;
+    const cc = labelClass(lab, w, h, cls, !!conn8, alt, ws);
+    if (!cc.count) return;
+    const bad = new Uint8Array(cc.count + 1);
+    let any = false;
+    for (let c = 1; c <= cc.count; c++) {
+      if (cc.sizes[c] <= maxArea || (maxExt > 0 && cc.ext[c] < maxExt)) { bad[c] = 1; any = true; }
+    }
+    if (any) mergeFlagged(lab, w, h, cc.ids, bad, cls, alt === undefined ? -1 : alt, rids);
+  }
+
+  // Параметры по умолчанию; doorPx - ширина двери в точках маски.
+  // holeRoomFrac: доля помещения в границе дыры (меньше 0 - дыры не заделываются).
+  const SEG_CLEAN = { holeRoomFrac: 0.25, wallSpeckDoor: 1.0, minSides: 3, leakDist: 1.5, speckDoor2: 0.1, wallExt: 1.5, openingSpeck: true };
+
+  // Чистка маски: дыры, протечки наружу, мелкие пятна, лишние проёмы. Возвращает новую маску.
+  // Заделанный двор становится помещением: лишний огнетушитель безопаснее пропущенного.
+  function cleanSeg(labels, w, h, doorPx, params) {
+    const p = Object.assign({}, SEG_CLEAN, params || {});
+    const n = w * h;
+    const lab = new Uint8Array(labels.subarray ? labels.subarray(0, n) : labels);
+    const door = Math.max(3, doorPx || 8);
+    const speckA = Math.max(6, Math.round(door * door * p.speckDoor2));
+    const ws = segWork(n), ws2 = segWork(n);
+    let i, x, y;
+
+    // 0. Пятна помещения убираются до заделки дыр: иначе пятно в поле листа превращает всё поле в помещение.
+    mergeSpecks(lab, w, h, 3, speckA, false, 0, undefined, ws);
+
+    // 1. Дыры: области "вне", не достающие до края снимка, с заметной долей помещения в границе, становятся помещением.
+    // Область между рамкой листа и зданием граничит со стенами, помещения в её границе почти нет.
+    // outside: точки "вне", которые не заделаны (внешний мир для шага 2, включая поле между рамкой и зданием).
+    const outside = new Uint8Array(n);
+    {
+      const out = labelClass(lab, w, h, 0, false, undefined, ws);
+      const ids = out.ids;
+      const touch = new Uint8Array(out.count + 1);
+      const nb = new Int32Array((out.count + 1) * 2); // 0 - соседей-не-"вне", 1 - из них помещение
+      for (y = 0; y < h; y++) {
+        for (x = 0; x < w; x++) {
+          i = y * w + x;
+          const c = ids[i];
+          if (!c) continue;
+          if (x === 0 || y === 0 || x === w - 1 || y === h - 1) touch[c] = 1;
+          let v;
+          if (x > 0) { v = lab[i - 1]; if (v !== 0 && v < 4) { nb[c * 2] += 1; if (v === 3) nb[c * 2 + 1] += 1; } }
+          if (x < w - 1) { v = lab[i + 1]; if (v !== 0 && v < 4) { nb[c * 2] += 1; if (v === 3) nb[c * 2 + 1] += 1; } }
+          if (y > 0) { v = lab[i - w]; if (v !== 0 && v < 4) { nb[c * 2] += 1; if (v === 3) nb[c * 2 + 1] += 1; } }
+          if (y < h - 1) { v = lab[i + w]; if (v !== 0 && v < 4) { nb[c * 2] += 1; if (v === 3) nb[c * 2 + 1] += 1; } }
+        }
+      }
+      const fill = new Uint8Array(out.count + 1);
+      for (let c = 1; c <= out.count; c++) {
+        if (!touch[c] && p.holeRoomFrac >= 0 && nb[c * 2 + 1] > 0 && nb[c * 2 + 1] >= p.holeRoomFrac * nb[c * 2]) fill[c] = 1;
+      }
+      for (i = 0; i < n; i++) {
+        const c = ids[i];
+        if (!c) continue;
+        if (fill[c]) lab[i] = 3;
+        else outside[i] = 1;
+      }
+    }
+
+    // 2. Протечки: помещение должно иметь стену минимум в minSides из 4 сторон (лучи по строке и столбцу).
+    // Стеной считаются только крупные куски стены, бумажная фактура и надписи не в счёт.
+    // Режутся только такие точки, связанные с внешним миром, и только не зажатые стенами с двух противоположных сторон:
+    // помещение со стеной напротив стены (широкое помещение с разрывами, обрезанное краем снимка) остаётся помещением.
+    if (p.minSides > 0) {
+      const wc = labelClass(lab, w, h, 1, true, undefined, ws);
+      const minWall = Math.max(4, Math.round(door * p.wallSpeckDoor));
+      const dirs = new Uint8Array(n);
+      for (y = 0; y < h; y++) {
+        let seen = false;
+        const row = y * w;
+        for (x = 0; x < w; x++) {
+          const c = wc.ids[row + x];
+          if (c && wc.sizes[c] >= minWall) seen = true;
+          if (seen) dirs[row + x] |= 1;
+        }
+        seen = false;
+        for (x = w - 1; x >= 0; x--) {
+          const c = wc.ids[row + x];
+          if (c && wc.sizes[c] >= minWall) seen = true;
+          if (seen) dirs[row + x] |= 2;
+        }
+      }
+      for (x = 0; x < w; x++) {
+        let seen = false;
+        for (y = 0; y < h; y++) {
+          const c = wc.ids[y * w + x];
+          if (c && wc.sizes[c] >= minWall) seen = true;
+          if (seen) dirs[y * w + x] |= 4;
+        }
+        seen = false;
+        for (y = h - 1; y >= 0; y--) {
+          const c = wc.ids[y * w + x];
+          if (c && wc.sizes[c] >= minWall) seen = true;
+          if (seen) dirs[y * w + x] |= 8;
+        }
+      }
+      // Расстояние до крупной стены (скос 3-4): у стены разрыв в стене не повод считать помещение протечкой.
+      let wd = null;
+      if (p.leakDist > 0) {
+        wd = new Uint16Array(n);
+        const INF = 60000;
+        for (i = 0; i < n; i++) wd[i] = (wc.ids[i] && wc.sizes[wc.ids[i]] >= minWall) ? 0 : INF;
+        for (y = 0; y < h; y++) {
+          for (x = 0; x < w; x++) {
+            i = y * w + x;
+            let v = wd[i];
+            if (x > 0 && wd[i - 1] + 3 < v) v = wd[i - 1] + 3;
+            if (y > 0) {
+              if (wd[i - w] + 3 < v) v = wd[i - w] + 3;
+              if (x > 0 && wd[i - w - 1] + 4 < v) v = wd[i - w - 1] + 4;
+              if (x < w - 1 && wd[i - w + 1] + 4 < v) v = wd[i - w + 1] + 4;
+            }
+            wd[i] = v;
+          }
+        }
+        for (y = h - 1; y >= 0; y--) {
+          for (x = w - 1; x >= 0; x--) {
+            i = y * w + x;
+            let v = wd[i];
+            if (x < w - 1 && wd[i + 1] + 3 < v) v = wd[i + 1] + 3;
+            if (y < h - 1) {
+              if (wd[i + w] + 3 < v) v = wd[i + w] + 3;
+              if (x < w - 1 && wd[i + w + 1] + 4 < v) v = wd[i + w + 1] + 4;
+              if (x > 0 && wd[i + w - 1] + 4 < v) v = wd[i + w - 1] + 4;
+            }
+            wd[i] = v;
+          }
+        }
+      }
+      const farD = p.leakDist * door * 3;
+      const bits = [0, 1, 1, 2, 1, 2, 2, 3, 1, 2, 2, 3, 2, 3, 3, 4];
+      // cand: помещение или проём без стены с нужного числа сторон и без пары противоположных стен, далеко от стены.
+      // Заливка от внешнего мира (4 связности) по cand: отрезается только то, что с ним связано.
+      const cand = new Uint8Array(n);
+      const stack = ws.stack;
+      let sp = 0;
+      for (i = 0; i < n; i++) {
+        if ((lab[i] === 3 || lab[i] === 2) && bits[dirs[i]] < p.minSides && (dirs[i] & 3) !== 3 && (dirs[i] & 12) !== 12 && (!wd || wd[i] > farD)) cand[i] = 1;
+      }
+      for (i = 0; i < n; i++) {
+        if (!cand[i]) continue;
+        x = i % w; y = (i - x) / w;
+        if ((x > 0 && outside[i - 1]) || (x < w - 1 && outside[i + 1]) || (y > 0 && outside[i - w]) || (y < h - 1 && outside[i + w])) {
+          cand[i] = 2;
+          stack[sp++] = i;
+        }
+      }
+      while (sp) {
+        const k = stack[--sp];
+        lab[k] = 0;
+        x = k % w; y = (k - x) / w;
+        if (x > 0 && cand[k - 1] === 1) { cand[k - 1] = 2; stack[sp++] = k - 1; }
+        if (x < w - 1 && cand[k + 1] === 1) { cand[k + 1] = 2; stack[sp++] = k + 1; }
+        if (y > 0 && cand[k - w] === 1) { cand[k - w] = 2; stack[sp++] = k - w; }
+        if (y < h - 1 && cand[k + w] === 1) { cand[k + w] = 2; stack[sp++] = k + w; }
+      }
+    }
+
+    // 3. Мелкие пятна стены, помещения и проёма уходят в соседний класс.
+    // Кусок стены, упирающийся в проём (простенок между дверями), считается вместе с проёмом.
+    if (p.wallExt > 0) mergeSpecks(lab, w, h, 1, 2, true, p.wallExt * door, 2, ws, ws2);
+    mergeSpecks(lab, w, h, 3, speckA, false, 0, undefined, ws);
+    if (p.openingSpeck) mergeSpecks(lab, w, h, 2, speckA, false, 0, undefined, ws, ws2);
+
+    // 4. Проём должен упираться в стену с двух противоположных сторон, иначе это не дверь.
+    if (p.openingSpeck) {
+      const rids = labelClass(lab, w, h, 3, false, undefined, ws2).ids;
+      const oc = labelClass(lab, w, h, 2, false, undefined, ws);
+      if (oc.count) {
+        const side = new Uint8Array(oc.count + 1);
+        for (y = 0; y < h; y++) {
+          for (x = 0; x < w; x++) {
+            i = y * w + x;
+            const c = oc.ids[i];
+            if (!c) continue;
+            if (x > 0 && lab[i - 1] === 1) side[c] |= 1;
+            if (x < w - 1 && lab[i + 1] === 1) side[c] |= 2;
+            if (y > 0 && lab[i - w] === 1) side[c] |= 4;
+            if (y < h - 1 && lab[i + w] === 1) side[c] |= 8;
+          }
+        }
+        const bad = new Uint8Array(oc.count + 1);
+        let any = false;
+        for (let c = 1; c <= oc.count; c++) {
+          if ((side[c] & 3) !== 3 && (side[c] & 12) !== 12) { bad[c] = 1; any = true; }
+        }
+        if (any) mergeFlagged(lab, w, h, oc.ids, bad, 2, -1, rids);
+      }
+    }
+    return lab;
+  }
+
+  // ---------- распознавание по маске классов нейросети (opts.seg) ----------
+
+  // Классы (docs/ai.md): 0 - вне здания, 1 - стена, 2 - проем, 3 - помещение, 255 - граница ignore.
+  // Стены и проемы разделяют помещения; точки класса 0 никогда не становятся помещениями.
+  function findRoomsFromSeg(w0, h0, o, t0) {
+    const seg = o.seg;
+    const sw = seg.w | 0;
+    const sh = seg.h | 0;
+    const n0 = w0 * h0, big = Math.max(w0, h0);
+    let scale = o.scale > 0 ? o.scale : 0;
+    let segLabels = seg.labels;
+    if (o.segClean !== false) {
+      const doorPx = (scale ? o.doorM * scale : big * 0.016) * sw / w0;
+      segLabels = cleanSeg(segLabels, sw, sh, doorPx, o.segClean);
+    }
+    const pad = 1;
+    const w = w0 + 2 * pad, h = h0 + 2 * pad, n = w * h;
+    const free = new Uint8Array(n);
+    const barrier = new Uint8Array(n);
+    barrier.fill(1);
+
+    // Масштабирование маски классов до рабочего разрешения ближайшим соседом.
+    const xMap = new Int32Array(w0);
+    for (let x = 0; x < w0; x++) {
+      let sx = Math.floor((x + 0.5) * sw / w0);
+      if (sx >= sw) sx = sw - 1;
+      xMap[x] = sx;
+    }
+    let roomPx = 0;
+    for (let y = 0; y < h0; y++) {
+      let sy = Math.floor((y + 0.5) * sh / h0);
+      if (sy >= sh) sy = sh - 1;
+      const sRow = sy * sw;
+      const dRow = (y + pad) * w + pad;
+      for (let x = 0; x < w0; x++) {
+        if (segLabels[sRow + xMap[x]] === 3) {
+          free[dRow + x] = 1;
+          barrier[dRow + x] = 0;
+          roomPx += 1;
+        }
+      }
+    }
+
+    if (!scale && o.areaM2 > 0 && roomPx > 0) scale = Math.sqrt(roomPx / o.areaM2);
+    const rDoor = scale ? o.doorM * scale / 2 : big * 0.008;
+    const modelInfo = seg.model
+      ? { version: seg.model.version || null, binSha256: seg.model.binSha256 || null }
+      : null;
+
+    if (!roomPx) {
+      return {
+        w: w0, h: h0, scale: scale, rooms: [], doorPx: rDoor * 2,
+        ms: Math.round(now() - t0), engine: 'ai', model: modelInfo
+      };
+    }
+
+    const dist = edt(barrier, w, h);
+    const tau = scale ? Math.max(2, o.tauM * scale) : Math.max(2, big * 0.002);
+    const parts = segment(free, dist, w, h, tau, o.openRatio);
+    const label = parts.labels;
+    const K = parts.count;
+
+    const cnt = new Float64Array(K + 1), x0 = new Int32Array(K + 1).fill(w), y0 = new Int32Array(K + 1).fill(h);
+    const x1 = new Int32Array(K + 1).fill(-1), y1 = new Int32Array(K + 1).fill(-1);
+    const first = new Int32Array(K + 1).fill(-1), best = new Float64Array(K + 1).fill(-1), bestI = new Int32Array(K + 1);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const i = y * w + x, L = label[i];
+        if (!L) continue;
+        if (first[L] < 0) first[L] = i;
+        cnt[L] += 1;
+        if (x < x0[L]) x0[L] = x;
+        if (x > x1[L]) x1[L] = x;
+        if (y < y0[L]) y0[L] = y;
+        if (y > y1[L]) y1[L] = y;
+        if (dist[i] > best[L]) { best[L] = dist[i]; bestI[L] = i; }
+      }
+    }
+
+    const minPx = scale ? o.minRoomM2 * scale * scale : n0 * 0.0008;
+    const eps = Math.max(1, scale ? 0.15 * scale : big * 0.002);
+    const halfW = scale ? o.minWideM * scale / 2 : big * 0.003, halfW2 = halfW * halfW;
+    const rooms = [];
+    for (let L = 1; L <= K; L++) {
+      if (cnt[L] < minPx || best[L] < halfW2) continue;
+      const poly = simplify(trace(label, w, h, L, first[L]), eps).map(function (p) { return [p[0] + 0.5 - pad, p[1] + 0.5 - pad]; });
+      const lx = bestI[L] % w, ly = (bestI[L] - lx) / w;
+      rooms.push({
+        px: cnt[L], area: scale ? round1(cnt[L] / (scale * scale)) : 0,
+        bbox: [x0[L] - pad, y0[L] - pad, x1[L] + 1 - pad, y1[L] + 1 - pad], lx: lx + 0.5 - pad, ly: ly + 0.5 - pad, poly: poly
+      });
+    }
+
+    const row = Math.max(1, h0 * 0.05);
+    rooms.sort(function (a, b) { return (Math.round(a.bbox[1] / row) - Math.round(b.bbox[1] / row)) || (a.bbox[0] - b.bbox[0]); });
+    rooms.forEach(function (r, i) { r.id = i + 1; });
+    return {
+      w: w0, h: h0, scale: scale, rooms: rooms, doorPx: rDoor * 2,
+      ms: Math.round(now() - t0), engine: 'ai', model: modelInfo
+    };
+  }
+
   // ---------- главное ----------
 
   // rgba — Uint8ClampedArray (w × h × 4). options.scale — точек на метр (если известен);
@@ -485,6 +929,9 @@
   function findRooms(rgba, w0, h0, options) {
     const t0 = now();
     const o = Object.assign({}, DEFAULTS, options || {});
+    if (o.seg && o.seg.labels && o.seg.w > 0 && o.seg.h > 0) {
+      return findRoomsFromSeg(w0, h0, o, t0);
+    }
     const n0 = w0 * h0, big = Math.max(w0, h0);
     let scale = o.scale > 0 ? o.scale : 0;
     const ink0 = inkMask(rgba, w0, h0);
@@ -534,22 +981,6 @@
     const rOut = scale ? o.outM * scale : big * 0.02;
     const distShell = edt(shell, w, h);
 
-    // улица: от края картинки через проходы шире 2 × rOut, плюс полоса rOut вдоль наружных стен
-    const rOut2 = rOut * rOut, wide = new Uint8Array(n), queue = new Int32Array(n);
-    let head = 0, tail = 0;
-    function out(i) { if (!wide[i] && !shell[i] && distShell[i] > rOut2) { wide[i] = 1; queue[tail++] = i; } }
-    for (let x = 0; x < w; x++) { out(x); out((h - 1) * w + x); }
-    for (let y = 0; y < h; y++) { out(y * w); out(y * w + w - 1); }
-    while (head < tail) {
-      const i = queue[head++], x = i % w;
-      if (x > 0) out(i - 1);
-      if (x < w - 1) out(i + 1);
-      if (i >= w) out(i - w);
-      if (i < n - w) out(i + w);
-    }
-    const dOut = edt(wide, w, h), street = new Uint8Array(n);
-    for (let i = 0; i < n; i++) if (!shell[i] && dOut[i] <= rOut2) street[i] = 1;
-
     // Препятствия — стены. Отдельно стоящие мелкие предметы (мебель, колонна, значок, надпись),
     // не связанные со стенами здания, стенами не считаются: их площадь — площадь помещения.
     // Но кусок стены между дверями, отделённый от остальных стен просветом в точку-другую,
@@ -566,10 +997,56 @@
       const f = parts.info[k], a = f.x1 - f.x0 + 1, b = f.y1 - f.y0 + 1;
       wallish[k] = !nearAll(k) && (keep[k] || Math.max(a, b) >= floatMax || nearShell[k] <= 2.25 || Math.max(a, b) >= 6 * Math.min(a, b)) ? 1 : 0;
     }
-    const obst = new Uint8Array(n);
+    const obst = new Uint8Array(n), foreign = new Uint8Array(parts.count + 1);
     for (let i = 0; i < n; i++) if (ink[i] && wallish[parts.labels[i]]) obst[i] = 1;
-    dropThin(obst, w, h, scale ? Math.min(3, o.hairM * scale) : 0);
-    const dist = edt(obst, w, h);
+    // Улицу останавливают не только основные стены, но и остальные: наружная стена, разорванная
+    // окнами и выходами на отдельные куски (на планах эвакуации её часто рисуют другим цветом),
+    // тоже замыкает коридор. Место, замкнутое только остальными линиями, остаётся внутри, если
+    // почти со всех сторон закрыто (openPockets): карман между стеной и размерной линией или
+    // надписью открыт к улице широко. И кроме кусков, которые замыкают больше своего, чем места
+    // у основных стен (схема-ориентир, рамки легенды): щель между схемой и зданием — не помещение.
+    // Область — связное через проёмы место внутри стен; atMain — область примыкает к основным стенам.
+    const rOut2 = rOut * rOut, street0 = streetMask(shell, w, h, rOut2, distShell);
+    const distObst = edt(obst, w, h);
+    let street = streetMask(obst, w, h, rOut2, distObst);
+    openPockets(street, street0, obst, w, h);
+    const inside = new Uint8Array(n);
+    for (let i = 0; i < n; i++) if (!obst[i] && !street[i]) inside[i] = 1;
+    const reg = components(inside, w, h, false), R = reg.count, atMain = new Uint8Array(R + 1);
+    for (let i = 0; i < n; i++) if (reg.labels[i] && distShell[i] <= 4) atMain[reg.labels[i]] = 1;
+    {
+      const seen = new Set(), last = new Int32Array(parts.count + 1), inA = new Float64Array(parts.count + 1), outA = new Float64Array(parts.count + 1);
+      for (let i = 0; i < n; i++) {
+        if (!obst[i] || shell[i]) continue;
+        const k = parts.labels[i], x = i % w;
+        for (let s = 0; s < 4; s++) {
+          let j;
+          if (s === 0) { if (x === 0) continue; j = i - 1; } else if (s === 1) { if (x === w - 1) continue; j = i + 1; } else if (s === 2) { if (i < w) continue; j = i - w; } else { if (i >= n - w) continue; j = i + w; }
+          const r = reg.labels[j];
+          if (!r || r === last[k]) continue;
+          last[k] = r;
+          if (seen.has(k * (R + 1) + r)) continue;
+          seen.add(k * (R + 1) + r);
+          if (atMain[r]) inA[k] += reg.info[r].n; else outA[k] += reg.info[r].n;
+        }
+      }
+      // улицу пересчитывать, только если такой кусок примыкает к месту у основных стен
+      let any = false;
+      for (let k = 1; k <= parts.count; k++) {
+        if (!wallish[k] || keep[k] || outA[k] <= inA[k]) continue;
+        foreign[k] = 1;
+        if (inA[k] > 0) any = true;
+      }
+      if (any) {
+        const bar = new Uint8Array(n);
+        for (let i = 0; i < n; i++) if (obst[i] && !foreign[parts.labels[i]]) bar[i] = 1;
+        street = streetMask(bar, w, h, rOut2, null);
+        openPockets(street, street0, bar, w, h);
+        for (let i = 0; i < n; i++) if (obst[i]) street[i] = 0;
+      }
+    }
+
+    const dist = dropThin(obst, w, h, scale ? Math.min(3, o.hairM * scale) : 0) ? edt(obst, w, h) : distObst;
 
     // помещения по глубине (segment), затем мебель у стен присоединяется к своим помещениям
     const free = new Uint8Array(n);
@@ -583,7 +1060,7 @@
     // сведения о помещениях
     const K = seg.count;
     const cnt = new Float64Array(K + 1), x0 = new Int32Array(K + 1).fill(w), y0 = new Int32Array(K + 1).fill(h);
-    const x1 = new Int32Array(K + 1).fill(-1), y1 = new Int32Array(K + 1).fill(-1), edge = new Uint8Array(K + 1);
+    const x1 = new Int32Array(K + 1).fill(-1), y1 = new Int32Array(K + 1).fill(-1), edge = new Uint8Array(K + 1), inMain = new Uint8Array(K + 1);
     const first = new Int32Array(K + 1).fill(-1), best = new Float64Array(K + 1).fill(-1), bestI = new Int32Array(K + 1);
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) {
@@ -597,16 +1074,27 @@
         if (y > y1[L]) y1[L] = y;
         if (x === 0 || y === 0 || x === w - 1 || y === h - 1) edge[L] = 1;
         if (dist[i] > best[L]) { best[L] = dist[i]; bestI[L] = i; }
+        const r = reg.labels[i];
+        if (r && atMain[r]) inMain[L] = 1;
       }
     }
     const minPx = scale ? o.minRoomM2 * scale * scale : n0 * 0.0008;
     const eps = Math.max(1, scale ? 0.15 * scale : big * 0.002);
-    // кандидаты: не у края картинки, не меньше ниши, внутри рамки стен здания
+    // Рамка здания: основные стены и крупные куски других стен (наружная стена, разорванная окнами).
+    let bx0 = sx0, by0 = sy0, bx1 = sx1, by1 = sy1;
+    for (let k = 1; k <= parts.count; k++) {
+      const f = parts.info[k];
+      if (!wallish[k] || keep[k] || foreign[k] || f.n < largest * 0.05) continue;
+      bx0 = Math.min(bx0, f.x0); by0 = Math.min(by0, f.y0); bx1 = Math.max(bx1, f.x1); by1 = Math.max(by1, f.y1);
+    }
+    // кандидаты: не у края картинки, не меньше ниши, не уже minWideM, в области у основных стен,
+    // внутри рамки здания
+    const halfW = scale ? o.minWideM * scale / 2 : big * 0.003, halfW2 = halfW * halfW;
     const cand = [];
     for (let L = 1; L <= K; L++) {
-      if (edge[L] || cnt[L] < minPx) continue;
+      if (edge[L] || cnt[L] < minPx || best[L] < halfW2 || !inMain[L]) continue;
       const lx = bestI[L] % w, ly = (bestI[L] - lx) / w;
-      if (lx < sx0 || lx > sx1 || ly < sy0 || ly > sy1) continue;
+      if (lx < bx0 || lx > bx1 || ly < by0 || ly > by1) continue;
       cand.push(L);
     }
     // область, рамка которой охватывает все остальные, — поле вокруг здания (например, внутри рамки листа)
@@ -634,7 +1122,7 @@
     const row = Math.max(1, h0 * 0.05);
     rooms.sort(function (a, b) { return (Math.round(a.bbox[1] / row) - Math.round(b.bbox[1] / row)) || (a.bbox[0] - b.bbox[0]); });
     rooms.forEach(function (r, i) { r.id = i + 1; });
-    return { w: w0, h: h0, scale: scale, rooms: rooms, doorPx: rDoor * 2, ms: Math.round(now() - t0) };
+    return { w: w0, h: h0, scale: scale, rooms: rooms, doorPx: rDoor * 2, ms: Math.round(now() - t0), engine: 'rules', model: null };
   }
 
   // Масштаб по общей площади этажа: сумма площадей найденных помещений = areaM2.
@@ -664,6 +1152,98 @@
   }
 
   // Похоже на коридор: вытянутое и узкое.
+  // Сумма маски в окне (2r+1) x (2r+1), окно обрезается краем снимка. Два прохода по строкам и столбцам.
+  function boxSum(m, w, h, r, tmp, out) {
+    for (let y = 0; y < h; y++) {
+      const row = y * w;
+      let s = 0;
+      for (let x = 0; x <= r && x < w; x++) s += m[row + x];
+      for (let x = 0; x < w; x++) {
+        tmp[row + x] = s;
+        const add = x + r + 1, sub = x - r;
+        if (add < w) s += m[row + add];
+        if (sub >= 0) s -= m[row + sub];
+      }
+    }
+    for (let x = 0; x < w; x++) {
+      let s = 0;
+      for (let y = 0; y <= r && y < h; y++) s += tmp[y * w + x];
+      for (let y = 0; y < h; y++) {
+        out[y * w + x] = s;
+        const add = y + r + 1, sub = y - r;
+        if (add < h) s += tmp[add * w + x];
+        if (sub >= 0) s -= tmp[sub * w + x];
+      }
+    }
+    return out;
+  }
+
+  // Пути эвакуации на плане рисуют зелёным, стены чёрным. Без цвета сеть путает пунктир пути вдоль коридора
+  // с пунктиром стен между дверями и режет коридор. Перед сетью тонкие насыщенно-зелёные штрихи (линии,
+  // стрелки, подписи) заменяются цветом соседей; заливки (толстое зелёное) остаются. Возвращает новый
+  // массив RGBA или исходный, если таких штрихов нет.
+  function stripRouteInk(rgba, w, h) {
+    const n = w * h;
+    const green = new Uint8Array(n);
+    let ng = 0;
+    for (let i = 0; i < n; i++) {
+      const r = rgba[i * 4], g = rgba[i * 4 + 1], b = rgba[i * 4 + 2];
+      if (g < 50 || g < r || g < b) continue;
+      const d = g - (r < b ? r : b);
+      if (d === 0 || d < g * 0.35) continue;
+      const hue = 60 * (2 + (b - r) / d);
+      if (hue >= 80 && hue <= 170) { green[i] = 1; ng++; }
+    }
+    if (!ng) return rgba;
+    const rad = Math.max(2, Math.round(Math.max(w, h) / 256));
+    const full = (2 * rad + 1) * (2 * rad + 1);
+    const tmp = new Uint16Array(n), cnt = new Uint16Array(n);
+    boxSum(green, w, h, rad, tmp, cnt);
+    // толстое зелёное: всё окно зелёное; тонкое: зелёное, рядом с которым нет толстого
+    const core = new Uint8Array(n);
+    for (let i = 0; i < n; i++) if (green[i] && cnt[i] === full) core[i] = 1;
+    boxSum(core, w, h, rad, tmp, cnt);
+    let todo = [];
+    const known = new Uint8Array(n);
+    for (let i = 0; i < n; i++) {
+      if (green[i] && cnt[i] === 0) todo.push(i); else known[i] = 1;
+    }
+    if (!todo.length) return rgba;
+    const out = new Uint8ClampedArray(rgba);
+    // заполнение слоями от краёв штриха: среднее известных соседей (8-связность)
+    for (let pass = 0; pass < 64 && todo.length; pass++) {
+      const next = [], done = [];
+      for (let k = 0; k < todo.length; k++) {
+        const i = todo[k], x = i % w, y = (i - x) / w;
+        let sr = 0, sg = 0, sb = 0, c = 0;
+        for (let dy = -1; dy <= 1; dy++) {
+          const yy = y + dy;
+          if (yy < 0 || yy >= h) continue;
+          for (let dx = -1; dx <= 1; dx++) {
+            const xx = x + dx;
+            if ((dx === 0 && dy === 0) || xx < 0 || xx >= w) continue;
+            const j = yy * w + xx;
+            if (!known[j]) continue;
+            sr += out[j * 4]; sg += out[j * 4 + 1]; sb += out[j * 4 + 2]; c++;
+          }
+        }
+        if (c) done.push(i, sr / c, sg / c, sb / c); else next.push(i);
+      }
+      if (!done.length) break;
+      for (let k = 0; k < done.length; k += 4) {
+        const i = done[k];
+        out[i * 4] = done[k + 1]; out[i * 4 + 1] = done[k + 2]; out[i * 4 + 2] = done[k + 3];
+        known[i] = 1;
+      }
+      todo = next;
+    }
+    for (let k = 0; k < todo.length; k++) {
+      const i = todo[k];
+      out[i * 4] = 255; out[i * 4 + 1] = 255; out[i * 4 + 2] = 255;
+    }
+    return out;
+  }
+
   function looksLikeCorridor(room, scale) {
     const bw = room.bbox[2] - room.bbox[0], bh = room.bbox[3] - room.bbox[1];
     const long = Math.max(bw, bh), short = Math.min(bw, bh);
@@ -672,8 +1252,8 @@
 
   return {
     DEFAULTS: DEFAULTS, findRooms: findRooms, scaleFromArea: scaleFromArea, scaleFromLength: scaleFromLength,
-    roundAreas: roundAreas, looksLikeCorridor: looksLikeCorridor,
+    roundAreas: roundAreas, looksLikeCorridor: looksLikeCorridor, stripRouteInk: stripRouteInk,
     // для тестов
-    _inkMask: inkMask, _edt: edt, _components: components
+    cleanSeg: cleanSeg, _inkMask: inkMask, _edt: edt, _components: components
   };
 }));

@@ -1,0 +1,446 @@
+# CLI-генератор наборов синтетических планов с разметкой и многопроцессорным ускорением.
+
+import argparse
+import collections
+import json
+import multiprocessing
+import os
+import random
+import sys
+import time
+import numpy as np
+from PIL import Image
+
+from . import VERSION, KINDS, DEFAULT_KIND_WEIGHTS, DEFAULT_PHOTO_RATE
+from . import layout, labels, styles, degrade, v2 as v2mod, v3 as v3mod
+
+try:
+    from . import margins
+except ImportError:
+    margins = None
+
+# Консоль Windows по умолчанию в cp1252: без этого печать русского текста прогресса падает.
+for _stream in (sys.stdout, sys.stderr):
+    if hasattr(_stream, "reconfigure"):
+        try:
+            _stream.reconfigure(encoding="utf-8", errors="replace")
+        except (ValueError, OSError):
+            pass
+
+
+def default_data_root():
+    local = os.environ.get("LOCALAPPDATA")
+    if local:
+        return os.path.join(local, "firecalc-build", "ai-data")
+    return os.path.join(os.path.expanduser("~"), "firecalc-build", "ai-data")
+
+
+def _pick_weighted_kind(rng, weights):
+    r = rng.random()
+    acc = 0.0
+    items = list(weights.items())
+    for k, w in items:
+        acc += w
+        if r <= acc:
+            return k
+    return items[-1][0]
+
+
+def _pick_lang(rng):
+    r = rng.random()
+    if r < 0.74:
+        return "ru"
+    if r < 0.89:
+        return "kz"
+    return "lat"
+
+
+def _add_subtle_grain(rng, rgb_img, sigma=2.5):
+    nrng = np.random.default_rng(rng.randrange(0, 2**32))
+    arr = np.asarray(rgb_img, dtype=np.float32)
+    arr += nrng.normal(0.0, sigma, size=arr.shape).astype(np.float32)
+    return Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), mode="RGB")
+
+
+def generate_sample(seed, kind=None, photo_rate=DEFAULT_PHOTO_RATE, kind_weights=None,
+                    layout_family=None, force_photo=None, features=None, set_version="v3"):
+    """Детерминированно генерирует один пример: (rgb_pil, label_u8, meta_dict, jpeg_quality).
+
+    features: None (признаки выбираются по set_version и seed), {} (как v1) или словарь признаков."""
+    weights = kind_weights or DEFAULT_KIND_WEIGHTS
+
+    for attempt in range(5):
+        s_eff = seed if attempt == 0 else (seed * 1000003 + attempt * 97) & 0x7FFFFFFF
+        rng = random.Random(s_eff)
+
+        chosen_kind = kind if kind is not None else _pick_weighted_kind(rng, weights)
+        lang = _pick_lang(rng)
+
+        # Определяем базовый стиль отрисовки и применяем ли фото-искажения.
+        if chosen_kind == "photo":
+            will_photo = True
+            r_base = rng.random()
+            if r_base < 0.45:
+                base_style = "evacuation"
+            elif r_base < 0.70:
+                base_style = "bti"
+            elif r_base < 0.85:
+                base_style = "colored"
+            else:
+                base_style = "cad"
+        elif chosen_kind in ("evacuation", "bti", "colored"):
+            base_style = chosen_kind
+            if force_photo is not None:
+                will_photo = bool(force_photo)
+            else:
+                will_photo = rng.random() < photo_rate
+        else:
+            base_style = chosen_kind
+            will_photo = False
+
+        # Признаки v2 и v3 выбираются отдельными генераторами: v1 и v2 остаются без изменений.
+        r2 = random.Random((s_eff * 2654435761 + 40503) & 0xFFFFFFFF)
+        r3 = random.Random((s_eff * 2246822519 + 3266489917) & 0xFFFFFFFF)
+        if features is None:
+            if set_version == "v1":
+                feats = {}
+            elif set_version == "v2":
+                feats = v2mod.pick_features(r2, chosen_kind, will_photo)
+            else:
+                feats = v2mod.pick_features(r2, chosen_kind, will_photo)
+                feats.update(v3mod.pick_features(r3, base_style, will_photo))
+        else:
+            feats = dict(features)
+        fam = layout_family
+        if fam is None and feats.get("big_rooms"):
+            fam = feats["big_rooms"]
+
+        plan = layout.generate_plan(rng, lang=lang, layout_family=fam)
+        thin_tags = []
+        if feats.get("thin"):
+            thin_tags = v2mod.apply_thin_partitions(r2, plan, hard_to_warp=(chosen_kind in ("scan", "photo") or will_photo))
+            if not any(w.thin > 0.0 for w in plan.walls):
+                feats["thin"] = False
+        if feats.get("thin_dashed"):
+            td_tags = v3mod.apply_dashed_thin_partitions(
+                r3, plan, hard_to_warp=(chosen_kind in ("scan", "photo") or will_photo),
+            )
+            if td_tags:
+                thin_tags.extend(td_tags)
+            else:
+                feats["thin_dashed"] = False
+        if feats.get("route_only") and not v3mod.has_corridor_route_target(plan):
+            feats["route_only"] = False
+
+        # Letterbox: лист рисуется меньше 512 и кладётся на холст; для кадров с перспективой кадр сжимается после.
+        lb_sheet = bool(feats.get("letterbox")) and not will_photo
+        long_side = r2.randint(340, 480) if lb_sheet else 512
+        pl = labels.compute_sheet_placement(rng, plan, base_style, will_photo=will_photo, long_side=long_side)
+
+        rgb, style_tags = styles.render_sheet(rng, plan, pl, base_style, lang=lang, v2=feats)
+        lbl, rids = labels.render_labels(plan, pl)
+        pre_counts = {int(v): int((rids == v).sum()) for v in np.unique(rids) if v > 0}
+
+        tags = list(plan.tags) + list(style_tags)
+        tags.extend(v2mod.feature_tags(feats))
+        tags.extend(thin_tags)
+        if feats.get("margins") and margins is not None:
+            rgb, m_tags = margins.draw_margins(r3, rgb, lbl, pl, plan, base_style, lang)
+            tags.extend(m_tags)
+            if m_tags:
+                tags.append("v3-margins")
+        if feats.get("corridor_route"):
+            rgb, route_tags = v3mod.draw_corridor_routes(r3, rgb, lbl, rids, pl, plan, base_style, lang)
+            tags.extend(route_tags)
+        if feats.get("texture"):
+            rgb, tex_tags = v2mod.apply_paper_texture(r2, rgb, lbl, pl.zones, chosen_kind)
+            tags.extend(tex_tags)
+        if lang != "ru":
+            tags.append(f"lang-{lang}")
+        if chosen_kind == "photo":
+            tags.append(f"base-{base_style}")
+        if pl.edge_touch:
+            tags.append("edge-touch")
+
+        eff_px_per_m = pl.px_per_m
+        if chosen_kind == "scan":
+            rgb, lbl, rids, eff_px_per_m, jpeg_q, d_tags = degrade.apply_scan_degradation(
+                rng, rgb, lbl, rids, pl.px_per_m,
+            )
+            tags.extend(d_tags)
+        elif will_photo:
+            rgb, lbl, rids, eff_px_per_m, jpeg_q, d_tags = degrade.apply_photo_degradation(
+                rng, rgb, lbl, rids, pl.px_per_m,
+            )
+            tags.extend(d_tags)
+        elif chosen_kind == "sketch":
+            # Легкое зерно бумаги и опциональный наклон до 2 град.
+            rgb = _add_subtle_grain(rng, rgb, sigma=rng.uniform(2.0, 4.5))
+            if rng.random() < 0.45:
+                ang = rng.uniform(-2.0, 2.0)
+                if abs(ang) > 0.25:
+                    coeffs = degrade._solve_affine_rotation(pl.W, pl.H, ang, scale=0.98)
+                    bg_rgb = rgb.getpixel((0, 0))
+                    rgb, lbl, rids = labels.warp_with_labels(
+                        rgb, lbl, rids, (pl.W, pl.H), Image.Transform.AFFINE, coeffs, bg_rgb=bg_rgb,
+                    )
+                    tags.append("skew")
+            jpeg_q = rng.randint(72, 92)
+        else:
+            # Цифровые планы: иногда легкий шум/сжатие как у скриншота из мессенджера.
+            if rng.random() < 0.25:
+                rgb = _add_subtle_grain(rng, rgb, sigma=rng.uniform(0.8, 2.2))
+            jpeg_q = rng.randint(76, 95)
+
+        if feats.get("letterbox"):
+            shrink = r2.uniform(0.75, 0.93) if will_photo else None
+            rgb, lbl, rids, f_sc = v2mod.paste_on_canvas(r2, rgb, lbl, rids, shrink=shrink)
+            eff_px_per_m *= f_sc
+
+        lbl_clean, rooms_json = labels.finalize_and_extract_rooms(
+            plan, lbl, rids, eff_px_per_m, pre_warp_counts=pre_counts,
+        )
+
+        # Проверяем размер и наличие помещений.
+        W_out, H_out = rgb.size
+        if (lbl_clean.shape == (H_out, W_out)
+                and max(W_out, H_out) == 512
+                and min(W_out, H_out) >= 256
+                and len(rooms_json) >= 2):
+            meta = {
+                "kind": chosen_kind,
+                "tags": list(dict.fromkeys(tags)),
+                "pxPerM": round(float(eff_px_per_m), 2),
+                "rooms": rooms_json,
+                "seed": int(seed),
+            }
+            return rgb, lbl_clean, meta, int(jpeg_q)
+
+    raise RuntimeError(f"Не удалось сгенерировать корректный пример для seed={seed}")
+
+
+def save_sample(out_dir, index_1based, rgb_img, label_u8, meta, jpeg_quality):
+    """Сохраняет тройку файлов NNNNNN.jpg, NNNNNN.png, NNNNNN.json."""
+    stem = f"{index_1based:06d}"
+    jpg_path = os.path.join(out_dir, f"{stem}.jpg")
+    png_path = os.path.join(out_dir, f"{stem}.png")
+    json_path = os.path.join(out_dir, f"{stem}.json")
+
+    rgb_img.save(jpg_path, format="JPEG", quality=int(jpeg_quality), subsampling=0 if jpeg_quality >= 90 else 2)
+    Image.fromarray(label_u8, mode="L").save(png_path, format="PNG")
+    with open(json_path, "w", encoding="utf-8") as f:
+        json.dump(meta, f, ensure_ascii=False, separators=(",", ":"))
+
+    return (
+        os.path.getsize(jpg_path)
+        + os.path.getsize(png_path)
+        + os.path.getsize(json_path)
+    )
+
+
+def _worker_task(args):
+    out_dir, idx, sample_seed, photo_rate, set_version = args
+    rgb, lbl, meta, jq = generate_sample(sample_seed, photo_rate=photo_rate, set_version=set_version)
+    nbytes = save_sample(out_dir, idx, rgb, lbl, meta, jq)
+    has_photo = (meta["kind"] == "photo") or ("photo" in meta["tags"])
+    v2_tags = [t for t in meta["tags"] if t.startswith("v2-")]
+    v3_tags = [t for t in meta["tags"] if t.startswith("v3-") or t.startswith("margin-")]
+    has_thin_dashed = "thin-dashed" in meta["tags"]
+    return idx, meta["kind"], has_photo, len(meta["rooms"]), nbytes, v2_tags, v3_tags, has_thin_dashed
+
+
+def _generate_split(split_name, out_dir, count, base_seed, split_offset, workers, photo_rate, set_name, set_version):
+    os.makedirs(out_dir, exist_ok=True)
+    tasks = [
+        (out_dir, i, base_seed + split_offset + i, photo_rate, set_version)
+        for i in range(1, count + 1)
+    ]
+
+    t0 = time.perf_counter()
+    kind_counts = collections.Counter()
+    photo_count = 0
+    total_rooms = 0
+    total_bytes = 0
+    done = 0
+    feat_counts = collections.Counter()
+    any_feat = 0
+    v3_feat_counts = collections.Counter()
+    any_v3_feat = 0
+    thin_dashed_count = 0
+
+    def _note(v2_tags, v3_tags, has_td):
+        nonlocal any_feat, any_v3_feat, thin_dashed_count
+        if v2_tags:
+            any_feat += 1
+        for t in v2_tags:
+            feat_counts[t] += 1
+        if v3_tags:
+            any_v3_feat += 1
+        for t in v3_tags:
+            v3_feat_counts[t] += 1
+        if has_td:
+            thin_dashed_count += 1
+
+    if workers <= 1 or count <= 4:
+        for task in tasks:
+            _, k, has_p, nr, nb, vt, v3t, has_td = _worker_task(task)
+            _note(vt, v3t, has_td)
+            kind_counts[k] += 1
+            if has_p:
+                photo_count += 1
+            total_rooms += nr
+            total_bytes += nb
+            done += 1
+    else:
+        chunk = max(1, min(24, count // (workers * 6) + 1))
+        with multiprocessing.Pool(processes=workers) as pool:
+            for _, k, has_p, nr, nb, vt, v3t, has_td in pool.imap_unordered(_worker_task, tasks, chunksize=chunk):
+                _note(vt, v3t, has_td)
+                kind_counts[k] += 1
+                if has_p:
+                    photo_count += 1
+                total_rooms += nr
+                total_bytes += nb
+                done += 1
+                if done % 500 == 0 or done == count:
+                    el = max(1e-3, time.perf_counter() - t0)
+                    print(f"[{split_name}] {done}/{count} ({done / el:.1f} прим/с)", flush=True)
+
+    dt = max(1e-3, time.perf_counter() - t0)
+    speed = count / dt
+    kind_fracs = {k: round(kind_counts.get(k, 0) / max(1, count), 4) for k in KINDS}
+
+    index_data = {
+        "setName": set_name,
+        "setVersion": set_version,
+        "split": split_name,
+        "count": count,
+        "kindCounts": {k: int(kind_counts.get(k, 0)) for k in KINDS},
+        "kindFractions": kind_fracs,
+        "photoCount": int(photo_count),
+        "photoFraction": round(photo_count / max(1, count), 4),
+        "avgRooms": round(total_rooms / max(1, count), 2),
+        "v2Features": {t: int(n) for t, n in sorted(feat_counts.items())},
+        "v2FeatureFractions": {t: round(n / max(1, count), 4) for t, n in sorted(feat_counts.items())},
+        "v2AnyFeatureFraction": round(any_feat / max(1, count), 4),
+        "v3Features": {t: int(n) for t, n in sorted(v3_feat_counts.items())},
+        "v3FeatureFractions": {t: round(n / max(1, count), 4) for t, n in sorted(v3_feat_counts.items())},
+        "v3AnyFeatureFraction": round(any_v3_feat / max(1, count), 4),
+        "thinDashedCount": int(thin_dashed_count),
+        "thinDashedFraction": round(thin_dashed_count / max(1, count), 4),
+        "generatorVersion": VERSION,
+        "params": {
+            "setVersion": set_version,
+            "seed": base_seed,
+            "splitOffset": split_offset,
+            "photoRate": photo_rate,
+            "kindWeights": DEFAULT_KIND_WEIGHTS,
+            "featureRates": v2mod.FEATURE_RATES,
+            "v3FeatureRates": v3mod.FEATURE_RATES,
+            "workers": workers,
+        },
+        "durationSec": round(dt, 2),
+        "samplesPerSec": round(speed, 2),
+        "diskBytes": int(total_bytes),
+    }
+    idx_path = os.path.join(out_dir, "index.json")
+    with open(idx_path, "w", encoding="utf-8") as f:
+        json.dump(index_data, f, ensure_ascii=False, indent=2)
+    return index_data
+
+
+def _is_inside_repo(path):
+    repo_root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
+    target = os.path.abspath(path)
+    try:
+        return os.path.commonpath([repo_root, target]) == repo_root
+    except ValueError:
+        return False
+
+
+def generate_dataset(out_root, set_name="v3", train_count=6000, val_count=300,
+                     seed=202601, workers=0, photo_rate=DEFAULT_PHOTO_RATE, set_version=None):
+    """Генерирует полный набор (train и val) с файлами index.json."""
+    if set_version is None:
+        set_version = set_name if set_name in ("v1", "v2", "v3") else "v3"
+    set_dir = os.path.join(out_root, set_name) if set_name else out_root
+    if _is_inside_repo(set_dir):
+        raise ValueError(f"Папка набора данных не должна находиться внутри репозитория: {set_dir}")
+
+    if workers <= 0:
+        workers = max(1, min(12, os.cpu_count() or 4))
+
+    os.makedirs(set_dir, exist_ok=True)
+    t_all = time.perf_counter()
+
+    train_info = _generate_split(
+        "train", os.path.join(set_dir, "train"),
+        train_count, seed, 0, workers, photo_rate, set_name, set_version,
+    ) if train_count > 0 else None
+
+    val_info = _generate_split(
+        "val", os.path.join(set_dir, "val"),
+        val_count, seed, 1_000_000, workers, photo_rate, set_name, set_version,
+    ) if val_count > 0 else None
+
+    total_n = train_count + val_count
+    total_dt = max(1e-3, time.perf_counter() - t_all)
+    total_bytes = (train_info["diskBytes"] if train_info else 0) + (val_info["diskBytes"] if val_info else 0)
+
+    summary = {
+        "setName": set_name,
+        "setVersion": set_version,
+        "generatorVersion": VERSION,
+        "totalCount": total_n,
+        "durationSec": round(total_dt, 2),
+        "samplesPerSec": round(total_n / total_dt, 2),
+        "diskBytes": int(total_bytes),
+        "diskMB": round(total_bytes / (1024.0 * 1024.0), 2),
+        "train": train_info,
+        "val": val_info,
+    }
+    with open(os.path.join(set_dir, "index.json"), "w", encoding="utf-8") as f:
+        json.dump(summary, f, ensure_ascii=False, indent=2)
+    return summary
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="Генератор синтетических планов этажей с разметкой")
+    parser.add_argument("--name", default=None, help="Имя набора (папка внутри ai-data; по умолчанию как --set)")
+    parser.add_argument("--set", dest="set_version", default=None, choices=("v1", "v2", "v3"),
+                        help="Версия набора признаков (v1, v2, v3)")
+    parser.add_argument("--out", default=default_data_root(), help="Базовая папка вне репозитория")
+    parser.add_argument("--train", type=int, default=6000, help="Число примеров в train")
+    parser.add_argument("--val", type=int, default=300, help="Число примеров в val")
+    parser.add_argument("--seed", type=int, default=202601, help="Начальный seed")
+    parser.add_argument("--workers", type=int, default=0, help="Число процессов (0 = авто)")
+    parser.add_argument("--photo-rate", type=float, default=DEFAULT_PHOTO_RATE, help="Доля фото-искажений")
+    args = parser.parse_args(argv)
+
+    set_version = args.set_version
+    set_name = args.name
+    if set_version is None:
+        set_version = set_name if set_name in ("v1", "v2", "v3") else "v3"
+    if set_name is None:
+        set_name = set_version
+
+    summary = generate_dataset(
+        out_root=args.out,
+        set_name=set_name,
+        train_count=args.train,
+        val_count=args.val,
+        seed=args.seed,
+        workers=args.workers,
+        photo_rate=args.photo_rate,
+        set_version=set_version,
+    )
+    print(
+        f"Готово: {summary['setName']} ({summary['setVersion']}, {summary['totalCount']} примеров) "
+        f"за {summary['durationSec']} с ({summary['samplesPerSec']} прим/с), размер {summary['diskMB']} МБ",
+        flush=True,
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,6 +1,6 @@
 {
   "appId": "kz.firecalc.app",
-  "appName": "Огнетушители",
+  "appName": "flan",
   "webDir": "www",
   "android": {
     "allowMixedContent": false,
