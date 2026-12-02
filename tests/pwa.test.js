@@ -59,7 +59,7 @@ test('манифест: всё, что нужно для установки на
     const action = new URL(s.url, 'https://x/').searchParams.get('action');
     assert.ok(app.includes("action === '" + action + "'"), 'ярлык ' + s.url);
   });
-  // «Поделиться → Огнетушители»: приём фото плана службой sw.js
+  // «Поделиться → flan»: приём фото плана службой sw.js
   assert.equal(man.share_target.method, 'POST');
   assert.equal(man.share_target.params.files[0].name, 'plan');
   const sw = read('sw.js');
