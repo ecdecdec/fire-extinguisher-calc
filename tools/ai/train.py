@@ -55,6 +55,24 @@ def lr_at(p, lr, warm=0.03, floor=0.02):
 _POWER = []
 
 
+def no_throttle(_worker_id=None):
+    # Процесс без окна Windows считает фоновым и урезает ему частоту (EcoQoS): обучение шло вдвое медленнее
+    if os.name != 'nt':
+        return
+    try:
+        import ctypes
+
+        class PPTS(ctypes.Structure):
+            _fields_ = [('Version', ctypes.c_ulong), ('ControlMask', ctypes.c_ulong), ('StateMask', ctypes.c_ulong)]
+
+        st = PPTS(1, 1, 0)  # PROCESS_POWER_THROTTLING_EXECUTION_SPEED под контролем, экономия выключена
+        k32 = ctypes.windll.kernel32
+        k32.GetCurrentProcess.restype = ctypes.c_void_p
+        k32.SetProcessInformation(ctypes.c_void_p(k32.GetCurrentProcess()), 4, ctypes.byref(st), ctypes.sizeof(st))
+    except Exception as e:  # noqa: BLE001
+        print('не удалось снять экономию питания: %s' % e)
+
+
 def keep_awake():
     # Windows не уходит в сон по простою, пока идёт обучение; запрет снимается при выходе процесса.
     # Закрытая крышка всё равно усыпляет ноутбук: это решают настройки питания.
@@ -76,6 +94,7 @@ def keep_awake():
             k32.PowerSetRequest(ctypes.c_void_p(h), 1)  # PowerRequestSystemRequired
             k32.PowerSetRequest(ctypes.c_void_p(h), 3)  # PowerRequestExecutionRequired
             _POWER.append((ctx, h))
+        no_throttle()
     except Exception as e:  # noqa: BLE001
         print('не удалось запретить сон: %s' % e)
 
@@ -85,7 +104,7 @@ def make_loader(sources, crop, batch, workers, epoch_size, timeout=0):
     sm = WeightedRandomSampler(ds.weights, num_samples=epoch_size, replacement=True)
     return DataLoader(ds, batch_size=batch, sampler=sm, num_workers=workers, drop_last=True,
                       persistent_workers=workers > 0, prefetch_factor=4 if workers > 0 else None,
-                      timeout=timeout if workers > 0 else 0)
+                      timeout=timeout if workers > 0 else 0, worker_init_fn=no_throttle if workers > 0 else None)
 
 
 def main():
@@ -109,6 +128,7 @@ def main():
     ap.add_argument('--final-n', type=int, default=0, help='снимков val в итоговой оценке (0: все)')
     ap.add_argument('--cfg', default='', help='json с ширинами модели')
     ap.add_argument('--resume', action='store_true')
+    ap.add_argument('--init', default='', help='чекпоинт с начальными весами для дообучения (расписание с нуля)')
     ap.add_argument('--save-every', type=float, default=5, help='минут между записями last.pt')
     ap.add_argument('--loader-timeout', type=float, default=300, help='секунд ожидания пачки от загрузчика')
     ap.add_argument('--max-gap', type=float, default=120,
@@ -126,6 +146,10 @@ def main():
     cfg = dict(DEFAULT_CFG)
     if a.cfg:
         cfg.update(json.loads(a.cfg))
+    init_ck = None
+    if a.init and not (a.resume and os.path.exists(last)):
+        init_ck = torch.load(a.init, map_location='cpu', weights_only=False)
+        cfg.update(init_ck.get('cfg', {}))
     model = PlanSeg(cfg).to(memory_format=torch.channels_last)
     opt = torch.optim.AdamW(model.parameters(), lr=a.lr, weight_decay=a.wd)
     step, elapsed, seen = 0, 0.0, 0
@@ -137,6 +161,9 @@ def main():
         step, elapsed, seen = ck['step'], ck['elapsed'], ck.get('seen', 0)
         best = ck.get('best', -1.0)
         print('продолжение: шаг %d, %.1f мин' % (step, elapsed / 60))
+    elif init_ck is not None:
+        model.load_state_dict(init_ck['model'])
+        print('начальные веса: %s (шаг %d)' % (a.init, init_ck.get('step', 0)))
     print('параметров: %d, модель: %s' % (count_params(model), json.dumps(cfg)))
 
     src = make_sources(a.data, 'train', a.min_conf)
