@@ -1152,6 +1152,98 @@
   }
 
   // Похоже на коридор: вытянутое и узкое.
+  // Сумма маски в окне (2r+1) x (2r+1), окно обрезается краем снимка. Два прохода по строкам и столбцам.
+  function boxSum(m, w, h, r, tmp, out) {
+    for (let y = 0; y < h; y++) {
+      const row = y * w;
+      let s = 0;
+      for (let x = 0; x <= r && x < w; x++) s += m[row + x];
+      for (let x = 0; x < w; x++) {
+        tmp[row + x] = s;
+        const add = x + r + 1, sub = x - r;
+        if (add < w) s += m[row + add];
+        if (sub >= 0) s -= m[row + sub];
+      }
+    }
+    for (let x = 0; x < w; x++) {
+      let s = 0;
+      for (let y = 0; y <= r && y < h; y++) s += tmp[y * w + x];
+      for (let y = 0; y < h; y++) {
+        out[y * w + x] = s;
+        const add = y + r + 1, sub = y - r;
+        if (add < h) s += tmp[add * w + x];
+        if (sub >= 0) s -= tmp[sub * w + x];
+      }
+    }
+    return out;
+  }
+
+  // Пути эвакуации на плане рисуют зелёным, стены чёрным. Без цвета сеть путает пунктир пути вдоль коридора
+  // с пунктиром стен между дверями и режет коридор. Перед сетью тонкие насыщенно-зелёные штрихи (линии,
+  // стрелки, подписи) заменяются цветом соседей; заливки (толстое зелёное) остаются. Возвращает новый
+  // массив RGBA или исходный, если таких штрихов нет.
+  function stripRouteInk(rgba, w, h) {
+    const n = w * h;
+    const green = new Uint8Array(n);
+    let ng = 0;
+    for (let i = 0; i < n; i++) {
+      const r = rgba[i * 4], g = rgba[i * 4 + 1], b = rgba[i * 4 + 2];
+      if (g < 50 || g < r || g < b) continue;
+      const d = g - (r < b ? r : b);
+      if (d === 0 || d < g * 0.35) continue;
+      const hue = 60 * (2 + (b - r) / d);
+      if (hue >= 80 && hue <= 170) { green[i] = 1; ng++; }
+    }
+    if (!ng) return rgba;
+    const rad = Math.max(2, Math.round(Math.max(w, h) / 256));
+    const full = (2 * rad + 1) * (2 * rad + 1);
+    const tmp = new Uint16Array(n), cnt = new Uint16Array(n);
+    boxSum(green, w, h, rad, tmp, cnt);
+    // толстое зелёное: всё окно зелёное; тонкое: зелёное, рядом с которым нет толстого
+    const core = new Uint8Array(n);
+    for (let i = 0; i < n; i++) if (green[i] && cnt[i] === full) core[i] = 1;
+    boxSum(core, w, h, rad, tmp, cnt);
+    let todo = [];
+    const known = new Uint8Array(n);
+    for (let i = 0; i < n; i++) {
+      if (green[i] && cnt[i] === 0) todo.push(i); else known[i] = 1;
+    }
+    if (!todo.length) return rgba;
+    const out = new Uint8ClampedArray(rgba);
+    // заполнение слоями от краёв штриха: среднее известных соседей (8-связность)
+    for (let pass = 0; pass < 64 && todo.length; pass++) {
+      const next = [], done = [];
+      for (let k = 0; k < todo.length; k++) {
+        const i = todo[k], x = i % w, y = (i - x) / w;
+        let sr = 0, sg = 0, sb = 0, c = 0;
+        for (let dy = -1; dy <= 1; dy++) {
+          const yy = y + dy;
+          if (yy < 0 || yy >= h) continue;
+          for (let dx = -1; dx <= 1; dx++) {
+            const xx = x + dx;
+            if ((dx === 0 && dy === 0) || xx < 0 || xx >= w) continue;
+            const j = yy * w + xx;
+            if (!known[j]) continue;
+            sr += out[j * 4]; sg += out[j * 4 + 1]; sb += out[j * 4 + 2]; c++;
+          }
+        }
+        if (c) done.push(i, sr / c, sg / c, sb / c); else next.push(i);
+      }
+      if (!done.length) break;
+      for (let k = 0; k < done.length; k += 4) {
+        const i = done[k];
+        out[i * 4] = done[k + 1]; out[i * 4 + 1] = done[k + 2]; out[i * 4 + 2] = done[k + 3];
+        known[i] = 1;
+      }
+      todo = next;
+    }
+    for (let k = 0; k < todo.length; k++) {
+      const i = todo[k];
+      out[i * 4] = 255; out[i * 4 + 1] = 255; out[i * 4 + 2] = 255;
+    }
+    return out;
+  }
+
   function looksLikeCorridor(room, scale) {
     const bw = room.bbox[2] - room.bbox[0], bh = room.bbox[3] - room.bbox[1];
     const long = Math.max(bw, bh), short = Math.min(bw, bh);
@@ -1160,7 +1252,7 @@
 
   return {
     DEFAULTS: DEFAULTS, findRooms: findRooms, scaleFromArea: scaleFromArea, scaleFromLength: scaleFromLength,
-    roundAreas: roundAreas, looksLikeCorridor: looksLikeCorridor,
+    roundAreas: roundAreas, looksLikeCorridor: looksLikeCorridor, stripRouteInk: stripRouteInk,
     // для тестов
     cleanSeg: cleanSeg, _inkMask: inkMask, _edt: edt, _components: components
   };
