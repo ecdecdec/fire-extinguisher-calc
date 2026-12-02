@@ -1,0 +1,320 @@
+{
+ "image": "inbox/86-floor-plan-of-the-house-of-the-small-fountain-by-c.jpg",
+ "model": "Gemini 4 Neon (High)",
+ "date": "2026-12-02",
+ "seconds": 285,
+ "hints": {
+  "sheet": [
+   20,
+   26,
+   986,
+   955
+  ],
+  "building": [
+   [
+    188,
+    244,
+    679,
+    738
+   ]
+  ],
+  "outside": [
+   {
+    "what": "title",
+    "box": [
+     62,
+     240,
+     129,
+     934
+    ]
+   },
+   {
+    "what": "dimension",
+    "box": [
+     721,
+     266,
+     747,
+     668
+    ]
+   },
+   {
+    "what": "text",
+    "box": [
+     752,
+     263,
+     788,
+     577
+    ]
+   },
+   {
+    "what": "text",
+    "box": [
+     838,
+     537,
+     953,
+     818
+    ]
+   },
+   {
+    "what": "stamp",
+    "box": [
+     946,
+     35,
+     965,
+     129
+    ]
+   },
+   {
+    "what": "photo-background",
+    "box": [
+     0,
+     0,
+     20,
+     1000
+    ]
+   },
+   {
+    "what": "photo-background",
+    "box": [
+     986,
+     0,
+     1000,
+     1000
+    ]
+   },
+   {
+    "what": "photo-background",
+    "box": [
+     0,
+     0,
+     1000,
+     26
+    ]
+   },
+   {
+    "what": "photo-background",
+    "box": [
+     0,
+     955,
+     1000,
+     1000
+    ]
+   }
+  ],
+  "rooms": [
+   {
+    "seed": [
+     303,
+     427
+    ],
+    "label": "",
+    "kind": "hall"
+   },
+   {
+    "seed": [
+     223,
+     655
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     280,
+     657
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     370,
+     336
+    ],
+    "label": "",
+    "kind": "corridor"
+   },
+   {
+    "seed": [
+     371,
+     406
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     371,
+     502
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     371,
+     588
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     351,
+     650
+    ],
+    "label": "",
+    "kind": "corridor"
+   },
+   {
+    "seed": [
+     350,
+     683
+    ],
+    "label": "",
+    "kind": "closet"
+   },
+   {
+    "seed": [
+     391,
+     667
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     433,
+     669
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     427,
+     607
+    ],
+    "label": "",
+    "kind": "closet"
+   },
+   {
+    "seed": [
+     556,
+     465
+    ],
+    "label": "",
+    "kind": "hall"
+   },
+   {
+    "seed": [
+     433,
+     538
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     477,
+     540
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     516,
+     543
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     478,
+     669
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     530,
+     656
+    ],
+    "label": "",
+    "kind": "hall"
+   },
+   {
+    "seed": [
+     625,
+     340
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     625,
+     400
+    ],
+    "label": "",
+    "kind": "corridor"
+   },
+   {
+    "seed": [
+     612,
+     461
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     652,
+     458
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     629,
+     541
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     648,
+     618
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     650,
+     666
+    ],
+    "label": "",
+    "kind": "corridor"
+   },
+   {
+    "seed": [
+     650,
+     709
+    ],
+    "label": "",
+    "kind": "room"
+   }
+  ],
+  "printedAreas": false,
+  "wallColor": "black",
+  "wallStyle": "solid-black",
+  "glare": false,
+  "notes": "1826 Italian archival floor plan of a Pompeian house featuring blue-tinted water basins and channel, a mosaic fountain, unlabeled rooms, and a graphic scale in Neapolitan palms."
+ }
+}
