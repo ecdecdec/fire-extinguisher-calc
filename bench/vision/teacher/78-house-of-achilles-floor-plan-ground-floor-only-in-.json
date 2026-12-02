@@ -1,0 +1,421 @@
+{
+ "image": "inbox/78-house-of-achilles-floor-plan-ground-floor-only-in-.jpg",
+ "model": "Gemini 4 Neon (High)",
+ "date": "2026-12-01",
+ "seconds": 259,
+ "hints": {
+  "sheet": null,
+  "building": [
+   [
+    252,
+    264,
+    888,
+    818
+   ]
+  ],
+  "outside": [
+   {
+    "what": "title",
+    "box": [
+     20,
+     142,
+     60,
+     860
+    ]
+   },
+   {
+    "what": "text",
+    "box": [
+     75,
+     286,
+     106,
+     672
+    ]
+   },
+   {
+    "what": "text",
+    "box": [
+     134,
+     355,
+     158,
+     548
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     156,
+     78,
+     232,
+     819
+    ]
+   },
+   {
+    "what": "text",
+    "box": [
+     232,
+     335,
+     254,
+     738
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     222,
+     78,
+     888,
+     263
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     500,
+     263,
+     720,
+     310
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     720,
+     263,
+     888,
+     350
+    ]
+   },
+   {
+    "what": "text",
+    "box": [
+     731,
+     320,
+     748,
+     350
+    ]
+   },
+   {
+    "what": "dimension",
+    "box": [
+     914,
+     264,
+     946,
+     838
+    ]
+   },
+   {
+    "what": "text",
+    "box": [
+     962,
+     468,
+     983,
+     620
+    ]
+   }
+  ],
+  "rooms": [
+   {
+    "seed": [
+     294,
+     370
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     278,
+     493
+    ],
+    "label": "",
+    "kind": "corridor"
+   },
+   {
+    "seed": [
+     294,
+     602
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     353,
+     372
+    ],
+    "label": "a",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     350,
+     671
+    ],
+    "label": "b",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     448,
+     512
+    ],
+    "label": "Atrium",
+    "kind": "hall"
+   },
+   {
+    "seed": [
+     391,
+     372
+    ],
+    "label": "c",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     416,
+     636
+    ],
+    "label": "d",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     450,
+     384
+    ],
+    "label": "e",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     464,
+     678
+    ],
+    "label": "f",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     535,
+     441
+    ],
+    "label": "k",
+    "kind": "corridor"
+   },
+   {
+    "seed": [
+     479,
+     520
+    ],
+    "label": "Tablinum",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     510,
+     675
+    ],
+    "label": "g",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     514,
+     341
+    ],
+    "label": "l",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     568,
+     351
+    ],
+    "label": "m",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     575,
+     522
+    ],
+    "label": "h i",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     595,
+     650
+    ],
+    "label": "s u t",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     608,
+     376
+    ],
+    "label": "n",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     640,
+     426
+    ],
+    "label": "o",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     699,
+     379
+    ],
+    "label": "p",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     682,
+     550
+    ],
+    "label": "q",
+    "kind": "hall"
+   },
+   {
+    "seed": [
+     736,
+     560
+    ],
+    "label": "Peristylium",
+    "kind": "corridor"
+   },
+   {
+    "seed": [
+     766,
+     390
+    ],
+    "label": "",
+    "kind": "closet"
+   },
+   {
+    "seed": [
+     793,
+     396
+    ],
+    "label": "w",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     817,
+     412
+    ],
+    "label": "",
+    "kind": "closet"
+   },
+   {
+    "seed": [
+     850,
+     404
+    ],
+    "label": "x",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     848,
+     574
+    ],
+    "label": "Triclinium",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     801,
+     762
+    ],
+    "label": "y",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     858,
+     762
+    ],
+    "label": "z",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     292,
+     755
+    ],
+    "label": "a b c",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     466,
+     804
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     482,
+     742
+    ],
+    "label": "f",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     548,
+     806
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     558,
+     748
+    ],
+    "label": "",
+    "kind": "corridor"
+   },
+   {
+    "seed": [
+     618,
+     774
+    ],
+    "label": "g",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     672,
+     774
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     748,
+     774
+    ],
+    "label": "",
+    "kind": "room"
+   }
+  ],
+  "printedAreas": false,
+  "wallColor": "black",
+  "wallStyle": "solid-black",
+  "glare": false,
+  "notes": "Historical 1882 archaeological plan of a Pompeian Roman house shaded in blue with an adjacent partial building shaded in brown on the right, cobblestone streets along the north and west sides, and slightly tilted walls."
+ }
+}
