@@ -40,6 +40,15 @@
         </provider>
     </application>
 
+    <!-- Кнопка «Сфотографировать план» открывает приложение камеры. С Android 11 без этого
+         объявления система не показывает приложению камеру, и вместо неё открывается галерея.
+         Разрешение CAMERA не нужно: снимает системная камера. -->
+    <queries>
+        <intent>
+            <action android:name="android.media.action.IMAGE_CAPTURE" />
+        </intent>
+    </queries>
+
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
