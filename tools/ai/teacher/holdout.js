@@ -18,7 +18,12 @@ function readIds(file, pick) {
 function heldOut(dir) {
   const base = dir || VISION;
   const set = new Set();
-  readIds(path.join(base, 'expect.json'), function (o) { return Object.keys(o); }).forEach(function (id) { set.add(id); });
+  // План стенда может лежать и во входящих под своим именем (inboxId): он тоже отложен
+  readIds(path.join(base, 'expect.json'), function (o) {
+    const ids = Object.keys(o);
+    Object.keys(o).forEach(function (id) { if (o[id] && o[id].inboxId) ids.push(o[id].inboxId); });
+    return ids;
+  }).forEach(function (id) { set.add(id); });
   readIds(path.join(base, 'holdout.json'), function (o) { return o.ids || []; }).forEach(function (id) { set.add(id); });
   const gt = path.join(base, 'gt');
   if (fs.existsSync(gt)) {

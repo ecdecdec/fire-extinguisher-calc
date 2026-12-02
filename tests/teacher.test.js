@@ -97,12 +97,15 @@ test('планы стенда, эталона и страницы разметк
   const path = require('node:path');
   const { heldOut } = require('../tools/ai/teacher/holdout.js');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'holdout-'));
-  fs.writeFileSync(path.join(dir, 'expect.json'), JSON.stringify({ 'bench-a': { kind: 'scan' } }));
+  fs.writeFileSync(path.join(dir, 'expect.json'), JSON.stringify({
+    'bench-a': { kind: 'scan' }, 'bench-e': { kind: 'scan', inboxId: '11-inbox-e' }
+  }));
   fs.writeFileSync(path.join(dir, 'holdout.json'), JSON.stringify({ ids: ['page-b'] }));
   fs.mkdirSync(path.join(dir, 'gt'));
   fs.writeFileSync(path.join(dir, 'gt', 'draft-c.json'), JSON.stringify({ status: 'draft' }));
   const held = heldOut(dir);
   fs.rmSync(dir, { recursive: true, force: true });
   assert.ok(held.has('bench-a') && held.has('page-b') && held.has('draft-c'));
+  assert.ok(held.has('bench-e') && held.has('11-inbox-e'));
   assert.ok(!held.has('inbox-d'));
 });
