@@ -28,7 +28,7 @@ function assets() {
 // а хостинг и другие компьютеры — с LF; номер сборки от этого меняться не должен.
 function normalized(file) {
   const buf = fs.readFileSync(path.join(ROOT, file));
-  if (!/\.(html|js|webmanifest|css|svg)$/.test(file)) return buf;
+  if (!/\.(html|js|json|webmanifest|css|svg)$/.test(file)) return buf;
   let s = buf.toString('utf8').replace(/\r\n/g, '\n');
   if (file === 'index.html') s = s.replace(/\?v=[A-Za-z0-9._-]+/g, '?v=#');
   if (file === 'js/config.js') s = s.replace(/\n\s*build: '[^']*',?/g, '').replace(/version: '[^']*'/g, "version: '#'");
