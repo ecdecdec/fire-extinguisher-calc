@@ -1244,6 +1244,85 @@
     return out;
   }
 
+  // ---------- распознавание с нейросетью ----------
+
+  // Маленький снимок (скриншот плана с сайта или из документа, длинная сторона меньше 900 точек)
+  // перед сетью увеличивается вдвое, а сеть получает 768 точек вместо 512: иначе перегородки
+  // толщиной в одну точку пропадают на входе сети и соседние помещения сливаются.
+  // Планы стенда не меньше 983 точек, для них ничего не меняется.
+  const SMALL_SIDE = 900, SMALL_K = 2, SMALL_NET = 768;
+
+  // Билинейное увеличение RGBA вдвое по центрам точек.
+  function upscale2(rgba, w, h) {
+    const W = w * 2, H = h * 2, out = new Uint8ClampedArray(W * H * 4);
+    for (let y = 0; y < H; y++) {
+      let sy = (y + 0.5) / 2 - 0.5;
+      if (sy < 0) sy = 0;
+      if (sy > h - 1) sy = h - 1;
+      const y0 = Math.floor(sy), y1 = y0 + 1 < h ? y0 + 1 : y0, fy = sy - y0;
+      for (let x = 0; x < W; x++) {
+        let sx = (x + 0.5) / 2 - 0.5;
+        if (sx < 0) sx = 0;
+        if (sx > w - 1) sx = w - 1;
+        const x0 = Math.floor(sx), x1 = x0 + 1 < w ? x0 + 1 : x0, fx = sx - x0;
+        const a = (y0 * w + x0) * 4, b = (y0 * w + x1) * 4, c = (y1 * w + x0) * 4, d = (y1 * w + x1) * 4, o = (y * W + x) * 4;
+        for (let ch = 0; ch < 4; ch++) {
+          const top = rgba[a + ch] + (rgba[b + ch] - rgba[a + ch]) * fx;
+          const bot = rgba[c + ch] + (rgba[d + ch] - rgba[c + ch]) * fx;
+          out[o + ch] = top + (bot - top) * fy;
+        }
+      }
+    }
+    return out;
+  }
+
+  // Результат по увеличенному снимку в координатах исходного: площади в м² не меняются,
+  // масштаб (точек на метр), точки и контуры делятся на k.
+  function unscaleResult(out, k) {
+    out.w = Math.round(out.w / k);
+    out.h = Math.round(out.h / k);
+    out.scale = out.scale / k;
+    out.doorPx = out.doorPx / k;
+    out.rooms.forEach(function (r) {
+      r.px = Math.round(r.px / (k * k));
+      r.bbox = r.bbox.map(function (v) { return v / k; });
+      r.lx = r.lx / k;
+      r.ly = r.ly / k;
+      r.poly = r.poly.map(function (p) { return [p[0] / k, p[1] / k]; });
+    });
+    out.upscaled = k;
+    return out;
+  }
+
+  // Распознавание с нейросетью: зелёные пути эвакуации убираются, маленький снимок
+  // увеличивается, сеть размечает классы, помещения находятся по разметке.
+  // NN: модуль FireNN, model: результат FireNN.load. Результат в координатах исходного снимка.
+  function findRoomsAi(NN, model, rgba, w, h, options) {
+    const o = options || {};
+    let img = stripRouteInk(rgba, w, h), W = w, H = h, k = 1;
+    if (Math.max(w, h) < SMALL_SIDE) {
+      img = upscale2(img, w, h);
+      W = w * SMALL_K;
+      H = h * SMALL_K;
+      k = SMALL_K;
+    }
+    const saved = model.input;
+    if (k > 1) model.input = Object.assign({}, saved, { size: Math.max(saved.size || 512, SMALL_NET) });
+    let seg;
+    try {
+      seg = NN.run(model, img, W, H);
+    } finally {
+      model.input = saved;
+    }
+    const opts = Object.assign({}, o, {
+      seg: { labels: seg.labels, w: seg.w, h: seg.h, model: { version: model.version || null, binSha256: model.binSha256 || null } }
+    });
+    if (k > 1 && o.scale > 0) opts.scale = o.scale * k;
+    const out = findRooms(img, W, H, opts);
+    out.nnMs = seg.ms;
+    return k > 1 ? unscaleResult(out, k) : out;
+  }
+
   function looksLikeCorridor(room, scale) {
     const bw = room.bbox[2] - room.bbox[0], bh = room.bbox[3] - room.bbox[1];
     const long = Math.max(bw, bh), short = Math.min(bw, bh);
@@ -1252,7 +1331,8 @@
 
   return {
     DEFAULTS: DEFAULTS, findRooms: findRooms, scaleFromArea: scaleFromArea, scaleFromLength: scaleFromLength,
-    roundAreas: roundAreas, looksLikeCorridor: looksLikeCorridor, stripRouteInk: stripRouteInk,
+    roundAreas: roundAreas, looksLikeCorridor: looksLikeCorridor, stripRouteInk: stripRouteInk, findRoomsAi: findRoomsAi,
+    SMALL_SIDE: SMALL_SIDE, _upscale2: upscale2,
     // для тестов
     cleanSeg: cleanSeg, _inkMask: inkMask, _edt: edt, _components: components
   };
