@@ -207,14 +207,15 @@ function handleFiles() {
     if (typeof base64 !== 'string' || base64.length > 80 * 1024 * 1024) return { saved: false, error: 'Недопустимые данные' };
     // без разделителей путей, управляющих и зарезервированных символов Windows
     const safe = String(name || 'file').replace(/[\x00-\x1f\\/:*?"<>|]+/g, '_').replace(/^[\s.]+|[\s.]+$/g, '').slice(0, 150);
-    const pdf = /\.pdf$/i.test(safe);
-    const json = /\.json$/i.test(safe);
-    if (!pdf && !json) return { saved: false, error: 'Разрешены только файлы .pdf и .json' };
+    // .flan: файл объекта и резервная копия (JSON внутри)
+    const ext = (/\.(pdf|json|flan)$/i.exec(safe) || [])[1];
+    if (!ext) return { saved: false, error: 'Разрешены только файлы .pdf, .json и .flan' };
+    const filter = { pdf: { name: 'Документ PDF', extensions: ['pdf'] }, json: { name: 'Файл JSON', extensions: ['json'] }, flan: { name: 'Файл объекта flan', extensions: ['flan'] } }[ext.toLowerCase()];
     try {
       const r = await dialog.showSaveDialog(win, {
         title: 'Сохранить файл',
         defaultPath: path.join(app.getPath('documents'), safe),
-        filters: [pdf ? { name: 'Документ PDF', extensions: ['pdf'] } : { name: 'Файл JSON', extensions: ['json'] }]
+        filters: [filter]
       });
       if (r.canceled || !r.filePath) return { saved: false };
       await fs.promises.writeFile(r.filePath, Buffer.from(base64, 'base64'));
