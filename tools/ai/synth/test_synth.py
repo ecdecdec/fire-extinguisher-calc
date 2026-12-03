@@ -408,5 +408,25 @@ class TestSynthGenerator(unittest.TestCase):
         self.assertIn("v3-margin-mock", meta["tags"])
 
 
+    def test_v4_hall_и_граница_цветом(self):
+        """v4: метки только wall/room внутри плана; бледный зал и граница только цветом не дают класс outside внутри."""
+        import numpy as np
+        found = {"v4-hall": 0, "v4-color-only": 0}
+        for seed in range(1, 80):
+            _, lbl, meta, _ = gen.generate_sample(seed, set_version="v4")
+            for k in found:
+                if k in meta["tags"]:
+                    found[k] += 1
+                    self.assertTrue((lbl == 1).sum() > 0)
+                    self.assertTrue((lbl == 3).sum() > 500)
+        self.assertGreater(found["v4-hall"], 0)
+        self.assertGreater(found["v4-color-only"], 0)
+
+    def test_v4_не_меняет_v3(self):
+        """Тот же seed в v3 не получает тегов v4."""
+        _, _, meta, _ = gen.generate_sample(5, set_version="v3")
+        self.assertFalse([t for t in meta["tags"] if t.startswith("v4-")])
+
+
 if __name__ == "__main__":
     unittest.main()

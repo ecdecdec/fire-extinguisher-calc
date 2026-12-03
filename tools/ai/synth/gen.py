@@ -12,7 +12,7 @@ import numpy as np
 from PIL import Image
 
 from . import VERSION, KINDS, DEFAULT_KIND_WEIGHTS, DEFAULT_PHOTO_RATE
-from . import layout, labels, styles, degrade, v2 as v2mod, v3 as v3mod
+from . import layout, labels, styles, degrade, v2 as v2mod, v3 as v3mod, v4 as v4mod
 
 try:
     from . import margins
@@ -192,6 +192,13 @@ def generate_sample(seed, kind=None, photo_rate=DEFAULT_PHOTO_RATE, kind_weights
                 rgb = _add_subtle_grain(rng, rgb, sigma=rng.uniform(0.8, 2.2))
             jpeg_q = rng.randint(76, 95)
 
+        if set_version == "v4":
+            r4 = random.Random((s_eff * 2891336453 + 1013904223) & 0xFFFFFFFF)
+            rgb, lbl, v4_jq, v4_tags = v4mod.postprocess(r4, rgb, lbl, chosen_kind, will_photo)
+            tags.extend(v4_tags)
+            if v4_jq is not None:
+                jpeg_q = v4_jq
+
         if feats.get("letterbox"):
             shrink = r2.uniform(0.75, 0.93) if will_photo else None
             rgb, lbl, rids, f_sc = v2mod.paste_on_canvas(r2, rgb, lbl, rids, shrink=shrink)
@@ -244,7 +251,7 @@ def _worker_task(args):
     nbytes = save_sample(out_dir, idx, rgb, lbl, meta, jq)
     has_photo = (meta["kind"] == "photo") or ("photo" in meta["tags"])
     v2_tags = [t for t in meta["tags"] if t.startswith("v2-")]
-    v3_tags = [t for t in meta["tags"] if t.startswith("v3-") or t.startswith("margin-")]
+    v3_tags = [t for t in meta["tags"] if t.startswith("v4-") or t.startswith("v3-") or t.startswith("margin-")]
     has_thin_dashed = "thin-dashed" in meta["tags"]
     return idx, meta["kind"], has_photo, len(meta["rooms"]), nbytes, v2_tags, v3_tags, has_thin_dashed
 
@@ -362,7 +369,7 @@ def generate_dataset(out_root, set_name="v3", train_count=6000, val_count=300,
                      seed=202601, workers=0, photo_rate=DEFAULT_PHOTO_RATE, set_version=None):
     """Генерирует полный набор (train и val) с файлами index.json."""
     if set_version is None:
-        set_version = set_name if set_name in ("v1", "v2", "v3") else "v3"
+        set_version = set_name if set_name in ("v1", "v2", "v3", "v4") else "v3"
     set_dir = os.path.join(out_root, set_name) if set_name else out_root
     if _is_inside_repo(set_dir):
         raise ValueError(f"Папка набора данных не должна находиться внутри репозитория: {set_dir}")
@@ -407,7 +414,7 @@ def generate_dataset(out_root, set_name="v3", train_count=6000, val_count=300,
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Генератор синтетических планов этажей с разметкой")
     parser.add_argument("--name", default=None, help="Имя набора (папка внутри ai-data; по умолчанию как --set)")
-    parser.add_argument("--set", dest="set_version", default=None, choices=("v1", "v2", "v3"),
+    parser.add_argument("--set", dest="set_version", default=None, choices=("v1", "v2", "v3", "v4"),
                         help="Версия набора признаков (v1, v2, v3)")
     parser.add_argument("--out", default=default_data_root(), help="Базовая папка вне репозитория")
     parser.add_argument("--train", type=int, default=6000, help="Число примеров в train")
@@ -420,7 +427,7 @@ def main(argv=None):
     set_version = args.set_version
     set_name = args.name
     if set_version is None:
-        set_version = set_name if set_name in ("v1", "v2", "v3") else "v3"
+        set_version = set_name if set_name in ("v1", "v2", "v3", "v4") else "v3"
     if set_name is None:
         set_name = set_version
 
