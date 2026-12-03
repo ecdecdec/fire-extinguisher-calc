@@ -6,7 +6,7 @@
  * огнетушители стоят на объекте; из отметок получается перечень нарушений.
  * Расчёт целиком помещается в ссылку (FireShare) — она же в QR-коде отчёта.
  *
- * Объектов может быть несколько, они хранятся только в браузере (localStorage).
+ * Объектов может быть несколько, они хранятся в браузере (IndexedDB, при отказе localStorage).
  * Данные для отчёта (адрес, собственник, кто выполнил) спрашиваются при
  * скачивании PDF, чтобы не мешать началу работы.
  */
@@ -15,140 +15,30 @@
 
   const N = window.FireNorms, E = window.FireEngine, P = window.FirePresets, R = window.FireReport;
   const PL = window.FirePlan, SH = window.FireShare, V = window.FireVision;
-  const S = window.FireSigns, LIB = window.FireLibrary || [], PF = window.FirePlatform;
+  const S = window.FireSigns, LIB = window.FireLibrary || [], PF = window.FirePlatform, ST = window.FireStore;
   const UI_FONT = 'IBM Plex Sans, Segoe UI, Arial, sans-serif';
 
-  // ?ns=имя — отдельное хранилище (им пользуется страница проверки интерфейса,
+  // ?ns=имя: отдельное хранилище (им пользуется страница проверки интерфейса,
   // чтобы не трогать рабочие данные).
   const NS = new URLSearchParams(window.location.search).get('ns');
   const SUFFIX = NS ? '.' + NS.replace(/[^A-Za-z0-9_-]/g, '') : '';
-  const STORE_KEY = 'firecalc.store.v2' + SUFFIX;
-  const OLD_KEY = 'firecalc.state.v1' + SUFFIX; // формат до списка объектов: один объект
 
-  let seq = 0;
-  function uid(prefix) { seq += 1; return prefix + Date.now().toString(36) + seq; }
-  function pad(n) { return (n < 10 ? '0' : '') + n; }
-  function today() { const d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  const uid = ST.uid;
+  const newRoom = ST.newRoom;
+  const newFloor = ST.newFloor;
+  const adoptPlan = ST.adoptPlan;
+  const blankObject = ST.blankObject;
+  const adoptObject = ST.adoptObject;
   function toNum(v) { const n = parseFloat(String(v === null || v === undefined ? '' : v).replace(',', '.')); return isFinite(n) && n > 0 ? n : 0; }
   function clone(x) { return JSON.parse(JSON.stringify(x)); }
-
-  function newRoom(purpose) { return Object.assign(P.blankRoom(purpose), { id: uid('r'), more: false }); }
-  function newFloor(number, purpose) {
-    return { id: uid('f'), name: number + ' этаж', installedOP: '', installedOU: '', rooms: [newRoom(purpose)], plan: adoptPlan(null, {}) };
-  }
-
-  // Схема этажа: open: раскрыта ли; view: «как есть» (fact) или «по нормам» (want);
-  // color: закрашивать ли помещения; pos: расположение помещений, если их двигали; ext: отмеченные огнетушители.
-  // Метки привязаны к id помещений; idMap переводит прежние id в новые.
-  function adoptPlan(plan, idMap) {
-    const out = {
-      open: !!(plan && plan.open),
-      view: plan && plan.view === 'want' ? 'want' : 'fact',
-      color: !plan || plan.color !== false,
-      pos: null,
-      ext: []
-    };
-    if (!plan) return out;
-    function rekey(k) {
-      const m = /^(.*):(\d+)$/.exec(String(k));
-      return m && idMap[m[1]] ? idMap[m[1]] + ':' + m[2] : null;
-    }
-    if (plan.pos && typeof plan.pos === 'object') {
-      const pos = {};
-      Object.keys(plan.pos).forEach(function (k) {
-        const key = rekey(k), p = plan.pos[k];
-        if (key && Array.isArray(p)) pos[key] = [Number(p[0]) || 0, Number(p[1]) || 0];
-      });
-      if (Object.keys(pos).length) out.pos = pos;
-    }
-    (Array.isArray(plan.ext) ? plan.ext : []).forEach(function (e) {
-      const key = e && rekey(e.k);
-      if (!key) return;
-      out.ext.push({
-        id: uid('e'), k: key, u: unit(e.u), v: unit(e.v),
-        t: S.typeOf(e.t), code: typeof e.code === 'string' ? e.code.slice(0, 12) : ''
-      });
-    });
-    return out;
-  }
   function unit(x) { const n = Number(x); return isFinite(n) ? Math.round(Math.min(1, Math.max(0, n)) * 1000) / 1000 : 0.5; }
 
-  // Загруженный план этажа: ключ картинки, её размер, масштаб и контуры помещений (в точках картинки).
-  function adoptBlueprint(bp) {
-    if (!bp || typeof bp !== 'object' || !(Number(bp.scale) > 0) || !Array.isArray(bp.rooms)) return null;
-    const rooms = bp.rooms.filter(function (r) {
-      return r && Array.isArray(r.poly) && r.poly.length >= 3 && Array.isArray(r.bbox) && r.bbox.length === 4;
-    }).map(function (r) {
-      return { id: r.id, poly: r.poly.map(function (p) { return [Number(p[0]) || 0, Number(p[1]) || 0]; }), bbox: r.bbox.map(Number), lx: Number(r.lx) || 0, ly: Number(r.ly) || 0 };
-    });
-    return { img: typeof bp.img === 'string' ? bp.img : '', w: Number(bp.w) || 0, h: Number(bp.h) || 0, scale: Number(bp.scale), rooms: rooms };
-  }
-  function blankObject(inspector) {
-    return {
-      id: uid('o'), example: '',
-      building: { name: '', address: '', owner: '', inspector: inspector || '', date: today(), kind: 'public', autoSuppressionAll: false, authority: '', actNo: '', actDate: '', bin: '' },
-      floors: [newFloor(1, 'office')]
-    };
-  }
-
-  // Приводит сохранённые данные или пример к виду, с которым работает интерфейс.
-  function adoptObject(data) {
-    const base = blankObject('');
-    const building = Object.assign(base.building, data.building || {});
-    if (!building.date) building.date = today();
-    building.authority = typeof building.authority === 'string' ? building.authority : '';
-    building.actNo = typeof building.actNo === 'string' ? building.actNo : '';
-    building.actDate = typeof building.actDate === 'string' ? building.actDate : '';
-    building.bin = typeof building.bin === 'string' ? building.bin : '';
-    const floors = (data.floors || []).map(function (f, i) {
-      const idMap = {};
-      const rooms = (f.rooms || []).map(function (r) {
-        const room = Object.assign(P.blankRoom(r.purpose || 'custom'), r, { id: uid('r'), more: false });
-        if (!P.BY_ID[room.purpose]) room.purpose = 'custom'; // назначение, которого нет в справочнике (старые данные, чужая ссылка)
-        if (r.id) idMap[r.id] = room.id;
-        room.classes = (r.classes || room.classes || []).slice();
-        // в самом раннем формате число гаражей лежало в поле units, а поля count не было
-        if (!toNum(r.count)) room.count = r.t5 === 'garage_box' && toNum(r.units) ? Math.round(toNum(r.units)) : 1;
-        delete room.units;
-        return room;
-      });
-      return {
-        id: uid('f'),
-        name: f.name || ((i + 1) + ' этаж'),
-        installedOP: f.installedOP === undefined || f.installedOP === null ? '' : f.installedOP,
-        installedOU: f.installedOU === undefined || f.installedOU === null ? '' : f.installedOU,
-        rooms: rooms,
-        plan: adoptPlan(f.plan, idMap),
-        blueprint: adoptBlueprint(f.blueprint)
-      };
-    });
-    return { id: data.id || base.id, example: data.example || '', building: building, floors: floors.length ? floors : base.floors };
-  }
-
-  function loadStore() {
-    try {
-      const raw = window.localStorage.getItem(STORE_KEY);
-      if (raw) {
-        const d = JSON.parse(raw);
-        if (d && Array.isArray(d.objects) && d.objects.length) {
-          return { objects: d.objects.map(adoptObject), currentId: d.currentId, options: d.options, ui: d.ui };
-        }
-      }
-      const old = window.localStorage.getItem(OLD_KEY);
-      if (old) {
-        const d = JSON.parse(old);
-        return { objects: [adoptObject(d)], currentId: '', options: d.options };
-      }
-    } catch (e) {
-      // повреждённые данные: начинаем с чистого листа, но прежнюю запись сохраняем копией,
-      // иначе первое же сохранение затёрло бы её навсегда
-      try {
-        const raw = window.localStorage.getItem(STORE_KEY);
-        if (raw) window.localStorage.setItem(STORE_KEY + '.bad', raw);
-      } catch (e2) { /* копию сделать не удалось */ }
-    }
-    return null;
-  }
+  let vm = null;
+  let pendingStoreError = '';
+  const store = ST.createStore({
+    suffix: SUFFIX,
+    onError: function (msg) { pendingStoreError = msg; if (vm) vm.storeError = msg; }
+  });
 
   // Копирование в буфер обмена: современный способ, затем прежний (он работает
   // и на страницах, открытых по http).
@@ -171,45 +61,26 @@
     return legacy();
   }
 
+  function readFileText(file) {
+    return new Promise(function (resolve, reject) {
+      if (!file) { reject(new Error(ST.ERRORS.NOT_FLAN)); return; }
+      if (typeof file.size === 'number' && file.size > ST.MAX_FILE_BYTES) {
+        reject(new Error(ST.ERRORS.CORRUPT_OR_NEW));
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = function () { resolve(typeof reader.result === 'string' ? reader.result : ''); };
+      reader.onerror = function () { reject(new Error(ST.ERRORS.CORRUPT_OR_NEW)); };
+      reader.readAsText(file, 'utf-8');
+    });
+  }
+
   // ---------- план этажа по картинке ----------
 
-  const MAX_PLAN_SIDE = 1600; // длинная сторона картинки плана, точек: больше — уменьшается
+  const MAX_PLAN_SIDE = 1600; // длинная сторона картинки плана, точек: больше уменьшается
   const EXAMPLE_PLAN = { src: 'examples/plan-school.png', ruler: [[50, 543], [250, 543]], meters: 10 }; // линейка 10 м на примере
 
-  // Картинки планов лежат в IndexedDB (в localStorage им тесно), по ключу из floor.blueprint.img.
-  const IMG = (function () {
-    let opened = null;
-    function db() {
-      if (!opened) {
-        opened = new Promise(function (resolve, reject) {
-          if (!window.indexedDB) { reject(new Error('хранилище картинок недоступно')); return; }
-          const req = window.indexedDB.open('firecalc' + SUFFIX, 1);
-          req.onupgradeneeded = function () { req.result.createObjectStore('img'); };
-          req.onsuccess = function () { resolve(req.result); };
-          req.onerror = function () { reject(req.error); };
-        });
-        opened.catch(function () { opened = null; });
-      }
-      return opened;
-    }
-    function run(mode, fn) {
-      return db().then(function (d) {
-        return new Promise(function (resolve, reject) {
-          const t = d.transaction('img', mode), req = fn(t.objectStore('img'));
-          t.oncomplete = function () { resolve(req.result); };
-          t.onerror = function () { reject(t.error); };
-        });
-      });
-    }
-    return {
-      put: function (key, value) { return run('readwrite', function (s) { return s.put(value, key); }); },
-      get: function (key) { return run('readonly', function (s) { return s.get(key); }); },
-      del: function (key) { return run('readwrite', function (s) { return s.delete(key); }); },
-      keys: function () { return run('readonly', function (s) { return s.getAllKeys(); }); }
-    };
-  }());
-
-  // Картинка (файл или адрес) → уменьшенная копия для хранения и пиксели для распознавания.
+  // Картинка (файл или адрес) -> уменьшенная копия для хранения и пиксели для распознавания.
   function loadPicture(src) {
     return new Promise(function (resolve, reject) {
       const isFile = typeof src !== 'string', url = isFile ? URL.createObjectURL(src) : src, img = new Image();
@@ -312,8 +183,17 @@
           <button type="button" class="icon icon--danger" title="Удалить объект" aria-label="Удалить объект" data-test="object-del" @click="removeObject(o.id)" v-html="iconTrash"></button>
         </div>
         <div class="menu__foot">
+          <button type="button" class="link" data-test="menu-new" @click="newObject">Новый объект</button>
+          <button type="button" class="link" data-test="open-file" @click="openFilePicker">Открыть файл</button>
+        </div>
+        <div class="menu__foot">
           <span class="muted">Примеры</span>
           <button type="button" class="link" data-test="example" v-for="(ex, key) in examples" :key="key" @click="loadExample(key)">{{ ex.title }}</button>
+        </div>
+        <div class="menu__foot">
+          <span class="muted">Данные</span>
+          <button type="button" class="link" data-test="backup-save" @click="saveBackupFile">Сохранить резервную копию</button>
+          <button type="button" class="link" data-test="backup-open" @click="openFilePicker">Восстановить из копии</button>
         </div>
         <div class="menu__foot">
           <span class="muted">Приложение</span>
@@ -528,6 +408,7 @@
     <div class="section-foot">
       <button type="button" class="btn" data-test="add-floor" @click="addFloor">Добавить этаж</button>
       <button type="button" class="btn" data-test="add-floor-bp" @click="addFloorByPlan(null)">Добавить этаж по плану</button>
+      <button type="button" class="btn btn--quiet" data-test="save-file" @click="saveObjectFile">Сохранить в файл</button>
     </div>
   </section>
 
@@ -873,6 +754,8 @@
   <span>{{ storeError }}</span>
 </div>
 
+<input type="file" ref="flanInput" accept=".flan,.json,application/json" class="sr" tabindex="-1" aria-label="Открыть файл объекта или резервной копии" data-test="file-input" @change="onFilePicked">
+
 <footer class="bar">
   <div class="bar__in">
     <div class="bar__sum"><span class="bar__label">Требуется по нормам</span><b>{{ totalsLine }}</b></div>
@@ -895,46 +778,47 @@
   const MAX_QR_LINK = 1000;  // знаков: длиннее — QR-код в отчёте получается слишком мелким для камеры
   const EMPTY_SCENE = { rects: [], ext: [], cover: { per: {}, bad: 0, total: 0, share: 0 }, box: PL.bbox([]), limits: '', marked: false, findings: [] };
 
-  const stored = loadStore();
-  const firstObjects = stored ? stored.objects : [blankObject('')];
+  function createVueApp(stored) {
+    const firstObjects = stored && stored.objects && stored.objects.length ? stored.objects : [blankObject('')];
 
-  const app = Vue.createApp({
-    template: TEMPLATE,
-    data: function () {
-      return {
-        objects: firstObjects,
-        currentId: stored && stored.currentId ? stored.currentId : firstObjects[0].id,
-        options: Object.assign({}, E.DEFAULT_OPTIONS, stored && stored.options ? stored.options : {}),
-        ui: Object.assign({ steps: false, step: DEFAULT_STEP }, stored && stored.ui ? stored.ui : {}),
-        planMode: 'op',
-        planSize: {},   // размеры схем на экране, px: { id этажа: [ширина, высота] }
-        drag: null,     // перетаскивание на схеме
-        linkDialog: '', // ссылка на расчёт, если её не удалось скопировать автоматически
-        bp: null,       // окно «План этажа»: картинка, масштаб, найденные помещения
-        bpImages: {},   // картинки планов, уже прочитанные из хранилища: ключ → data URL
-        offline: typeof navigator !== 'undefined' && navigator.onLine === false,
-        swReady: false,
-        updateReady: null,   // новая версия скачана: функция, которая её включает
-        installable: false,  // браузер готов установить приложение
-        persisted: false,    // браузер обещал не удалять сохранённые данные
-        library: null,       // открытый справочник норм: { q — поиск, open — раскрытый документ }
-        touch: PF.touch,
-        webApp: PF.kind === 'web', // сайт в браузере: пометка «без сети» нужна только ему
-        tab: 'input',
-        open: {},
-        openRoom: '',
-        menuOpen: false,
-        pdfDialog: false,
-        notice: '',
-        undoFn: null,
-        undoLabel: 'Отменить',
-        storeError: '',  // сохранение не удалось: память заполнена или недоступна
-        pdfBusy: false,
-        selfcheck: '',
-        iconCopy: ICON_COPY,
-        iconTrash: ICON_TRASH
-      };
-    },
+    return Vue.createApp({
+      template: TEMPLATE,
+      data: function () {
+        return {
+          objects: firstObjects,
+          currentId: stored && stored.currentId ? stored.currentId : firstObjects[0].id,
+          options: Object.assign({}, E.DEFAULT_OPTIONS, stored && stored.options ? stored.options : {}),
+          ui: Object.assign({ steps: false, step: DEFAULT_STEP }, stored && stored.ui ? stored.ui : {}),
+          planMode: 'op',
+          planSize: {},   // размеры схем на экране, px: { id этажа: [ширина, высота] }
+          drag: null,     // перетаскивание на схеме
+          linkDialog: '', // ссылка на расчёт, если её не удалось скопировать автоматически
+          bp: null,       // окно «План этажа»: картинка, масштаб, найденные помещения
+          bpImages: {},   // картинки планов, уже прочитанные из хранилища: ключ -> data URL
+          offline: typeof navigator !== 'undefined' && navigator.onLine === false,
+          swReady: false,
+          updateReady: null,   // новая версия скачана: функция, которая её включает
+          installable: false,  // браузер готов установить приложение
+          persisted: false,    // браузер обещал не удалять сохранённые данные
+          storageUsed: '',     // занятое место в хранилище браузера
+          library: null,       // открытый справочник норм: { q - поиск, open - раскрытый документ }
+          touch: PF.touch,
+          webApp: PF.kind === 'web', // сайт в браузере: пометка «без сети» нужна только ему
+          tab: 'input',
+          open: {},
+          openRoom: '',
+          menuOpen: false,
+          pdfDialog: false,
+          notice: '',
+          undoFn: null,
+          undoLabel: 'Отменить',
+          storeError: '',  // сохранение не удалось: память заполнена или недоступна
+          pdfBusy: false,
+          selfcheck: '',
+          iconCopy: ICON_COPY,
+          iconTrash: ICON_TRASH
+        };
+      },
     computed: {
       current: function () {
         const id = this.currentId;
@@ -1031,10 +915,13 @@
       },
       appNote: function () {
         const v = PF.version ? 'Версия ' + PF.version + '. ' : '';
-        if (PF.kind !== 'web') return v.trim();
         const parts = [];
-        if (this.swReady) parts.push(PF.standalone() ? 'Установлено на устройство и работает без сети.' : 'Сохранено в браузере и работает без сети.');
-        if (this.persisted) parts.push('Данные защищены от автоматической очистки.');
+        if (PF.kind === 'web') {
+          if (this.swReady) parts.push(PF.standalone() ? 'Установлено на устройство и работает без сети.' : 'Сохранено в браузере и работает без сети.');
+          if (this.persisted) parts.push('Данные защищены от автоматической очистки.');
+        }
+        if (this.storageUsed) parts.push('Занято: ' + this.storageUsed + '.');
+        if (PF.kind !== 'web') return parts.length ? v + parts.join(' ') : v.trim();
         return parts.length ? v + parts.join(' ') : '';
       },
       // Исходные данные для расчёта и схемы. Если имя помещения не введено, оно называется по назначению.
@@ -1095,6 +982,7 @@
       options: { deep: true, handler: function () { this.save(); } },
       ui: { deep: true, handler: function () { this.save(); } },
       currentId: function () { this.save(); },
+      menuOpen: function (open) { if (open) this.refreshStorage(); },
       tab: function (value) {
         window.scrollTo(0, 0);
         if (value === 'result') ensurePdf().catch(function () { /* сообщим при скачивании */ });
@@ -1108,14 +996,16 @@
       go: function (tab) { this.tab = tab === 'result' ? 'result' : 'input'; },
 
       // ----- уведомления и отмена -----
-      // undoFn — действие кнопки в сообщении, label — её надпись (по умолчанию «Отменить»).
-      say: function (text, undoFn, label) {
+      // undoFn: действие кнопки в сообщении, label: её надпись (по умолчанию «Отменить»).
+      say: function (text, undoFn, label, duration) {
         const self = this;
+        // Сообщение о запасном режиме хранилища первые 10 с не заменяется другими.
+        if (this._pinnedUntil && Date.now() < this._pinnedUntil && text !== this._pinnedText) return;
         this.notice = text;
         this.undoFn = undoFn || null;
         this.undoLabel = label || 'Отменить';
         clearTimeout(this._noticeTimer);
-        this._noticeTimer = setTimeout(function () { self.notice = ''; self.undoFn = null; }, undoFn ? 8000 : 3500);
+        this._noticeTimer = setTimeout(function () { self.notice = ''; self.undoFn = null; }, duration || (undoFn ? 8000 : 3500));
       },
       undo: function () {
         const fn = this.undoFn;
@@ -1124,32 +1014,34 @@
         clearTimeout(this._noticeTimer);
         if (fn) fn();
       },
+      storeState: function () {
+        return { objects: this.objects, currentId: this.current.id, options: this.options, ui: this.ui };
+      },
       save: function () {
         const self = this;
-        clearTimeout(this._saveTimer);
-        this._saveTimer = setTimeout(function () { self.saveNow(); }, 250);
+        store.scheduleSave(function () { return self.storeState(); });
       },
       // Запись сразу: при сворачивании и закрытии приложения отложенная запись может не успеть.
       saveNow: function () {
-        clearTimeout(this._saveTimer);
-        this._saveTimer = null;
-        try {
-          window.localStorage.setItem(STORE_KEY, JSON.stringify({ version: 2, currentId: this.current.id, objects: this.objects, options: this.options, ui: this.ui }));
-          this.storeError = '';
-        } catch (e) {
-          this.storeError = 'Изменения не сохраняются: память приложения заполнена или недоступна. Удалите ненужные объекты.';
-        }
+        const self = this;
+        return store.flush(function () { return self.storeState(); }).catch(function () { /* сообщение об ошибке уже выставлено */ });
       },
       // Картинки планов, на которые не ссылается ни один этаж (объект или этаж удалён, план заменён).
       // Список нужных картинок собирается в момент удаления, а картинки этого сеанса (применённые
       // и открытые планы, bpImages) не трогаются: план, применённый во время очистки, не теряется.
       cleanImages: function () {
         const self = this;
-        IMG.keys().then(function (keys) {
+        // Сначала ссылки из всех объектов IndexedDB (другая вкладка могла добавить свои);
+        // после сбоя чтения или восстановления из .bad очистка не выполняется.
+        store.storedImageKeys().then(function (stored) {
+          return store.imageKeys().then(function (keys) { return { keys: keys, stored: stored }; });
+        }).then(function (r) {
+          const keys = r.keys;
           const used = {};
+          r.stored.forEach(function (k) { used[k] = true; });
           self.objects.forEach(function (o) { o.floors.forEach(function (f) { if (f.blueprint && f.blueprint.img) used[f.blueprint.img] = true; }); });
           Object.keys(self.bpImages).forEach(function (k) { used[k] = true; });
-          keys.forEach(function (k) { if (!used[k]) IMG.del(k).catch(function () { /* удалится в следующий раз */ }); });
+          keys.forEach(function (k) { if (!used[k]) store.deleteImage(k).catch(function () { /* удалится в следующий раз */ }); });
         }).catch(function () { /* хранилище картинок недоступно */ });
       },
 
@@ -1524,7 +1416,7 @@
           this._bgLoading = this._bgLoading || {};
           if (!this._bgLoading[bp.img]) {
             this._bgLoading[bp.img] = true;
-            IMG.get(bp.img).then(function (v) { self.bpImages[bp.img] = v || ''; }, function () { self.bpImages[bp.img] = ''; });
+            store.getImage(bp.img).then(function (v) { self.bpImages[bp.img] = v || ''; }, function () { self.bpImages[bp.img] = ''; });
           }
           return null;
         }
@@ -1689,7 +1581,7 @@
         // план уже загружен — открывается с ним, масштаб прежний
         const old = PL.blueprintOf(floor);
         if (old && old.img) {
-          IMG.get(old.img).then(function (src) {
+          store.getImage(old.img).then(function (src) {
             if (!src || !self.bp || self.bp.floorId !== floor.id) return;
             return loadPicture(src).then(function (pic) {
               self.setBpPicture(pic, old.img);
@@ -1849,7 +1741,7 @@
         const prev = { rooms: floor.rooms, blueprint: floor.blueprint || null, plan: clone(floor.plan) };
         const key = bp.imgKey || uid('img'), s = bp.scale;
         this.bpImages[key] = bp.img;
-        IMG.put(key, bp.img).catch(function () { self.say('Картинку плана сохранить не удалось: после перезапуска схема будет без неё'); });
+        store.putImage(key, bp.img).catch(function () { self.say('Картинку плана сохранить не удалось: после перезапуска схема будет без неё'); });
         function r1(x) { return Math.round(x * 10) / 10; }
         floor.blueprint = {
           img: key, w: bp.w, h: bp.h, scale: Math.round(s * 10000) / 10000,
@@ -1923,7 +1815,7 @@
         const code = SH.codeFromHash(window.location.hash);
         if (!code) return;
         SH.decode(code).then(function (data) {
-          const o = adoptObject(data);
+          const o = adoptObject(data, { newId: true });
           const sig = JSON.stringify(SH.pack(o));
           const same = self.objects.filter(function (x) { return JSON.stringify(SH.pack(x)) === sig; })[0];
           if (same) self.select(same.id);
@@ -1981,6 +1873,95 @@
         });
       },
 
+      // ----- файл объекта (.flan) и резервная копия -----
+      saveObjectFile: function () {
+        const self = this, now = new Date();
+        const obj = this.current;
+        const name = ST.objectFileName(obj, now, PF.safeName);
+        return store.exportObjects([obj], {
+          format: ST.FORMAT_OBJECT,
+          imageCache: this.bpImages,
+          now: now
+        }).then(function (payload) {
+          return PF.saveText(name, JSON.stringify(payload), 'application/json');
+        }).then(function (r) {
+          if (r && r.how === 'share') self.say(r.cancelled ? 'Файл готов: ' + name + '. Чтобы отправить, нажмите ещё раз' : 'Файл готов: ' + name);
+          else if (r && r.how === 'dialog') {
+            if (r.cancelled) self.say('Файл не сохранён');
+            else self.say('Файл сохранён: ' + r.path, r.open, 'Открыть');
+          } else self.say('Файл сохранён: ' + name);
+          self.keepData();
+        }).catch(function (e) {
+          self.say('Не удалось сохранить файл: ' + (e && e.message ? e.message : e));
+        });
+      },
+      saveBackupFile: function () {
+        const self = this, now = new Date();
+        const name = ST.backupFileName(now);
+        this.menuOpen = false;
+        return store.exportObjects(this.objects, {
+          format: ST.FORMAT_BACKUP,
+          imageCache: this.bpImages,
+          now: now
+        }).then(function (payload) {
+          return PF.saveText(name, JSON.stringify(payload), 'application/json');
+        }).then(function (r) {
+          if (r && r.how === 'share') self.say(r.cancelled ? 'Резервная копия готова: ' + name + '. Чтобы отправить, нажмите ещё раз' : 'Резервная копия готова: ' + name);
+          else if (r && r.how === 'dialog') {
+            if (r.cancelled) self.say('Резервная копия не сохранена');
+            else self.say('Резервная копия сохранена: ' + r.path, r.open, 'Открыть');
+          } else self.say('Резервная копия сохранена: ' + name);
+          self.keepData();
+        }).catch(function (e) {
+          self.say('Не удалось сохранить резервную копию: ' + (e && e.message ? e.message : e));
+        });
+      },
+      openFilePicker: function () {
+        this.menuOpen = false;
+        const input = this.$refs.flanInput;
+        if (input) {
+          input.value = '';
+          input.click();
+        }
+      },
+      onFilePicked: function (ev) {
+        const file = ev.target && ev.target.files ? ev.target.files[0] : null;
+        if (ev.target) ev.target.value = '';
+        if (!file) return;
+        const self = this;
+        readFileText(file).then(function (text) {
+          return self.importFlanText(text, { fileSize: file.size });
+        }).catch(function (e) {
+          const msg = e && (e.message === ST.ERRORS.NOT_FLAN || e.message === ST.ERRORS.CORRUPT_OR_NEW)
+            ? e.message
+            : 'Файл не открыт: недостаточно памяти в хранилище.';
+          self.say(msg, null, '', 6000);
+        });
+      },
+      importFlanText: function (text, opts) {
+        const self = this;
+        return store.importFileText(text, opts).then(function (parsed) {
+          Object.keys(parsed.images).forEach(function (k) {
+            self.bpImages[k] = parsed.images[k];
+          });
+          if (parsed.format === ST.FORMAT_OBJECT && parsed.objects.length === 1) {
+            const obj = parsed.objects[0];
+            self.objects.unshift(obj);
+            self.select(obj.id);
+            self.go('input');
+            self.say('Объект открыт из файла');
+          } else {
+            self.objects.unshift.apply(self.objects, parsed.objects);
+            if (parsed.objects.length) self.select(parsed.objects[0].id);
+            self.go('input');
+            self.say('Добавлено объектов: ' + parsed.objects.length);
+          }
+          self.keepData();
+          self.refreshStorage();
+          return self.saveNow().then(function () { return parsed; });
+        });
+      },
+
       // ----- справочник норм -----
       openLibrary: function (docId) {
         this.menuOpen = false;
@@ -1997,14 +1978,22 @@
       applyUpdate: function () {
         const fn = this.updateReady;
         this.updateReady = null;
-        if (this._saveTimer) this.saveNow(); // перезапуск с новой версией не теряет последнее изменение
-        if (fn) fn();
+        const done = function () { if (fn) fn(); };
+        if (store.hasPending()) this.saveNow().then(done, done);
+        else done();
       },
       // Просит браузер не удалять объекты и картинки планов (один раз, когда в них уже есть работа).
       keepData: function () {
         const self = this;
-        if (PF.kind !== 'web' || this.persisted) return;
-        PF.persist().then(function (ok) { self.persisted = !!ok; });
+        if (this.persisted) return;
+        PF.persist().then(function (ok) { self.persisted = !!ok; self.refreshStorage(); });
+      },
+      refreshStorage: function () {
+        const self = this;
+        if (!PF.storageEstimate) return;
+        PF.storageEstimate().then(function (est) {
+          self.storageUsed = est ? ST.formatBytes(est.usage) : '';
+        });
       },
       // Картинка плана пришла извне («Поделиться» на телефоне, «Открыть с помощью» на компьютере).
       takePicture: function (file) {
@@ -2047,8 +2036,8 @@
       });
       PF.onBack(function () { return self.back(); });
       // свернули или закрыли приложение: отложенное сохранение выполняется сразу
-      document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden' && self._saveTimer) self.saveNow(); });
-      window.addEventListener('pagehide', function () { if (self._saveTimer) self.saveNow(); });
+      document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden' && store.hasPending()) self.saveNow(); });
+      window.addEventListener('pagehide', function () { if (store.hasPending()) self.saveNow(); });
       setTimeout(function () { self.cleanImages(); }, 5000);
 
       this.openFirstRoomIfBlank();
@@ -2070,11 +2059,18 @@
       // новая версия скачивается сама и включается по кнопке «Обновить»
       window.addEventListener('online', function () { self.offline = false; });
       window.addEventListener('offline', function () { self.offline = true; });
+      if (pendingStoreError) this.storeError = pendingStoreError;
+      if (stored && stored.fallback && stored.fallbackNotice) {
+        this.say(stored.fallbackNotice, null, '', 10000);
+        this._pinnedText = stored.fallbackNotice;
+        this._pinnedUntil = Date.now() + 10000;
+      }
       PF.registerServiceWorker(function (apply) { self.updateReady = apply; }, function () { self.swReady = true; });
       // установка на устройство (Chrome, Edge, Android) и защита данных от очистки
       this.installable = PF.canInstall();
       PF.onInstallChange(function () { self.installable = PF.canInstall(); });
       PF.persisted().then(function (p) { self.persisted = !!p; if (!p && PF.standalone()) self.keepData(); });
+      this.refreshStorage();
       // фото плана, переданное через «Поделиться» или «Открыть с помощью»
       PF.onIncomingPicture(function (file) { self.takePicture(file); });
 
@@ -2111,18 +2107,25 @@
         }).catch(function (e) { self.selfcheck = 'Самопроверка: ошибка PDF: ' + (e && e.message ? e.message : e); });
       }
     }
-  });
+    });
+  }
 
-  app.config.errorHandler = function (err) {
-    // Ошибка в интерфейсе не должна оставлять пустой экран без объяснения.
-    console.error(err);
-    const box = document.createElement('div');
-    box.className = 'toast';
-    box.textContent = 'Ошибка интерфейса: ' + (err && err.message ? err.message : err);
-    document.body.appendChild(box);
-  };
-
-  // символы знаков для схемы (<use href="#sg-…">) — один раз на страницу, вне области Vue
+  // символы знаков для схемы (<use href="#sg-...">): один раз на страницу, вне области Vue
   document.body.insertAdjacentHTML('afterbegin', S.sprite());
-  app.mount('#app');
+
+  function startApp(loaded) {
+    const app = createVueApp(loaded);
+    app.config.errorHandler = function (err) {
+      // Ошибка в интерфейсе не должна оставлять пустой экран без объяснения.
+      console.error(err);
+      const box = document.createElement('div');
+      box.className = 'toast';
+      box.textContent = 'Ошибка интерфейса: ' + (err && err.message ? err.message : err);
+      document.body.appendChild(box);
+    };
+    vm = app.mount('#app');
+  }
+
+  // Загружаем данные из IndexedDB до монтирования, чтобы экран загрузки держался без мигания.
+  store.load().then(startApp, function () { startApp(null); });
 }());
