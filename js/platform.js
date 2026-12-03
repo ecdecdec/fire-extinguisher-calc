@@ -82,6 +82,40 @@
     });
   }
 
+  // Переводит строку UTF-8 в base64 порциями без переполнения стека на больших файлах.
+  function utf8ToBase64(text) {
+    const s = String(text);
+    if (typeof TextEncoder !== 'function') return btoa(unescape(encodeURIComponent(s)));
+    const bytes = new TextEncoder().encode(s);
+    const chunk = 0x8000;
+    const parts = [];
+    for (let i = 0; i < bytes.length; i += chunk) {
+      parts.push(String.fromCharCode.apply(null, bytes.subarray(i, i + chunk)));
+    }
+    return btoa(parts.join(''));
+  }
+
+  // Сохранить текстовый файл (.flan, JSON): на Windows окно «Сохранить как», на Android меню
+  // «Поделиться», на сайте прямое скачивание Blob без лишнего перекодирования в base64.
+  function saveText(name, text, mime) {
+    name = safeName(name);
+    const type = mime || 'application/json';
+    if ((desktop && typeof desktop.saveFile === 'function') || cap) {
+      return saveFile(name, utf8ToBase64(text), type);
+    }
+    return new Promise(function (resolve) {
+      const url = URL.createObjectURL(new Blob([String(text)], { type: type }));
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = name;
+      a.rel = 'noopener';
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(function () { URL.revokeObjectURL(url); a.remove(); }, 4000);
+      resolve({ how: 'download', name: name });
+    });
+  }
+
   // PDF из pdfmake: на телефоне-приложении — через «Поделиться», в приложении для Windows — окном
   // «Сохранить как», на сайте — скачивание.
   function savePdf(pdf, name) {
@@ -161,6 +195,13 @@
     if (!(navigator.storage && navigator.storage.persisted)) return Promise.resolve(false);
     return navigator.storage.persisted().catch(function () { return false; });
   }
+  function storageEstimate() {
+    if (!(navigator.storage && typeof navigator.storage.estimate === 'function')) return Promise.resolve(null);
+    return navigator.storage.estimate().then(function (est) {
+      if (!est || typeof est.usage !== 'number' || !isFinite(est.usage)) return null;
+      return { usage: est.usage, quota: typeof est.quota === 'number' && isFinite(est.quota) ? est.quota : 0 };
+    }).catch(function () { return null; });
+  }
 
   // ---------- картинка плана, переданная извне ----------
   // «Поделиться → flan» на Android (sw.js кладёт файл в кэш «firecalc-inbox») или
@@ -186,10 +227,10 @@
 
   window.FirePlatform = {
     kind: kind, hosted: hosted, ios: ios, touch: touch, version: config.version || '',
-    standalone: standalone, publicBase: publicBase,
-    saveFile: saveFile, savePdf: savePdf, shareLink: shareLink, onBack: onBack,
+    standalone: standalone, publicBase: publicBase, safeName: safeName,
+    saveFile: saveFile, saveText: saveText, savePdf: savePdf, shareLink: shareLink, onBack: onBack,
     registerServiceWorker: registerServiceWorker,
     canInstall: canInstall, install: install, onInstallChange: onInstallChange,
-    persist: persist, persisted: persisted, onIncomingPicture: onIncomingPicture
+    persist: persist, persisted: persisted, storageEstimate: storageEstimate, onIncomingPicture: onIncomingPicture
   };
 }());
