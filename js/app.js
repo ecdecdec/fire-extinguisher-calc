@@ -60,6 +60,20 @@
     return legacy();
   }
 
+  function readFileText(file) {
+    return new Promise(function (resolve, reject) {
+      if (!file) { reject(new Error(ST.ERRORS.NOT_FLAN)); return; }
+      if (typeof file.size === 'number' && file.size > ST.MAX_FILE_BYTES) {
+        reject(new Error(ST.ERRORS.CORRUPT_OR_NEW));
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = function () { resolve(typeof reader.result === 'string' ? reader.result : ''); };
+      reader.onerror = function () { reject(new Error(ST.ERRORS.CORRUPT_OR_NEW)); };
+      reader.readAsText(file, 'utf-8');
+    });
+  }
+
   // ---------- план этажа по картинке ----------
 
   const MAX_PLAN_SIDE = 1600; // длинная сторона картинки плана, точек: больше уменьшается
@@ -169,8 +183,17 @@
           <button type="button" class="icon icon--danger" title="Удалить объект" aria-label="Удалить объект" data-test="object-del" @click="removeObject(o.id)" v-html="iconTrash"></button>
         </div>
         <div class="menu__foot">
+          <button type="button" class="link" data-test="menu-new" @click="newObject">Новый объект</button>
+          <button type="button" class="link" data-test="open-file" @click="openFilePicker">Открыть файл</button>
+        </div>
+        <div class="menu__foot">
           <span class="muted">Примеры</span>
           <button type="button" class="link" data-test="example" v-for="(ex, key) in examples" :key="key" @click="loadExample(key)">{{ ex.title }}</button>
+        </div>
+        <div class="menu__foot">
+          <span class="muted">Данные</span>
+          <button type="button" class="link" data-test="backup-save" @click="saveBackupFile">Сохранить резервную копию</button>
+          <button type="button" class="link" data-test="backup-open" @click="openFilePicker">Восстановить из копии</button>
         </div>
         <div class="menu__foot">
           <span class="muted">Приложение</span>
@@ -385,6 +408,7 @@
     <div class="section-foot">
       <button type="button" class="btn" data-test="add-floor" @click="addFloor">Добавить этаж</button>
       <button type="button" class="btn" data-test="add-floor-bp" @click="addFloorByPlan(null)">Добавить этаж по плану</button>
+      <button type="button" class="btn btn--quiet" data-test="save-file" @click="saveObjectFile">Сохранить в файл</button>
     </div>
   </section>
 
@@ -729,6 +753,8 @@
 <div class="toast toast--update" v-if="storeError" role="alert" data-test="store-error">
   <span>{{ storeError }}</span>
 </div>
+
+<input type="file" ref="flanInput" accept=".flan,.json,application/json" class="sr" tabindex="-1" aria-label="Открыть файл объекта или резервной копии" data-test="file-input" @change="onFilePicked">
 
 <footer class="bar">
   <div class="bar__in">
@@ -1836,6 +1862,95 @@
         }).catch(function (e) {
           self.pdfBusy = false;
           self.say('Не удалось сформировать PDF: ' + (e && e.message ? e.message : e));
+        });
+      },
+
+      // ----- файл объекта (.flan) и резервная копия -----
+      saveObjectFile: function () {
+        const self = this, now = new Date();
+        const obj = this.current;
+        const name = ST.objectFileName(obj, now, PF.safeName);
+        return store.exportObjects([obj], {
+          format: ST.FORMAT_OBJECT,
+          imageCache: this.bpImages,
+          now: now
+        }).then(function (payload) {
+          return PF.saveText(name, JSON.stringify(payload), 'application/json');
+        }).then(function (r) {
+          if (r && r.how === 'share') self.say(r.cancelled ? 'Файл готов: ' + name + '. Чтобы отправить, нажмите ещё раз' : 'Файл готов: ' + name);
+          else if (r && r.how === 'dialog') {
+            if (r.cancelled) self.say('Файл не сохранён');
+            else self.say('Файл сохранён: ' + r.path, r.open, 'Открыть');
+          } else self.say('Файл сохранён: ' + name);
+          self.keepData();
+        }).catch(function (e) {
+          self.say('Не удалось сохранить файл: ' + (e && e.message ? e.message : e));
+        });
+      },
+      saveBackupFile: function () {
+        const self = this, now = new Date();
+        const name = ST.backupFileName(now);
+        this.menuOpen = false;
+        return store.exportObjects(this.objects, {
+          format: ST.FORMAT_BACKUP,
+          imageCache: this.bpImages,
+          now: now
+        }).then(function (payload) {
+          return PF.saveText(name, JSON.stringify(payload), 'application/json');
+        }).then(function (r) {
+          if (r && r.how === 'share') self.say(r.cancelled ? 'Резервная копия готова: ' + name + '. Чтобы отправить, нажмите ещё раз' : 'Резервная копия готова: ' + name);
+          else if (r && r.how === 'dialog') {
+            if (r.cancelled) self.say('Резервная копия не сохранена');
+            else self.say('Резервная копия сохранена: ' + r.path, r.open, 'Открыть');
+          } else self.say('Резервная копия сохранена: ' + name);
+          self.keepData();
+        }).catch(function (e) {
+          self.say('Не удалось сохранить резервную копию: ' + (e && e.message ? e.message : e));
+        });
+      },
+      openFilePicker: function () {
+        this.menuOpen = false;
+        const input = this.$refs.flanInput;
+        if (input) {
+          input.value = '';
+          input.click();
+        }
+      },
+      onFilePicked: function (ev) {
+        const file = ev.target && ev.target.files ? ev.target.files[0] : null;
+        if (ev.target) ev.target.value = '';
+        if (!file) return;
+        const self = this;
+        readFileText(file).then(function (text) {
+          return self.importFlanText(text, { fileSize: file.size });
+        }).catch(function (e) {
+          const msg = e && (e.message === ST.ERRORS.NOT_FLAN || e.message === ST.ERRORS.CORRUPT_OR_NEW)
+            ? e.message
+            : 'Файл не открыт: недостаточно памяти в хранилище.';
+          self.say(msg, null, '', 6000);
+        });
+      },
+      importFlanText: function (text, opts) {
+        const self = this;
+        return store.importFileText(text, opts).then(function (parsed) {
+          Object.keys(parsed.images).forEach(function (k) {
+            self.bpImages[k] = parsed.images[k];
+          });
+          if (parsed.format === ST.FORMAT_OBJECT && parsed.objects.length === 1) {
+            const obj = parsed.objects[0];
+            self.objects.unshift(obj);
+            self.select(obj.id);
+            self.go('input');
+            self.say('Объект открыт из файла');
+          } else {
+            self.objects.unshift.apply(self.objects, parsed.objects);
+            if (parsed.objects.length) self.select(parsed.objects[0].id);
+            self.go('input');
+            self.say('Добавлено объектов: ' + parsed.objects.length);
+          }
+          self.keepData();
+          self.refreshStorage();
+          return self.saveNow().then(function () { return parsed; });
         });
       },
 
