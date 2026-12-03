@@ -161,7 +161,7 @@ test('запись только изменённых объектов и уда�
   assert.equal(r3.written, 1);
   assert.equal(r3.deleted, 0);
   assert.equal(r3.metaWritten, false);
-  assert.deepEqual(backend.log, [{ op: 'put', store: 'objects', key: 'o2' }]);
+  assert.deepEqual(backend.log, [{ op: 'putMany', stores: ['objects'], entries: [{ store: 'objects', key: 'o2' }] }]);
 
   // Удаляем один объект: удаляется его запись и обновляется meta, остальные не переписываются.
   state.objects = [o1, o2];
@@ -170,10 +170,11 @@ test('запись только изменённых объектов и уда�
   assert.equal(r4.written, 0);
   assert.equal(r4.deleted, 1);
   assert.equal(r4.metaWritten, true);
-  assert.deepEqual(
-    backend.log.filter(x => x.op === 'delete' || x.op === 'put'),
-    [{ op: 'delete', store: 'objects', key: 'o3' }, { op: 'put', store: 'meta', key: 'state' }]
-  );
+  assert.deepEqual(backend.log, [{
+    op: 'putMany',
+    stores: ['objects', 'meta'],
+    entries: [{ store: 'objects', key: 'o3', del: true }, { store: 'meta', key: 'state' }]
+  }]);
 
   // Перезагрузка подтверждает удаление.
   const store2 = Store.createStore({ backend: backend, storage: ls });
@@ -982,4 +983,35 @@ test('опасные ключи __proto__, constructor и prototype никогд
   });
   const idbLoaded = await Store.createStore({ backend: idbOnly, storage: fakeStorage() }).load();
   assertSafeObject(idbLoaded.objects[0]);
+});
+
+test('сохранение одной транзакцией: при сбое удаление и meta не применяются', async () => {
+  const backend = Store.memoryBackend();
+  const store = Store.createStore({ backend: backend, storage: fakeStorage() });
+  await store.load();
+  const o1 = sampleObject('o1', 'А', 1), o2 = sampleObject('o2', 'Б', 2);
+  const state = { objects: [o1, o2], currentId: 'o1', options: {}, ui: {} };
+  await store.save(state);
+  state.objects = [o1];
+  backend.setFailure('PutMany', new Error('сбой'));
+  await assert.rejects(store.save(state));
+  assert.ok(backend.data.objects.o2);
+  backend.setFailure('PutMany', null);
+  await store.save(state);
+  assert.ok(!backend.data.objects.o2);
+});
+
+test('flush стартует сразу, не дожидаясь прошлого сохранения, и старый снимок не затирает новый', async () => {
+  const backend = Store.memoryBackend();
+  const store = Store.createStore({ backend: backend, storage: fakeStorage() });
+  await store.load();
+  const o1 = sampleObject('o1', 'А', 1);
+  const state = { objects: [o1], currentId: 'o1', options: {}, ui: {} };
+  const p1 = store.save(state);
+  o1.building.name = 'второй';
+  const p2 = store.save(state);
+  o1.building.name = 'третий';
+  const p3 = store.flush(function () { return state; });
+  await Promise.all([p1, p2, p3]);
+  assert.equal(backend.data.objects.o1.building.name, 'третий');
 });
