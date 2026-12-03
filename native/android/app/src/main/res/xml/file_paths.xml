@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Чем делится приложение (PDF через «Поделиться»): только своя временная папка. -->
+<!-- Чем делится приложение: PDF через «Поделиться» (своя временная папка) и пустой файл, в который
+     системная камера записывает снимок плана (своя папка Pictures; Capacitor создаёт его там).
+     Вся внешняя память не открывается. -->
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
     <cache-path name="my_cache_images" path="." />
+    <external-files-path name="camera_photos" path="Pictures/" />
 </paths>

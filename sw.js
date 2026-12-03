@@ -7,13 +7,13 @@
  *   — новая версия (другой VERSION) скачивается в фоне; приложение показывает
  *     «Вышла новая версия — Обновить» и переключается по нажатию, чтобы не сменить
  *     файлы посреди работы;
- *   — фото плана, отправленное через «Поделиться → Огнетушители» на Android
+ *   — фото плана, отправленное через «Поделиться → flan» на Android
  *     (share_target в manifest.webmanifest), передаётся приложению.
  *
  * VERSION ставит tools/build.js (npm run build) по содержимому файлов: любое изменение
  * файла из ASSETS даёт новую версию. Новый файл приложения добавьте в ASSETS.
  */
-const VERSION = '1.0.1-2d90446629';
+const VERSION = '1.0.1-fe71b89467';
 const CACHE = 'firecalc-' + VERSION;
 const INBOX = 'firecalc-inbox';
 const ASSETS = [
@@ -21,7 +21,7 @@ const ASSETS = [
   'manifest.webmanifest',
   'css/app.css',
   'js/config.js', 'js/signs.js', 'js/norms.js', 'js/engine.js', 'js/presets.js', 'js/plan.js',
-  'js/vision.js', 'js/vision.worker.js', 'js/share.js', 'js/report.js', 'js/library.js', 'js/platform.js', 'js/app.js',
+  'js/nn.js', 'js/vision.js', 'js/vision.worker.js', 'js/share.js', 'js/report.js', 'js/library.js', 'js/platform.js', 'js/app.js',
   'vendor/vue.global.prod.js', 'vendor/pdfmake.min.js', 'vendor/vfs_report.js',
   'vendor/fonts/ibm-plex-sans-latin-400-normal.woff2', 'vendor/fonts/ibm-plex-sans-latin-500-normal.woff2',
   'vendor/fonts/ibm-plex-sans-cyrillic-400-normal.woff2', 'vendor/fonts/ibm-plex-sans-cyrillic-500-normal.woff2',
@@ -29,6 +29,7 @@ const ASSETS = [
   'vendor/fonts/ibm-plex-mono-latin-400-normal.woff2', 'vendor/fonts/ibm-plex-mono-latin-500-normal.woff2',
   'vendor/fonts/ibm-plex-mono-cyrillic-400-normal.woff2', 'vendor/fonts/ibm-plex-mono-cyrillic-500-normal.woff2',
   'vendor/fonts/ibm-plex-mono-cyrillic-ext-400-normal.woff2', 'vendor/fonts/ibm-plex-mono-cyrillic-ext-500-normal.woff2',
+  'models/plan-seg.json', 'models/plan-seg.bin',
   'examples/plan-school.png',
   'icons/favicon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
   'icons/icon-maskable-192.png', 'icons/icon-maskable-512.png'

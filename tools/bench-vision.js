@@ -7,20 +7,26 @@
  *   node tools/bench-vision.js --real           только реальные планы
  *   node tools/bench-vision.js --only hollow    один вариант, вид или id плана
  *   node tools/bench-vision.js --by-area        синтетика в режиме площади (2 прохода)
+ *   node tools/bench-vision.js --ai             прогон с нейросетью models/plan-seg.*
+ *   node tools/bench-vision.js --seg-oracle DIR прогон по эталонной разметке набора docs/ai.md
  *   node tools/bench-vision.js --save-baseline  сохранить результат в bench/vision/baseline.json
  */
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
+const zlib = require('node:zlib');
 const { performance } = require('node:perf_hooks');
 const V = require('../js/vision.js');
+const NN = require('../js/nn.js');
 const Synth = require('./synth-plans.js');
 const { readPng } = require('../tests/helpers.js');
 
-const BENCH_DIR = path.join(__dirname, '..', 'bench', 'vision');
+const ROOT_DIR = path.join(__dirname, '..');
+const BENCH_DIR = path.join(ROOT_DIR, 'bench', 'vision');
 const OUT_DIR = path.join(BENCH_DIR, 'out');
 const BENCH_OUT = path.join(OUT_DIR, 'bench.json');
 const BASELINE_PATH = path.join(BENCH_DIR, 'baseline.json');
+const DEFAULT_MODEL_PREFIX = path.join(ROOT_DIR, 'models', 'plan-seg');
 
 function round2(x) { return Math.round(x * 100) / 100; }
 function round4(x) { return Math.round(x * 10000) / 10000; }
@@ -29,27 +35,113 @@ function readJson(file, fallback) {
   try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { return fallback; }
 }
 
+// Чтение 8-битного PNG с маской классов (оттенки серого, палитра, RGB или RGBA).
+function readMaskPng(file) {
+  const buf = fs.readFileSync(file);
+  let pos = 8, w = 0, h = 0, type = 0;
+  const idat = [];
+  while (pos < buf.length) {
+    const len = buf.readUInt32BE(pos);
+    const name = buf.toString('ascii', pos + 4, pos + 8);
+    const data = buf.subarray(pos + 8, pos + 8 + len);
+    if (name === 'IHDR') {
+      w = data.readUInt32BE(0);
+      h = data.readUInt32BE(4);
+      type = data[9];
+      if (data[8] !== 8 || data[12] !== 0) throw new Error('Нужен PNG 8 бит без чересстрочности: ' + file);
+    } else if (name === 'IDAT') {
+      idat.push(data);
+    } else if (name === 'IEND') {
+      break;
+    }
+    pos += 12 + len;
+  }
+  const bppMap = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 };
+  const bpp = bppMap[type] || 0;
+  if (!bpp) throw new Error('Неподдерживаемый тип PNG (' + type + '): ' + file);
+  const raw = zlib.inflateSync(Buffer.concat(idat));
+  const stride = w * bpp;
+  const labels = new Uint8Array(w * h);
+  let prev = new Uint8Array(stride);
+  for (let y = 0; y < h; y++) {
+    const f = raw[y * (stride + 1)];
+    const line = raw.subarray(y * (stride + 1) + 1, (y + 1) * (stride + 1));
+    const cur = new Uint8Array(stride);
+    for (let i = 0; i < stride; i++) {
+      const a = i >= bpp ? cur[i - bpp] : 0;
+      const b = prev[i];
+      const c = i >= bpp ? prev[i - bpp] : 0;
+      let p = line[i];
+      if (f === 1) p += a;
+      else if (f === 2) p += b;
+      else if (f === 3) p += (a + b) >> 1;
+      else if (f === 4) {
+        const q = a + b - c;
+        const pa = Math.abs(q - a), pb = Math.abs(q - b), pc = Math.abs(q - c);
+        p += pa <= pb && pa <= pc ? a : (pb <= pc ? b : c);
+      }
+      cur[i] = p & 255;
+    }
+    const rowOff = y * w;
+    if (bpp === 1) {
+      labels.set(cur, rowOff);
+    } else {
+      for (let x = 0; x < w; x++) labels[rowOff + x] = cur[x * bpp];
+    }
+    prev = cur;
+  }
+  return { w: w, h: h, labels: labels };
+}
+
+function loadAiModel(prefix) {
+  const base = prefix || DEFAULT_MODEL_PREFIX;
+  const jsonPath = base + '.json';
+  const binPath = base + '.bin';
+  if (!fs.existsSync(jsonPath) || !fs.existsSync(binPath)) {
+    throw new Error('Не найдены файлы модели: ' + jsonPath + ' и ' + binPath);
+  }
+  const spec = JSON.parse(fs.readFileSync(jsonPath, 'utf8'));
+  const bin = fs.readFileSync(binPath);
+  return NN.load(spec, bin);
+}
+
 // ---------- запуск распознавания, как runBp в js/app.js ----------
 
-function recognize(rgba, w, h, hint) {
+function recognize(rgba, w, h, hint, aiModel, presetSeg) {
   const hnt = hint || {};
   const t0 = performance.now();
+  let segOpt = presetSeg || null;
+  let nnMs = 0;
+  if (!segOpt && aiModel) {
+    const tn0 = performance.now();
+    // как в js/vision.worker.js: зелёные пути эвакуации убираются перед сетью
+    rgba = V.stripRouteInk(rgba, w, h);
+    const segRes = NN.run(aiModel, rgba, w, h);
+    nnMs = Math.round(performance.now() - tn0);
+    segOpt = {
+      labels: segRes.labels,
+      w: segRes.w,
+      h: segRes.h,
+      model: { version: aiModel.version || null, binSha256: aiModel.binSha256 || null }
+    };
+  }
+  const baseOpts = segOpt ? { seg: segOpt } : {};
   if (hnt.scale > 0) {
-    const out = V.findRooms(rgba, w, h, { scale: hnt.scale });
-    return { scale: hnt.scale, out: out, passes: 1, ms: Math.round(performance.now() - t0) };
+    const out = V.findRooms(rgba, w, h, Object.assign({ scale: hnt.scale }, baseOpts));
+    return { scale: hnt.scale, out: out, passes: 1, ms: Math.round(performance.now() - t0), nnMs: nnMs };
   }
   if (hnt.areaM2 > 0) {
-    const first = V.findRooms(rgba, w, h, { areaM2: hnt.areaM2 });
+    const first = V.findRooms(rgba, w, h, Object.assign({ areaM2: hnt.areaM2 }, baseOpts));
     const s1 = V.scaleFromArea(first.rooms, hnt.areaM2);
     if (!(s1 > 0)) {
-      return { scale: 0, out: first, passes: 1, ms: Math.round(performance.now() - t0) };
+      return { scale: 0, out: first, passes: 1, ms: Math.round(performance.now() - t0), nnMs: nnMs };
     }
-    const out = V.findRooms(rgba, w, h, { scale: s1 });
+    const out = V.findRooms(rgba, w, h, Object.assign({ scale: s1 }, baseOpts));
     const scale = V.scaleFromArea(out.rooms, hnt.areaM2) || s1;
-    return { scale: scale, out: out, passes: 2, ms: Math.round(performance.now() - t0) };
+    return { scale: scale, out: out, passes: 2, ms: Math.round(performance.now() - t0), nnMs: nnMs };
   }
-  const out = V.findRooms(rgba, w, h, {});
-  return { scale: 0, out: out, passes: 1, ms: Math.round(performance.now() - t0) };
+  const out = V.findRooms(rgba, w, h, baseOpts);
+  return { scale: 0, out: out, passes: 1, ms: Math.round(performance.now() - t0), nnMs: nnMs };
 }
 
 // ---------- растеризация полигонов и сопоставление помещений ----------
@@ -278,18 +370,18 @@ function evalRealPlan(rooms, w, h, entry) {
 
 // ---------- прогон синтетики и реального набора ----------
 
-function runSynthetic(variants, seeds, byArea) {
+function runSynthetic(variants, seeds, byArea, aiModel) {
   const byVariant = {};
   const details = [];
   let totGt = 0, totPred = 0, totTp = 0, totSplits = 0, totMerged = 0, totMergeEv = 0;
-  let totUnder = 0, totMs = 0, totPlans = 0;
+  let totUnder = 0, totMs = 0, totNnMs = 0, totPlans = 0;
   const totErrs = [];
   let f1Sum = 0;
 
   for (let vi = 0; vi < variants.length; vi++) {
     const variant = variants[vi];
     let vGt = 0, vPred = 0, vTp = 0, vSplits = 0, vMerged = 0, vMergeEv = 0;
-    let vUnder = 0, vMs = 0;
+    let vUnder = 0, vMs = 0, vNnMs = 0;
     const vErrs = [];
     const seedRuns = [];
 
@@ -297,18 +389,18 @@ function runSynthetic(variants, seeds, byArea) {
       const seed = seeds[si];
       const plan = Synth.make(variant, seed);
       const hint = byArea ? { areaM2: plan.meta.totalArea } : { scale: plan.scale };
-      const res = recognize(plan.rgba, plan.w, plan.h, hint);
+      const res = recognize(plan.rgba, plan.w, plan.h, hint, aiModel);
       const m = matchRooms(plan.rooms, res.out.rooms, plan.w, plan.h, res.scale);
 
       vGt += m.gtCount; vPred += m.predCount; vTp += m.tp;
       vSplits += m.splits; vMerged += m.merged; vMergeEv += m.mergeEvents;
-      vUnder += m.under10Count; vMs += res.ms;
+      vUnder += m.under10Count; vMs += res.ms; vNnMs += res.nnMs;
       for (let k = 0; k < m.absErrsPct.length; k++) {
         vErrs.push(m.absErrsPct[k]);
         totErrs.push(m.absErrsPct[k]);
       }
       seedRuns.push({
-        seed: seed, w: plan.w, h: plan.h, scale: plan.scale, passes: res.passes, ms: res.ms,
+        seed: seed, w: plan.w, h: plan.h, scale: plan.scale, passes: res.passes, ms: res.ms, nnMs: res.nnMs,
         gtCount: m.gtCount, predCount: m.predCount, tp: m.tp,
         precision: m.precision, recall: m.recall, f1: m.f1,
         splits: m.splits, merged: m.merged, mergeEvents: m.mergeEvents,
@@ -338,12 +430,13 @@ function runSynthetic(variants, seeds, byArea) {
       under10Share: vTp > 0 ? round4(vUnder / vTp) : null,
       ms: Math.round(vMs / seeds.length)
     };
+    if (aiModel) summary.nnMs = Math.round(vNnMs / seeds.length);
     byVariant[variant] = summary;
     details.push({ variant: variant, summary: summary, seeds: seedRuns });
 
     totGt += vGt; totPred += vPred; totTp += vTp;
     totSplits += vSplits; totMerged += vMerged; totMergeEv += vMergeEv;
-    totUnder += vUnder; totMs += vMs; totPlans += seeds.length;
+    totUnder += vUnder; totMs += vMs; totNnMs += vNnMs; totPlans += seeds.length;
     f1Sum += vF1;
   }
 
@@ -352,13 +445,253 @@ function runSynthetic(variants, seeds, byArea) {
   const tF1 = (tP + tR) > 0 ? 2 * tP * tR / (tP + tR) : 0;
   const macroF1 = variants.length > 0 ? f1Sum / variants.length : 0;
 
+  const totalObj = {
+    variants: variants.length,
+    plans: totPlans,
+    gtCount: totGt,
+    predCount: totPred,
+    tp: totTp,
+    precision: round4(tP),
+    recall: round4(tR),
+    f1: round4(tF1),
+    macroF1: round4(macroF1),
+    splits: totSplits,
+    merged: totMerged,
+    mergeEvents: totMergeEv,
+    medErrPct: totErrs.length ? round2(percentile(totErrs, 0.5)) : null,
+    p90ErrPct: totErrs.length ? round2(percentile(totErrs, 0.9)) : null,
+    under10Count: totUnder,
+    under10Share: totTp > 0 ? round4(totUnder / totTp) : null,
+    ms: totPlans > 0 ? Math.round(totMs / totPlans) : 0
+  };
+  if (aiModel) {
+    totalObj.nnMs = totPlans > 0 ? Math.round(totNnMs / totPlans) : 0;
+    totalObj.nnTotalMs = totNnMs;
+  }
+
   return {
     mode: byArea ? 'areaM2' : 'scale',
+    ai: !!aiModel,
     seeds: seeds,
     variants: byVariant,
     details: details,
+    total: totalObj
+  };
+}
+
+function runReal(onlySet, aiModel) {
+  const expect = readJson(path.join(BENCH_DIR, 'expect.json'), {});
+  const ids = Object.keys(expect).filter(function (id) {
+    const e = expect[id];
+    if (!e || e.plan === false) return false;
+    if (onlySet && onlySet.size > 0) {
+      return onlySet.has(id) || (e.kind && onlySet.has(e.kind));
+    }
+    return true;
+  });
+
+  const plans = {};
+  const byKind = {};
+  let totPlans = 0, totInRange = 0, totFound = 0, totExpected = 0, totJunk = 0;
+  let totScoreSum = 0, totMs = 0, totNnMs = 0, missing = 0;
+
+  for (let i = 0; i < ids.length; i++) {
+    const id = ids[i];
+    const entry = expect[id];
+    const imgPath = path.join(BENCH_DIR, 'img', id + '.png');
+    if (!fs.existsSync(imgPath)) {
+      missing += 1;
+      continue;
+    }
+    const pic = readPng(imgPath);
+    const res = recognize(pic.rgba, pic.w, pic.h, entry, aiModel);
+    const ev = evalRealPlan(res.out.rooms, pic.w, pic.h, entry);
+    const kind = entry.kind || 'other';
+    const rec = {
+      id: id, kind: kind, w: pic.w, h: pic.h, passes: res.passes, ms: res.ms,
+      found: ev.found, expected: ev.expected, range: ev.range, inRange: ev.inRange,
+      junk: ev.junk, junkShare: ev.junkShare, validFound: ev.validFound, score: ev.score
+    };
+    if (aiModel) rec.nnMs = res.nnMs;
+    plans[id] = rec;
+
+    if (!byKind[kind]) {
+      byKind[kind] = { kind: kind, plans: 0, inRange: 0, found: 0, expected: 0, junk: 0, scoreSum: 0, msSum: 0, nnMsSum: 0 };
+    }
+    const k = byKind[kind];
+    k.plans += 1;
+    if (ev.inRange) k.inRange += 1;
+    k.found += ev.found;
+    k.expected += ev.expected;
+    k.junk += ev.junk;
+    k.scoreSum += ev.score;
+    k.msSum += res.ms;
+    k.nnMsSum += res.nnMs;
+
+    totPlans += 1;
+    if (ev.inRange) totInRange += 1;
+    totFound += ev.found;
+    totExpected += ev.expected;
+    totJunk += ev.junk;
+    totScoreSum += ev.score;
+    totMs += res.ms;
+    totNnMs += res.nnMs;
+  }
+
+  const kindsOut = {};
+  Object.keys(byKind).sort().forEach(function (kind) {
+    const k = byKind[kind];
+    const kRec = {
+      kind: kind,
+      plans: k.plans,
+      inRange: k.inRange,
+      inRangeShare: k.plans > 0 ? round4(k.inRange / k.plans) : 0,
+      found: k.found,
+      expected: k.expected,
+      junk: k.junk,
+      junkShare: k.found > 0 ? round4(k.junk / k.found) : 0,
+      score: k.plans > 0 ? round4(k.scoreSum / k.plans) : 0,
+      ms: k.plans > 0 ? Math.round(k.msSum / k.plans) : 0
+    };
+    if (aiModel) kRec.nnMs = k.plans > 0 ? Math.round(k.nnMsSum / k.plans) : 0;
+    kindsOut[kind] = kRec;
+  });
+
+  const totalObj = {
+    plans: totPlans,
+    inRange: totInRange,
+    inRangeShare: totPlans > 0 ? round4(totInRange / totPlans) : 0,
+    found: totFound,
+    expected: totExpected,
+    junk: totJunk,
+    junkShare: totFound > 0 ? round4(totJunk / totFound) : 0,
+    score: totPlans > 0 ? round4(totScoreSum / totPlans) : 0,
+    ms: totPlans > 0 ? Math.round(totMs / totPlans) : 0
+  };
+  if (aiModel) {
+    totalObj.nnMs = totPlans > 0 ? Math.round(totNnMs / totPlans) : 0;
+    totalObj.nnTotalMs = totNnMs;
+  }
+
+  return {
+    ai: !!aiModel,
+    plans: plans,
+    kinds: kindsOut,
+    missing: missing,
+    total: totalObj
+  };
+}
+
+// Прогон по эталонной разметке набора в формате docs/ai.md (000001.png + 000001.json).
+function runSegOracle(dirPath, onlySet, byArea) {
+  let workDir = path.resolve(dirPath);
+  if (!fs.existsSync(workDir)) throw new Error('Папка --seg-oracle не найдена: ' + workDir);
+
+  function collectPairs(d) {
+    const entries = fs.readdirSync(d).filter(function (f) { return f.endsWith('.json') && f !== 'index.json'; }).sort();
+    const out = [];
+    for (let i = 0; i < entries.length; i++) {
+      const stem = entries[i].slice(0, -5);
+      const pngPath = path.join(d, stem + '.png');
+      if (fs.existsSync(pngPath)) {
+        out.push({ stem: stem, jsonPath: path.join(d, entries[i]), pngPath: pngPath });
+      }
+    }
+    return out;
+  }
+
+  let pairs = collectPairs(workDir);
+  if (!pairs.length && fs.existsSync(path.join(workDir, 'val'))) {
+    workDir = path.join(workDir, 'val');
+    pairs = collectPairs(workDir);
+  }
+  if (!pairs.length) throw new Error('В папке нет пар .png + .json: ' + workDir);
+
+  const byKind = {};
+  let totGt = 0, totPred = 0, totTp = 0, totSplits = 0, totMerged = 0, totMergeEv = 0;
+  let totUnder = 0, totMs = 0, totPlans = 0;
+  const totErrs = [];
+
+  for (let i = 0; i < pairs.length; i++) {
+    const p = pairs[i];
+    const meta = JSON.parse(fs.readFileSync(p.jsonPath, 'utf8'));
+    const kind = meta.kind || 'other';
+    if (onlySet && onlySet.size > 0 && !onlySet.has(p.stem) && !onlySet.has(kind)) continue;
+
+    const mask = readMaskPng(p.pngPath);
+    const gtRooms = (meta.rooms || []).map(function (r) {
+      return { poly: r.poly, area: r.areaM2 !== undefined ? r.areaM2 : (r.area || 0) };
+    });
+    const totalArea = gtRooms.reduce(function (acc, r) { return acc + r.area; }, 0);
+    const hint = byArea
+      ? { areaM2: totalArea }
+      : (meta.pxPerM > 0 ? { scale: meta.pxPerM } : {});
+    const segOpt = { labels: mask.labels, w: mask.w, h: mask.h, model: null };
+    const res = recognize(null, mask.w, mask.h, hint, null, segOpt);
+    const m = matchRooms(gtRooms, res.out.rooms, mask.w, mask.h, res.scale);
+
+    if (!byKind[kind]) {
+      byKind[kind] = {
+        kind: kind, plans: 0, gtCount: 0, predCount: 0, tp: 0,
+        splits: 0, merged: 0, mergeEvents: 0, under10Count: 0, msSum: 0, errs: []
+      };
+    }
+    const k = byKind[kind];
+    k.plans += 1;
+    k.gtCount += m.gtCount; k.predCount += m.predCount; k.tp += m.tp;
+    k.splits += m.splits; k.merged += m.merged; k.mergeEvents += m.mergeEvents;
+    k.under10Count += m.under10Count; k.msSum += res.ms;
+    for (let e = 0; e < m.absErrsPct.length; e++) {
+      k.errs.push(m.absErrsPct[e]);
+      totErrs.push(m.absErrsPct[e]);
+    }
+
+    totPlans += 1;
+    totGt += m.gtCount; totPred += m.predCount; totTp += m.tp;
+    totSplits += m.splits; totMerged += m.merged; totMergeEv += m.mergeEvents;
+    totUnder += m.under10Count; totMs += res.ms;
+  }
+
+  const kindsOut = {};
+  let f1Sum = 0;
+  const kindNames = Object.keys(byKind).sort();
+  kindNames.forEach(function (kind) {
+    const k = byKind[kind];
+    const kp = k.predCount > 0 ? k.tp / k.predCount : (k.gtCount === 0 ? 1 : 0);
+    const kr = k.gtCount > 0 ? k.tp / k.gtCount : (k.predCount === 0 ? 1 : 0);
+    const kf1 = (kp + kr) > 0 ? 2 * kp * kr / (kp + kr) : 0;
+    f1Sum += kf1;
+    kindsOut[kind] = {
+      kind: kind,
+      plans: k.plans,
+      gtCount: k.gtCount,
+      predCount: k.predCount,
+      tp: k.tp,
+      precision: round4(kp),
+      recall: round4(kr),
+      f1: round4(kf1),
+      splits: k.splits,
+      merged: k.merged,
+      mergeEvents: k.mergeEvents,
+      medErrPct: k.errs.length ? round2(percentile(k.errs, 0.5)) : null,
+      p90ErrPct: k.errs.length ? round2(percentile(k.errs, 0.9)) : null,
+      under10Count: k.under10Count,
+      under10Share: k.tp > 0 ? round4(k.under10Count / k.tp) : null,
+      ms: k.plans > 0 ? Math.round(k.msSum / k.plans) : 0
+    };
+  });
+
+  const tP = totPred > 0 ? totTp / totPred : 0;
+  const tR = totGt > 0 ? totTp / totGt : 0;
+  const tF1 = (tP + tR) > 0 ? 2 * tP * tR / (tP + tR) : 0;
+  const macroF1 = kindNames.length > 0 ? f1Sum / kindNames.length : 0;
+
+  return {
+    dir: workDir,
+    mode: byArea ? 'areaM2' : 'scale',
+    kinds: kindsOut,
     total: {
-      variants: variants.length,
+      kinds: kindNames.length,
       plans: totPlans,
       gtCount: totGt,
       predCount: totPred,
@@ -374,97 +707,6 @@ function runSynthetic(variants, seeds, byArea) {
       p90ErrPct: totErrs.length ? round2(percentile(totErrs, 0.9)) : null,
       under10Count: totUnder,
       under10Share: totTp > 0 ? round4(totUnder / totTp) : null,
-      ms: totPlans > 0 ? Math.round(totMs / totPlans) : 0
-    }
-  };
-}
-
-function runReal(onlySet) {
-  const expect = readJson(path.join(BENCH_DIR, 'expect.json'), {});
-  const ids = Object.keys(expect).filter(function (id) {
-    const e = expect[id];
-    if (!e || e.plan === false) return false;
-    if (onlySet && onlySet.size > 0) {
-      return onlySet.has(id) || (e.kind && onlySet.has(e.kind));
-    }
-    return true;
-  });
-
-  const plans = {};
-  const byKind = {};
-  let totPlans = 0, totInRange = 0, totFound = 0, totExpected = 0, totJunk = 0;
-  let totScoreSum = 0, totMs = 0, missing = 0;
-
-  for (let i = 0; i < ids.length; i++) {
-    const id = ids[i];
-    const entry = expect[id];
-    const imgPath = path.join(BENCH_DIR, 'img', id + '.png');
-    if (!fs.existsSync(imgPath)) {
-      missing += 1;
-      continue;
-    }
-    const pic = readPng(imgPath);
-    const res = recognize(pic.rgba, pic.w, pic.h, entry);
-    const ev = evalRealPlan(res.out.rooms, pic.w, pic.h, entry);
-    const kind = entry.kind || 'other';
-    const rec = {
-      id: id, kind: kind, w: pic.w, h: pic.h, passes: res.passes, ms: res.ms,
-      found: ev.found, expected: ev.expected, range: ev.range, inRange: ev.inRange,
-      junk: ev.junk, junkShare: ev.junkShare, validFound: ev.validFound, score: ev.score
-    };
-    plans[id] = rec;
-
-    if (!byKind[kind]) {
-      byKind[kind] = { kind: kind, plans: 0, inRange: 0, found: 0, expected: 0, junk: 0, scoreSum: 0, msSum: 0 };
-    }
-    const k = byKind[kind];
-    k.plans += 1;
-    if (ev.inRange) k.inRange += 1;
-    k.found += ev.found;
-    k.expected += ev.expected;
-    k.junk += ev.junk;
-    k.scoreSum += ev.score;
-    k.msSum += res.ms;
-
-    totPlans += 1;
-    if (ev.inRange) totInRange += 1;
-    totFound += ev.found;
-    totExpected += ev.expected;
-    totJunk += ev.junk;
-    totScoreSum += ev.score;
-    totMs += res.ms;
-  }
-
-  const kindsOut = {};
-  Object.keys(byKind).sort().forEach(function (kind) {
-    const k = byKind[kind];
-    kindsOut[kind] = {
-      kind: kind,
-      plans: k.plans,
-      inRange: k.inRange,
-      inRangeShare: k.plans > 0 ? round4(k.inRange / k.plans) : 0,
-      found: k.found,
-      expected: k.expected,
-      junk: k.junk,
-      junkShare: k.found > 0 ? round4(k.junk / k.found) : 0,
-      score: k.plans > 0 ? round4(k.scoreSum / k.plans) : 0,
-      ms: k.plans > 0 ? Math.round(k.msSum / k.plans) : 0
-    };
-  });
-
-  return {
-    plans: plans,
-    kinds: kindsOut,
-    missing: missing,
-    total: {
-      plans: totPlans,
-      inRange: totInRange,
-      inRangeShare: totPlans > 0 ? round4(totInRange / totPlans) : 0,
-      found: totFound,
-      expected: totExpected,
-      junk: totJunk,
-      junkShare: totFound > 0 ? round4(totJunk / totFound) : 0,
-      score: totPlans > 0 ? round4(totScoreSum / totPlans) : 0,
       ms: totPlans > 0 ? Math.round(totMs / totPlans) : 0
     }
   };
@@ -486,9 +728,11 @@ function fmtDelta(cur, prev, mult, dec) {
 
 function printSynthTable(synth, baseSynth) {
   const hasBase = !!(baseSynth && baseSynth.variants);
-  console.log('\n=== СИНТЕТИЧЕСКИЕ ПЛАНЫ (' + synth.total.variants + ' вариантов x ' + synth.seeds.length + ' сида, режим: ' + synth.mode + ') ===');
+  const showNn = !!synth.ai;
+  console.log('\n=== СИНТЕТИЧЕСКИЕ ПЛАНЫ (' + synth.total.variants + ' вариантов x ' + synth.seeds.length + ' сида, режим: ' + synth.mode + (showNn ? ', ИИ' : '') + ') ===');
   const head = padR('variant', 15) + padL('gt', 4) + padL('pr', 4) + padL('P', 7) + padL('R', 7) + padL('F1', 7) +
-    (hasBase ? padL('dF1', 8) : '') + padL('spl', 5) + padL('mrg', 5) + padL('med%', 7) + padL('p90%', 7) + padL('<-10%', 7) + padL('ms', 6);
+    (hasBase ? padL('dF1', 8) : '') + padL('spl', 5) + padL('mrg', 5) + padL('med%', 7) + padL('p90%', 7) + padL('<-10%', 7) +
+    (showNn ? padL('nnMs', 6) : '') + padL('ms', 6);
   console.log(head);
   console.log('-'.repeat(head.length));
 
@@ -509,6 +753,7 @@ function printSynthTable(synth, baseSynth) {
       padL(fmtNum(r.medErrPct, 1), 7) +
       padL(fmtNum(r.p90ErrPct, 1), 7) +
       padL(fmtPct(r.under10Share), 7) +
+      (showNn ? padL(r.nnMs, 6) : '') +
       padL(r.ms, 6)
     );
   });
@@ -545,6 +790,7 @@ function printSynthTable(synth, baseSynth) {
     padL(fmtNum(t.medErrPct, 1), 7) +
     padL(fmtNum(t.p90ErrPct, 1), 7) +
     padL(fmtPct(t.under10Share), 7) +
+    (showNn ? padL(t.nnMs, 6) : '') +
     padL(t.ms, 6)
   );
   console.log('Micro F1: ' + fmtPct(t.f1) + (baseMicro !== null ? fmtDelta(t.f1, baseMicro, 100, 1) : '') +
@@ -554,9 +800,11 @@ function printSynthTable(synth, baseSynth) {
 
 function printRealTables(real, baseReal) {
   const hasBase = !!(baseReal && baseReal.plans);
-  console.log('\n=== РЕАЛЬНЫЕ ПЛАНЫ (' + real.total.plans + ' планов' + (real.missing ? ', нет файлов: ' + real.missing : '') + ') ===');
+  const showNn = !!real.ai;
+  console.log('\n=== РЕАЛЬНЫЕ ПЛАНЫ (' + real.total.plans + ' планов' + (real.missing ? ', нет файлов: ' + real.missing : '') + (showNn ? ', ИИ' : '') + ') ===');
   const head = padR('id', 28) + padR('kind', 23) + padL('fnd', 5) + padL('exp', 5) + padL('range', 12) +
-    padL('ok', 4) + padL('junk', 5) + padL('score', 7) + (hasBase ? padL('dSc', 8) : '') + padL('ms', 6);
+    padL('ok', 4) + padL('junk', 5) + padL('score', 7) + (hasBase ? padL('dSc', 8) : '') +
+    (showNn ? padL('nnMs', 6) : '') + padL('ms', 6);
   console.log(head);
   console.log('-'.repeat(head.length));
 
@@ -575,13 +823,15 @@ function printRealTables(real, baseReal) {
       padL(r.junk, 5) +
       padL(fmtPct(r.score), 7) +
       (hasBase ? padL(dSc || '-', 8) : '') +
+      (showNn ? padL(r.nnMs, 6) : '') +
       padL(r.ms, 6)
     );
   });
 
   console.log('\n--- Итого по видам реальных планов ---');
   const kh = padR('kind', 24) + padL('n', 4) + padL('inRng', 8) + padL('fnd/exp', 11) +
-    padL('junk', 6) + padL('junk%', 7) + padL('score', 7) + (hasBase ? padL('dSc', 8) : '') + padL('ms', 6);
+    padL('junk', 6) + padL('junk%', 7) + padL('score', 7) + (hasBase ? padL('dSc', 8) : '') +
+    (showNn ? padL('nnMs', 6) : '') + padL('ms', 6);
   console.log(kh);
   console.log('-'.repeat(kh.length));
 
@@ -607,6 +857,7 @@ function printRealTables(real, baseReal) {
       padL(fmtPct(k.junkShare), 7) +
       padL(fmtPct(k.score), 7) +
       (hasBase ? padL(dSc || '-', 8) : '') +
+      (showNn ? padL(k.nnMs, 6) : '') +
       padL(k.ms, 6)
     );
   });
@@ -631,22 +882,81 @@ function printRealTables(real, baseReal) {
     padL(fmtPct(t.junkShare), 7) +
     padL(fmtPct(t.score), 7) +
     (hasBase ? padL(dTot || '-', 8) : '') +
+    (showNn ? padL(t.nnMs, 6) : '') +
     padL(t.ms, 6)
   );
   return baseRealScore;
 }
 
+function printOracleTable(oracle) {
+  console.log('\n=== SEG-ORACLE (' + oracle.total.plans + ' планов, папка: ' + oracle.dir + ', режим: ' + oracle.mode + ') ===');
+  const head = padR('kind', 15) + padL('n', 4) + padL('gt', 5) + padL('pr', 5) + padL('P', 7) + padL('R', 7) +
+    padL('F1', 7) + padL('spl', 5) + padL('mrg', 5) + padL('med%', 7) + padL('p90%', 7) + padL('<-10%', 7) + padL('ms', 6);
+  console.log(head);
+  console.log('-'.repeat(head.length));
+
+  Object.keys(oracle.kinds).forEach(function (kind) {
+    const r = oracle.kinds[kind];
+    console.log(
+      padR(kind, 15) +
+      padL(r.plans, 4) +
+      padL(r.gtCount, 5) +
+      padL(r.predCount, 5) +
+      padL(fmtPct(r.precision), 7) +
+      padL(fmtPct(r.recall), 7) +
+      padL(fmtPct(r.f1), 7) +
+      padL(r.splits, 5) +
+      padL(r.merged, 5) +
+      padL(fmtNum(r.medErrPct, 1), 7) +
+      padL(fmtNum(r.p90ErrPct, 1), 7) +
+      padL(fmtPct(r.under10Share), 7) +
+      padL(r.ms, 6)
+    );
+  });
+
+  console.log('-'.repeat(head.length));
+  const t = oracle.total;
+  console.log(
+    padR('TOTAL (macro)', 15) +
+    padL(t.plans, 4) +
+    padL(t.gtCount, 5) +
+    padL(t.predCount, 5) +
+    padL(fmtPct(t.precision), 7) +
+    padL(fmtPct(t.recall), 7) +
+    padL(fmtPct(t.macroF1), 7) +
+    padL(t.splits, 5) +
+    padL(t.merged, 5) +
+    padL(fmtNum(t.medErrPct, 1), 7) +
+    padL(fmtNum(t.p90ErrPct, 1), 7) +
+    padL(fmtPct(t.under10Share), 7) +
+    padL(t.ms, 6)
+  );
+  console.log('Micro F1: ' + fmtPct(t.f1) + ' | Macro F1: ' + fmtPct(t.macroF1));
+}
+
 // ---------- разбор аргументов командной строки ----------
 
 function parseArgs(argv) {
-  const args = { synth: false, real: false, only: [], saveBaseline: false, byArea: false, seedCount: 3 };
+  const args = {
+    synth: false, real: false, only: [], saveBaseline: false, byArea: false, seedCount: 3,
+    ai: false, modelPrefix: null, segOracle: null
+  };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--synth') args.synth = true;
     else if (a === '--real') args.real = true;
     else if (a === '--save-baseline') args.saveBaseline = true;
     else if (a === '--by-area') args.byArea = true;
-    else if (a === '--only' && i + 1 < argv.length) {
+    else if (a === '--ai') args.ai = true;
+    else if (a === '--model' && i + 1 < argv.length) {
+      args.modelPrefix = argv[++i];
+    } else if (a.indexOf('--model=') === 0) {
+      args.modelPrefix = a.slice(8);
+    } else if (a === '--seg-oracle' && i + 1 < argv.length) {
+      args.segOracle = argv[++i];
+    } else if (a.indexOf('--seg-oracle=') === 0) {
+      args.segOracle = a.slice(13);
+    } else if (a === '--only' && i + 1 < argv.length) {
       argv[++i].split(',').forEach(function (item) {
         const t = item.trim();
         if (t) args.only.push(t);
@@ -693,6 +1003,28 @@ function buildBaselinePayload(report) {
 function main() {
   const tStart = performance.now();
   const args = parseArgs(process.argv.slice(2));
+
+  // Режим --seg-oracle <dir>: эталонная разметка набора docs/ai.md.
+  if (args.segOracle) {
+    const onlySet = args.only.length ? new Set(args.only) : null;
+    const oracle = runSegOracle(args.segOracle, onlySet, args.byArea);
+    printOracleTable(oracle);
+    const elapsedMs = Math.round(performance.now() - tStart);
+    console.log('\n=== ОБЩИЙ ИТОГ (SEG-ORACLE) ===');
+    console.log('Оракул (macro F1):    ' + fmtPct(oracle.total.macroF1) +
+      ' | micro F1: ' + fmtPct(oracle.total.f1) +
+      ' | занижение >10%: ' + fmtPct(oracle.total.under10Share));
+    console.log('Время прогона:        ' + (elapsedMs / 1000).toFixed(2) + ' с');
+    return;
+  }
+
+  let aiModel = null;
+  if (args.ai) {
+    aiModel = loadAiModel(args.modelPrefix);
+    console.log('Модель ИИ: ' + (aiModel.name || 'plan-seg') + ' v' + (aiModel.version || '?') +
+      ' (sha256: ' + (aiModel.binSha256 ? aiModel.binSha256.slice(0, 12) : '-') + ')');
+  }
+
   const expect = readJson(path.join(BENCH_DIR, 'expect.json'), {});
   const allRealIds = new Set(Object.keys(expect).filter(function (id) { return expect[id] && expect[id].plan !== false; }));
   const allRealKinds = new Set();
@@ -735,6 +1067,8 @@ function main() {
   const report = {
     version: 1,
     generatedAt: new Date().toISOString(),
+    engine: aiModel ? 'ai' : 'rules',
+    model: aiModel ? { version: aiModel.version || null, binSha256: aiModel.binSha256 || null } : null,
     synth: null,
     real: null,
     overall: null
@@ -742,11 +1076,11 @@ function main() {
 
   let baseSynthMacro = null, baseRealScore = null;
   if (runS && synthVariants.length > 0) {
-    report.synth = runSynthetic(synthVariants, seeds, args.byArea);
+    report.synth = runSynthetic(synthVariants, seeds, args.byArea, aiModel);
     baseSynthMacro = printSynthTable(report.synth, baseline ? baseline.synth : null);
   }
   if (runR && (!realFilter || realFilter.size > 0)) {
-    report.real = runReal(realFilter);
+    report.real = runReal(realFilter, aiModel);
     baseRealScore = printRealTables(report.real, baseline ? baseline.real : null);
   }
 
@@ -765,11 +1099,18 @@ function main() {
     if (baseRealScore !== null) baseOverallScore = round2(100 * baseRealScore);
   }
   const elapsedMs = Math.round(performance.now() - tStart);
+  let nnTotalMs = 0, nnPlans = 0;
+  if (aiModel) {
+    if (report.synth) { nnTotalMs += report.synth.total.nnTotalMs || 0; nnPlans += report.synth.total.plans; }
+    if (report.real) { nnTotalMs += report.real.total.nnTotalMs || 0; nnPlans += report.real.total.plans; }
+  }
   report.overall = {
     score: overallScore,
     synthMacroF1: report.synth ? report.synth.total.macroF1 : null,
     realScore: report.real ? report.real.total.score : null,
-    elapsedMs: elapsedMs
+    elapsedMs: elapsedMs,
+    nnTotalMs: aiModel ? nnTotalMs : null,
+    nnAvgMs: aiModel && nnPlans > 0 ? Math.round(nnTotalMs / nnPlans) : null
   };
 
   console.log('\n=== ОБЩИЙ ИТОГ ===');
@@ -787,6 +1128,10 @@ function main() {
   }
   console.log('Общий балл:           ' + overallScore.toFixed(2) + ' / 100' +
     (baseOverallScore !== null ? fmtDelta(overallScore, baseOverallScore, 1, 2) : ''));
+  if (aiModel) {
+    console.log('Время сети:           ' + (nnTotalMs / 1000).toFixed(2) + ' с (среднее ' +
+      (nnPlans > 0 ? Math.round(nnTotalMs / nnPlans) : 0) + ' мс/план)');
+  }
   console.log('Время прогона:        ' + (elapsedMs / 1000).toFixed(2) + ' с');
 
   fs.mkdirSync(OUT_DIR, { recursive: true });
@@ -802,12 +1147,15 @@ function main() {
 
 module.exports = {
   recognize: recognize,
+  readMaskPng: readMaskPng,
+  loadAiModel: loadAiModel,
   rasterizePoly: rasterizePoly,
   intersectRasters: intersectRasters,
   matchRooms: matchRooms,
   evalRealPlan: evalRealPlan,
   runSynthetic: runSynthetic,
-  runReal: runReal
+  runReal: runReal,
+  runSegOracle: runSegOracle
 };
 
 if (require.main === module) {

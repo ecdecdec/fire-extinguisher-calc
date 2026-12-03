@@ -332,9 +332,12 @@
       await click(q('[data-test=plan-reset]'));
       ok('расположение можно вернуть', !q('[data-test=plan-reset]'));
       await click(q('[data-test=plan-mode-op]'));
+      ok('без картинки плана заливка помещений непрозрачная', W().getComputedStyle(planRoom('Офисы')).fill !== 'rgb(255, 255, 255)' && W().getComputedStyle(planRoom('Офисы')).fillOpacity === '1');
+      await click(q('[data-test=plan-color]'));
 
       await open('&demo=business');
       eq('отметки на схеме сохраняются', [marks(), verdict()], [5, 'Соответствует']);
+      ok('настройка «Закрасить помещения» сохраняется после перезагрузки', !q('[data-test=plan-color]').checked && W().getComputedStyle(planRoom('Офисы')).fill === 'rgb(255, 255, 255)');
       await click(floors()[0].querySelector('[data-test=plan-toggle]'));
       ok('схему можно свернуть', !svg());
 
@@ -349,6 +352,7 @@
       await setValue(room(0, 0).querySelector('[data-test=steps-l]'), '12');
       eq('поправка замера пересчитывает площадь', [dimValues(), room(0, 0).querySelector('.f-area input').value], [['9', '6'], '54']);
       await click(floors()[0].querySelector('[data-test=plan-toggle]'));
+      ok('у другого объекта закраска включена независимо', q('[data-test=plan-color]').checked);
       eq('помещение с размерами на схеме — сплошной линией', [svg().querySelectorAll('.plan__room').length, svg().querySelectorAll('.plan__room--approx').length], [1, 0]);
       eq('пока ничего не отмечено, красным ничего не закрашено', [marks(), svg().querySelectorAll('.plan__gap').length], [0, 0]);
       ok('без отметок кнопки «Убрать все» нет', !q('[data-test=plan-clear]'));
@@ -438,6 +442,19 @@
       eq('на этаже 15 помещений с плана', rooms(floors()[0]).length, 15);
       for (let i = 0; i < 60 && !q('.plan__bg'); i++) await sleep(50);
       ok('схема по плану: контуры помещений и картинка', qa('.plan__room--bp').length === 15 && !!q('.plan__bg'));
+      const bpNormalRooms = () => qa('.plan__room--bp:not(.plan__room--sens)');
+      const roomFill = el => W().getComputedStyle(el).fill;
+      const roomOpacity = el => parseFloat(W().getComputedStyle(el).fillOpacity);
+      ok('переключатель «Закрасить помещения» включён по умолчанию', !!q('[data-test=plan-color]') && q('[data-test=plan-color]').checked);
+      ok('распознанные помещения закрашены полупрозрачным не белым цветом', bpNormalRooms().length === 14 && bpNormalRooms().every(r => roomFill(r) !== 'rgb(255, 255, 255)' && Math.abs(roomOpacity(r) - 0.45) < 0.02));
+      ok('помещение с электроникой сохраняет свой вид и контур', roomFill(q('.plan__room--bp.plan__room--sens')) === 'rgb(241, 241, 242)' && W().getComputedStyle(q('.plan__room--bp.plan__room--sens')).stroke !== 'none');
+      const sampleLabel = q('.plan__label');
+      ok('подпись помещения на схеме в две строки: номер и площадь с неразрывным пробелом и запятой',
+        !!sampleLabel && sampleLabel.querySelectorAll('tspan').length === 2 && !/[\u00b7\u2014\u2013-]/.test(sampleLabel.textContent) && /\d+,\d+\u00a0м²/.test(qa('.plan__label').map(l => l.textContent).join(' ')));
+      await click(q('[data-test=plan-color]'));
+      ok('при выключенном переключателе помещения белые', !q('[data-test=plan-color]').checked && bpNormalRooms().every(r => roomFill(r) === 'rgb(255, 255, 255)'));
+      await click(q('[data-test=plan-color]'));
+      ok('при повторном включении заливка возвращается', q('[data-test=plan-color]').checked && bpNormalRooms().every(r => roomFill(r) !== 'rgb(255, 255, 255)'));
       ok('в серверной — углекислотный', need(floors()[0]).includes('ОУ-3'), need(floors()[0]));
       ok('расстановка по нормам без мест дальше нормы', qa('.plan__gap').length === 0);
       await click(q('[data-test=undo]'));

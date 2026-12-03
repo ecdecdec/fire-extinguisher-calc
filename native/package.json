@@ -2,7 +2,7 @@
   "name": "firecalc-apps",
   "version": "1.0.0",
   "private": true,
-  "description": "Приложения «Огнетушители» для Android и Windows: сборка из того же кода, что и сайт",
+  "description": "Приложения flan для Android и Windows: сборка из того же кода, что и сайт",
   "main": "desktop/main.js",
   "author": "Smart Inspector",
   "devDependencies": {
@@ -18,8 +18,8 @@
   },
   "build": {
     "appId": "kz.firecalc.app",
-    "productName": "Огнетушители",
-    "executableName": "Ognetushiteli",
+    "productName": "flan",
+    "executableName": "flan",
     "copyright": "Smart Inspector",
     "directories": {
       "output": "dist-desktop",
@@ -60,11 +60,11 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "Огнетушители",
-      "artifactName": "Ognetushiteli-Setup-${version}.${ext}"
+      "shortcutName": "flan",
+      "artifactName": "flan-Setup-${version}.${ext}"
     },
     "portable": {
-      "artifactName": "Ognetushiteli-${version}-portable.${ext}"
+      "artifactName": "flan-${version}-portable.${ext}"
     },
     "linux": {
       "target": [
@@ -72,7 +72,7 @@
       ],
       "icon": "desktop/build/icon.png",
       "category": "Utility",
-      "artifactName": "Ognetushiteli-${version}.${ext}"
+      "artifactName": "flan-${version}.${ext}"
     },
     "mac": {
       "target": [
@@ -80,7 +80,7 @@
       ],
       "icon": "desktop/build/icon.png",
       "category": "public.app-category.productivity",
-      "artifactName": "Ognetushiteli-${version}.${ext}"
+      "artifactName": "flan-${version}.${ext}"
     },
     "afterPack": "desktop/after-pack.js"
   }

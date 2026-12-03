@@ -1,0 +1,13 @@
+{
+  "mode": "tensor",
+  "inShape": [
+    6,
+    11,
+    15
+  ],
+  "outShape": [
+    6,
+    6,
+    8
+  ]
+}
