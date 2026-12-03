@@ -820,9 +820,150 @@
 
   // ---------- распознавание по маске классов нейросети (opts.seg) ----------
 
+  // Деление по границам заливки (только путь с нейросетью). На цветных планах коридор и
+  // помещения могут отличаться только цветом заливки, без линии: сеть тогда видит одно
+  // большое помещение. Берём ровные бледные точки, растим области одного цвета и там, где
+  // две крупные области разного цвета разделены щелью до 4 точек, ставим стену. Короткие
+  // границы (значки, текст, штриховка) отбрасываются. free/barrier правятся на месте.
+  function splitByFill(rgba, w0, h0, w, pad, free, barrier, minPx, minLen) {
+    const n0 = w0 * h0;
+    if (!rgba || rgba.length < n0 * 4) return 0;
+    const FLAT = 12, TOL = 30, DIFF = 30, GAP = 4, PALE_MIN = 170, PALE_CHROMA = 70;
+    const flat = new Uint8Array(n0);
+    // ровная точка: близка к четырём соседям; бледная: светлая и не насыщенная
+    for (let y = 1; y < h0 - 1; y++) {
+      for (let x = 1; x < w0 - 1; x++) {
+        const i = y * w0 + x, q = i * 4;
+        const r = rgba[q], g = rgba[q + 1], b = rgba[q + 2];
+        const mn = r < g ? (r < b ? r : b) : (g < b ? g : b);
+        if (mn < PALE_MIN) continue;
+        const mx = r > g ? (r > b ? r : b) : (g > b ? g : b);
+        if (mx - mn > PALE_CHROMA) continue;
+        if (!free[(y + pad) * w + x + pad]) continue;
+        let ok = 1;
+        for (let k = 0; k < 4 && ok; k++) {
+          const j = k === 0 ? q - 4 : k === 1 ? q + 4 : k === 2 ? q - w0 * 4 : q + w0 * 4;
+          const d = Math.abs(rgba[j] - r) + Math.abs(rgba[j + 1] - g) + Math.abs(rgba[j + 2] - b);
+          if (d > FLAT) ok = 0;
+        }
+        flat[i] = ok;
+      }
+    }
+    const lab = new Int32Array(n0);
+    const stack = new Int32Array(n0);
+    const size = [0], mr = [0], mg = [0], mb = [0];
+    let cnt = 0;
+    for (let s = 0; s < n0; s++) {
+      if (!flat[s] || lab[s]) continue;
+      cnt++;
+      const q0 = s * 4, sr = rgba[q0], sg = rgba[q0 + 1], sb = rgba[q0 + 2];
+      let sp = 0, sz = 0, ar = 0, ag = 0, ab = 0;
+      stack[sp++] = s; lab[s] = cnt;
+      while (sp) {
+        const i = stack[--sp], q = i * 4, x = i % w0;
+        sz++; ar += rgba[q]; ag += rgba[q + 1]; ab += rgba[q + 2];
+        for (let k = 0; k < 4; k++) {
+          let j;
+          if (k === 0) { if (x === 0) continue; j = i - 1; }
+          else if (k === 1) { if (x === w0 - 1) continue; j = i + 1; }
+          else if (k === 2) { j = i - w0; if (j < 0) continue; }
+          else { j = i + w0; if (j >= n0) continue; }
+          if (!flat[j] || lab[j]) continue;
+          const t = j * 4;
+          if (Math.abs(rgba[t] - sr) + Math.abs(rgba[t + 1] - sg) + Math.abs(rgba[t + 2] - sb) > TOL) continue;
+          lab[j] = cnt; stack[sp++] = j;
+        }
+      }
+      size.push(sz); mr.push(ar / sz); mg.push(ag / sz); mb.push(ab / sz);
+    }
+    if (cnt < 2) return 0;
+    const big = new Uint8Array(cnt + 1);
+    let nb = 0;
+    for (let c = 1; c <= cnt; c++) if (size[c] >= minPx) { big[c] = 1; nb++; }
+    if (nb < 2) return 0;
+    // Различие считается по цветности (без яркости): серый водяной знак на белом не граница.
+    const far = function (a, b) {
+      const ua = mr[a] - mb[a], ub = mr[b] - mb[b];
+      const va = mg[a] - (mr[a] + mb[a]) / 2, vb = mg[b] - (mr[b] + mb[b]) / 2;
+      return Math.abs(ua - ub) + Math.abs(va - vb) >= DIFF;
+    };
+    const cand = new Uint8Array(n0);
+    let any = 0;
+    const mark = function (i) { cand[i] = 1; any = 1; };
+    // по строкам
+    for (let y = 0; y < h0; y++) {
+      let lastId = 0, lastX = 0;
+      const row = y * w0;
+      for (let x = 0; x < w0; x++) {
+        const i = row + x;
+        if (!free[(y + pad) * w + x + pad]) { lastId = 0; continue; }
+        const L = lab[i];
+        if (L && big[L]) {
+          if (lastId && lastId !== L && x - lastX - 1 <= GAP && far(lastId, L)) {
+            for (let k = lastX; k <= x; k++) mark(row + k);
+          }
+          lastId = L; lastX = x;
+        } else if (lastId && x - lastX > GAP) lastId = 0;
+      }
+    }
+    // по столбцам
+    const cId = new Int32Array(w0), cY = new Int32Array(w0);
+    for (let y = 0; y < h0; y++) {
+      for (let x = 0; x < w0; x++) {
+        const i = y * w0 + x;
+        if (!free[(y + pad) * w + x + pad]) { cId[x] = 0; continue; }
+        const L = lab[i];
+        if (L && big[L]) {
+          const a = cId[x];
+          if (a && a !== L && y - cY[x] - 1 <= GAP && far(a, L)) {
+            for (let k = cY[x]; k <= y; k++) mark(k * w0 + x);
+          }
+          cId[x] = L; cY[x] = y;
+        } else if (cId[x] && y - cY[x] > GAP) cId[x] = 0;
+      }
+    }
+    if (!any) return 0;
+    // оставляем только длинные связные границы
+    const seen = new Uint8Array(n0);
+    let walls = 0;
+    for (let s = 0; s < n0; s++) {
+      if (!cand[s] || seen[s]) continue;
+      let sp = 0, cntc = 0;
+      let bx0 = w0, bx1 = -1, by0 = h0, by1 = -1;
+      stack[sp++] = s; seen[s] = 1;
+      const list = [];
+      while (sp) {
+        const i = stack[--sp], x = i % w0, y = (i - x) / w0;
+        list.push(i); cntc++;
+        if (x < bx0) bx0 = x;
+        if (x > bx1) bx1 = x;
+        if (y < by0) by0 = y;
+        if (y > by1) by1 = y;
+        for (let dy = -1; dy <= 1; dy++) {
+          const yy = y + dy;
+          if (yy < 0 || yy >= h0) continue;
+          for (let dx = -1; dx <= 1; dx++) {
+            const xx = x + dx;
+            if (xx < 0 || xx >= w0) continue;
+            const j = yy * w0 + xx;
+            if (cand[j] && !seen[j]) { seen[j] = 1; stack[sp++] = j; }
+          }
+        }
+      }
+      if (Math.max(bx1 - bx0, by1 - by0) + 1 < minLen) continue;
+      for (let k = 0; k < list.length; k++) {
+        const i = list[k], x = i % w0, y = (i - x) / w0;
+        const o = (y + pad) * w + x + pad;
+        free[o] = 0; barrier[o] = 1;
+      }
+      walls += list.length;
+    }
+    return walls;
+  }
+
   // Классы (docs/ai.md): 0 - вне здания, 1 - стена, 2 - проем, 3 - помещение, 255 - граница ignore.
   // Стены и проемы разделяют помещения; точки класса 0 никогда не становятся помещениями.
-  function findRoomsFromSeg(w0, h0, o, t0) {
+  function findRoomsFromSeg(w0, h0, o, t0, rgba) {
     const seg = o.seg;
     const sw = seg.w | 0;
     const sh = seg.h | 0;
@@ -863,6 +1004,10 @@
 
     if (!scale && o.areaM2 > 0 && roomPx > 0) scale = Math.sqrt(roomPx / o.areaM2);
     const rDoor = scale ? o.doorM * scale / 2 : big * 0.008;
+    if (rgba && roomPx && o.colorSplit !== false) {
+      const minPx0 = scale ? o.minRoomM2 * scale * scale : n0 * 0.0008;
+      splitByFill(rgba, w0, h0, w, pad, free, barrier, minPx0, Math.max(scale ? 1.5 * scale : 0, 0.03 * big));
+    }
     const modelInfo = seg.model
       ? { version: seg.model.version || null, binSha256: seg.model.binSha256 || null }
       : null;
@@ -930,7 +1075,7 @@
     const t0 = now();
     const o = Object.assign({}, DEFAULTS, options || {});
     if (o.seg && o.seg.labels && o.seg.w > 0 && o.seg.h > 0) {
-      return findRoomsFromSeg(w0, h0, o, t0);
+      return findRoomsFromSeg(w0, h0, o, t0, rgba);
     }
     const n0 = w0 * h0, big = Math.max(w0, h0);
     let scale = o.scale > 0 ? o.scale : 0;
@@ -1244,6 +1389,85 @@
     return out;
   }
 
+  // ---------- распознавание с нейросетью ----------
+
+  // Маленький снимок (скриншот плана с сайта или из документа, длинная сторона меньше 900 точек)
+  // перед сетью увеличивается вдвое, а сеть получает 768 точек вместо 512: иначе перегородки
+  // толщиной в одну точку пропадают на входе сети и соседние помещения сливаются.
+  // Планы стенда не меньше 983 точек, для них ничего не меняется.
+  const SMALL_SIDE = 900, SMALL_K = 2, SMALL_NET = 768;
+
+  // Билинейное увеличение RGBA вдвое по центрам точек.
+  function upscale2(rgba, w, h) {
+    const W = w * 2, H = h * 2, out = new Uint8ClampedArray(W * H * 4);
+    for (let y = 0; y < H; y++) {
+      let sy = (y + 0.5) / 2 - 0.5;
+      if (sy < 0) sy = 0;
+      if (sy > h - 1) sy = h - 1;
+      const y0 = Math.floor(sy), y1 = y0 + 1 < h ? y0 + 1 : y0, fy = sy - y0;
+      for (let x = 0; x < W; x++) {
+        let sx = (x + 0.5) / 2 - 0.5;
+        if (sx < 0) sx = 0;
+        if (sx > w - 1) sx = w - 1;
+        const x0 = Math.floor(sx), x1 = x0 + 1 < w ? x0 + 1 : x0, fx = sx - x0;
+        const a = (y0 * w + x0) * 4, b = (y0 * w + x1) * 4, c = (y1 * w + x0) * 4, d = (y1 * w + x1) * 4, o = (y * W + x) * 4;
+        for (let ch = 0; ch < 4; ch++) {
+          const top = rgba[a + ch] + (rgba[b + ch] - rgba[a + ch]) * fx;
+          const bot = rgba[c + ch] + (rgba[d + ch] - rgba[c + ch]) * fx;
+          out[o + ch] = top + (bot - top) * fy;
+        }
+      }
+    }
+    return out;
+  }
+
+  // Результат по увеличенному снимку в координатах исходного: площади в м² не меняются,
+  // масштаб (точек на метр), точки и контуры делятся на k.
+  function unscaleResult(out, k) {
+    out.w = Math.round(out.w / k);
+    out.h = Math.round(out.h / k);
+    out.scale = out.scale / k;
+    out.doorPx = out.doorPx / k;
+    out.rooms.forEach(function (r) {
+      r.px = Math.round(r.px / (k * k));
+      r.bbox = r.bbox.map(function (v) { return v / k; });
+      r.lx = r.lx / k;
+      r.ly = r.ly / k;
+      r.poly = r.poly.map(function (p) { return [p[0] / k, p[1] / k]; });
+    });
+    out.upscaled = k;
+    return out;
+  }
+
+  // Распознавание с нейросетью: зелёные пути эвакуации убираются, маленький снимок
+  // увеличивается, сеть размечает классы, помещения находятся по разметке.
+  // NN: модуль FireNN, model: результат FireNN.load. Результат в координатах исходного снимка.
+  function findRoomsAi(NN, model, rgba, w, h, options) {
+    const o = options || {};
+    let img = stripRouteInk(rgba, w, h), W = w, H = h, k = 1;
+    if (Math.max(w, h) < SMALL_SIDE) {
+      img = upscale2(img, w, h);
+      W = w * SMALL_K;
+      H = h * SMALL_K;
+      k = SMALL_K;
+    }
+    const saved = model.input;
+    if (k > 1) model.input = Object.assign({}, saved, { size: Math.max(saved.size || 512, SMALL_NET) });
+    let seg;
+    try {
+      seg = NN.run(model, img, W, H);
+    } finally {
+      model.input = saved;
+    }
+    const opts = Object.assign({}, o, {
+      seg: { labels: seg.labels, w: seg.w, h: seg.h, model: { version: model.version || null, binSha256: model.binSha256 || null } }
+    });
+    if (k > 1 && o.scale > 0) opts.scale = o.scale * k;
+    const out = findRooms(img, W, H, opts);
+    out.nnMs = seg.ms;
+    return k > 1 ? unscaleResult(out, k) : out;
+  }
+
   function looksLikeCorridor(room, scale) {
     const bw = room.bbox[2] - room.bbox[0], bh = room.bbox[3] - room.bbox[1];
     const long = Math.max(bw, bh), short = Math.min(bw, bh);
@@ -1252,7 +1476,8 @@
 
   return {
     DEFAULTS: DEFAULTS, findRooms: findRooms, scaleFromArea: scaleFromArea, scaleFromLength: scaleFromLength,
-    roundAreas: roundAreas, looksLikeCorridor: looksLikeCorridor, stripRouteInk: stripRouteInk,
+    roundAreas: roundAreas, looksLikeCorridor: looksLikeCorridor, stripRouteInk: stripRouteInk, findRoomsAi: findRoomsAi,
+    SMALL_SIDE: SMALL_SIDE, _upscale2: upscale2,
     // для тестов
     cleanSeg: cleanSeg, _inkMask: inkMask, _edt: edt, _components: components
   };

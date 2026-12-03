@@ -414,7 +414,6 @@
       // условные обозначения: знаки по ГОСТ 12.4.026-2015, буквы типа огнетушителя по ГОСТ 28130-89 (п. 1.2, 1.5)
       const kinds = PL.kindsOf([].concat.apply([], schemes.map(function (sc) { return [sc.fact, sc.want]; })));
       const legend = PL.legendSvg(kinds, [
-        { draw: 'ring', text: 'Предельное расстояние до огнетушителя по прямой (п. 4)' },
         { draw: 'gap', text: 'Места дальше нормы' }
       ], 500);
       content.push({
