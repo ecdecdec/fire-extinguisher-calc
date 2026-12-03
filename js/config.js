@@ -7,7 +7,7 @@
  *               Пусто — в приложениях ссылки и QR-кода нет (расчёт всё равно работает).
  */
 window.FIRECALC_CONFIG = {
-  version: '1.1.1',
+  version: '1.2.0',
   build: 'c57ff45e7e',
   publicUrl: ''
 };

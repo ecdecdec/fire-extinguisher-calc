@@ -4,6 +4,13 @@
 
 ## [Не выпущено]
 
+## [1.2.0] - 03.12.2026
+
+### Добавлено
+- Объекты хранятся в IndexedDB вместо localStorage: нет предела около 5 МБ, сохраняются только изменённые объекты, одной транзакцией. Прежние данные переносятся при первом запуске, старые ключи не удаляются, а переименовываются.
+- Файл объекта .flan: «Сохранить в файл» и «Открыть файл» (перенос объекта на другое устройство без сети), строгая проверка открываемого файла.
+- Резервная копия всех объектов одним файлом и восстановление из неё (объекты добавляются, ничего не затирается).
+
 ## [1.1.1] - 03.12.2026
 
 ### Исправлено
@@ -62,7 +69,8 @@
 - Работа без сети: приложение устанавливается как PWA и сохраняет все файлы на устройстве.
 - Приложения: APK для Android 7 и новее (Capacitor), установщик и переносной EXE для Windows 10 и 11 (Electron).
 
-[Не выпущено]: https://github.com/ecdecdec/fire-extinguisher-calc/compare/v1.1.1...HEAD
+[Не выпущено]: https://github.com/ecdecdec/fire-extinguisher-calc/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/ecdecdec/fire-extinguisher-calc/compare/v1.1.1...v1.2.0
 [1.1.1]: https://github.com/ecdecdec/fire-extinguisher-calc/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/ecdecdec/fire-extinguisher-calc/compare/v1.0.1...v1.1.0
 [1.0.1]: https://github.com/ecdecdec/fire-extinguisher-calc/compare/v1.0.0...v1.0.1
