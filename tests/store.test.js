@@ -1059,3 +1059,36 @@ test('заблокированная база: открытие, успевше�
   assert.equal(db, fakeDb);
   assert.equal(typeof fakeDb.onversionchange, 'function');
 });
+
+test('проверка файла: опасные ключи, нечисловые значения и лимиты', () => {
+  const room = { id: '__proto__', name: 'А', area: 10 };
+  const o = Store.adoptObject({
+    id: 'bad id!', floors: [{
+      id: 'a b', rooms: [room, { id: 'r2', name: 'Б' }],
+      plan: { pos: { '__proto__:0': [1, 2], 'r2:0': [Infinity, NaN] }, ext: [{ k: 'r2:0', id: 'x y' }] },
+      blueprint: { scale: Infinity, rooms: [] }
+    }]
+  }, { keepIds: true });
+  assert.ok(/^o/.test(o.id));
+  assert.ok(/^f/.test(o.floors[0].id));
+  assert.equal(o.floors[0].rooms[0].id, '__proto__'); // допустимый id, карты без прототипа безопасны
+  assert.equal(Object.getPrototypeOf(o.floors[0].rooms[0]), Object.prototype);
+  assert.equal(o.floors[0].blueprint, null);
+  assert.deepEqual(o.floors[0].plan.pos['r2:0'], [0, 0]);
+  assert.ok(/^e/.test(o.floors[0].plan.ext[0].id));
+  assert.equal(({}).polluted, undefined);
+
+  const bp = Store.adoptBlueprint({ scale: 1, w: Infinity, rooms: [
+    { id: 1, poly: [[0, 0], [Infinity, 1], [1, 1]], bbox: [0, 0, NaN, 1] },
+    { id: 2, poly: new Array(5001).fill([0, 0]), bbox: [0, 0, 1, 1] }
+  ] });
+  assert.equal(bp.w, 0);
+  assert.equal(bp.rooms.length, 1);
+  assert.deepEqual(bp.rooms[0].poly[1], [0, 1]);
+  assert.deepEqual(bp.rooms[0].bbox, [0, 0, 0, 1]);
+
+  const many = [];
+  for (let i = 0; i < 2100; i++) many.push({ k: 'r2:' + i });
+  const o2 = Store.adoptObject({ floors: [{ rooms: [{ id: 'r2' }], plan: { ext: many } }] });
+  assert.equal(o2.floors[0].plan.ext.length, 2000);
+});

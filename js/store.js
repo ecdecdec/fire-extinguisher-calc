@@ -150,8 +150,12 @@
   function newRoom(purpose) { return Object.assign(P.blankRoom(purpose), { id: uid('r'), more: false }); }
 
   function newFloor(number, purpose) {
-    return { id: uid('f'), name: number + ' этаж', installedOP: '', installedOU: '', rooms: [newRoom(purpose)], plan: adoptPlan(null, {}) };
+    return { id: uid('f'), name: number + ' этаж', installedOP: '', installedOU: '', rooms: [newRoom(purpose)], plan: adoptPlan(null, Object.create(null)) };
   }
+
+  const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
+  function validId(v) { return typeof v === 'string' && ID_RE.test(v); }
+  function fin(v) { const n = Number(v); return isFinite(n) ? n : 0; }
 
   function adoptPlan(plan, idMap, opts) {
     const keepIds = !!(opts && opts.keepIds);
@@ -170,17 +174,17 @@
     }
     if (isPlainObject(plan.pos)) {
       const pos = {};
-      Object.keys(plan.pos).forEach(function (k) {
+      Object.keys(plan.pos).slice(0, 5000).forEach(function (k) {
         const key = rekey(k), p = plan.pos[k];
-        if (key && Array.isArray(p)) pos[key] = [Number(p[0]) || 0, Number(p[1]) || 0];
+        if (key && Array.isArray(p)) pos[key] = [fin(p[0]), fin(p[1])];
       });
       if (Object.keys(pos).length) out.pos = pos;
     }
-    const seenExt = {};
-    (Array.isArray(plan.ext) ? plan.ext : []).forEach(function (e) {
+    const seenExt = Object.create(null);
+    (Array.isArray(plan.ext) ? plan.ext : []).slice(0, 2000).forEach(function (e) {
       const key = isPlainObject(e) ? rekey(e.k) : null;
       if (!key) return;
-      let eid = keepIds && typeof e.id === 'string' && e.id && !seenExt[e.id] ? e.id : uid('e');
+      let eid = keepIds && validId(e.id) && !seenExt[e.id] ? e.id : uid('e');
       seenExt[eid] = true;
       const extItem = {
         id: eid, k: key, u: unit(e.u), v: unit(e.v),
@@ -195,24 +199,24 @@
 
   function adoptBlueprint(bp, opts) {
     const keepUnknown = !!(opts && opts.keepUnknown);
-    if (!isPlainObject(bp) || !(Number(bp.scale) > 0) || !Array.isArray(bp.rooms)) return null;
-    const rooms = bp.rooms.filter(function (r) {
-      return isPlainObject(r) && Array.isArray(r.poly) && r.poly.length >= 3 && Array.isArray(r.bbox) && r.bbox.length === 4;
+    if (!isPlainObject(bp) || !(Number(bp.scale) > 0) || !isFinite(Number(bp.scale)) || !Array.isArray(bp.rooms)) return null;
+    const rooms = bp.rooms.slice(0, 2000).filter(function (r) {
+      return isPlainObject(r) && Array.isArray(r.poly) && r.poly.length >= 3 && r.poly.length <= 5000 && Array.isArray(r.bbox) && r.bbox.length === 4;
     }).map(function (r) {
       const outRoom = {
-        id: Number(r.id) || 0,
-        poly: r.poly.map(function (p) { return Array.isArray(p) ? [Number(p[0]) || 0, Number(p[1]) || 0] : [0, 0]; }),
-        bbox: [Number(r.bbox[0]) || 0, Number(r.bbox[1]) || 0, Number(r.bbox[2]) || 0, Number(r.bbox[3]) || 0],
-        lx: Number(r.lx) || 0,
-        ly: Number(r.ly) || 0
+        id: fin(r.id),
+        poly: r.poly.map(function (p) { return Array.isArray(p) ? [fin(p[0]), fin(p[1])] : [0, 0]; }),
+        bbox: [fin(r.bbox[0]), fin(r.bbox[1]), fin(r.bbox[2]), fin(r.bbox[3])],
+        lx: fin(r.lx),
+        ly: fin(r.ly)
       };
       if (keepUnknown) copyUnknownFields(outRoom, r, KNOWN_BP_ROOM_KEYS);
       return outRoom;
     });
     const out = {
       img: typeof bp.img === 'string' ? bp.img.slice(0, 128) : '',
-      w: Number(bp.w) || 0,
-      h: Number(bp.h) || 0,
+      w: fin(bp.w),
+      h: fin(bp.h),
       scale: Number(bp.scale),
       rooms: rooms
     };
@@ -232,7 +236,7 @@
     const src = isPlainObject(r) ? r : {};
     const purpose = typeof src.purpose === 'string' && P.BY_ID[src.purpose] ? src.purpose : 'custom';
     const base = P.blankRoom(purpose);
-    let id = keepIds && typeof src.id === 'string' && src.id && !seenRooms[src.id] ? src.id : uid('r');
+    let id = keepIds && validId(src.id) && !seenRooms[src.id] ? src.id : uid('r');
     seenRooms[id] = true;
     if (typeof src.id === 'string' && src.id) idMap[src.id] = id;
 
@@ -317,15 +321,15 @@
     };
     if (keepUnknown) copyUnknownFields(building, b, KNOWN_BUILDING_KEYS);
 
-    const seenFloors = {};
+    const seenFloors = Object.create(null);
     const floors = (Array.isArray(src.floors) ? src.floors : []).slice(0, 500).map(function (f, i) {
       const fsrc = isPlainObject(f) ? f : {};
-      const idMap = {};
-      const seenRooms = {};
+      const idMap = Object.create(null);
+      const seenRooms = Object.create(null);
       const rooms = (Array.isArray(fsrc.rooms) ? fsrc.rooms : []).slice(0, 2000).map(function (r) {
         return adoptRoom(r, idMap, seenRooms, keepIds, keepUnknown);
       });
-      let fid = keepIds && typeof fsrc.id === 'string' && fsrc.id && !seenFloors[fsrc.id] ? fsrc.id : uid('f');
+      let fid = keepIds && validId(fsrc.id) && !seenFloors[fsrc.id] ? fsrc.id : uid('f');
       seenFloors[fid] = true;
       const floor = {
         id: fid,
@@ -340,7 +344,7 @@
       return floor;
     });
 
-    const id = newId ? uid('o') : (typeof src.id === 'string' && src.id ? src.id : base.id);
+    const id = newId ? uid('o') : (validId(src.id) ? src.id : base.id);
     const example = newId ? '' : (typeof src.example === 'string' ? src.example.slice(0, 64) : '');
     const obj = {
       id: id,
@@ -885,7 +889,7 @@
     }
 
     const keyMap = Object.create(null);
-    const remappedImages = {};
+    const remappedImages = Object.create(null);
     const objects = parsed.objects.map(function (rawObj) {
       const obj = adoptObject(rawObj, { newId: true });
       obj.floors.forEach(function (f) {
