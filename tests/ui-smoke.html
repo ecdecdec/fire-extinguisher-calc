@@ -635,8 +635,14 @@
         currentId: 'mig1',
         objects: [{
           id: 'mig1',
-          building: { name: 'Перенесённый объект', kind: 'public' },
-          floors: [{ name: '1 этаж', rooms: [{ id: 'mr1', name: 'Холл', purpose: 'corridor', area: 120, count: 1, category: 'PUB', classes: ['A'] }] }]
+          futureObj: 'ok',
+          building: { name: 'Перенесённый объект', kind: 'public', futureBuilding: 'ok' },
+          floors: [{
+            name: '1 этаж',
+            futureFloor: 'ok',
+            plan: { open: false, futurePlan: 'ok' },
+            rooms: [{ id: 'mr1', name: 'Холл', purpose: 'corridor', area: 120, count: 1, category: 'PUB', classes: ['A'], futureRoom: 'ok' }]
+          }]
         }],
         options: { rounding: 'proportional' },
         ui: { steps: false, step: 0.75 }
@@ -663,6 +669,16 @@
         [rooms(floors()[0]).length, room(0, 1).querySelector('.f-area input').value], [2, '85']);
       ok('после сохранения нового помещения ключ localStorage остаётся отсутствующим',
         window.localStorage.getItem(MIG_KEY) === null && !!window.localStorage.getItem(MIG_KEY + '.migrated'));
+      const migAfterReload = (await readIdbObjects('firecalc.' + MIG_NS)).find(o => o && o.id === 'mig1');
+      ok('неизвестные поля собственных данных сохраняются после миграции и перезагрузки из IndexedDB',
+        !!migAfterReload &&
+        migAfterReload.futureObj === 'ok' &&
+        migAfterReload.building && migAfterReload.building.futureBuilding === 'ok' &&
+        migAfterReload.floors && migAfterReload.floors[0] &&
+        migAfterReload.floors[0].futureFloor === 'ok' &&
+        migAfterReload.floors[0].plan && migAfterReload.floors[0].plan.futurePlan === 'ok' &&
+        migAfterReload.floors[0].rooms && migAfterReload.floors[0].rooms[0] &&
+        migAfterReload.floors[0].rooms[0].futureRoom === 'ok');
 
       // имитируем резервный сеанс в localStorage при уже непустой IndexedDB
       const fallbackPayload = JSON.stringify({

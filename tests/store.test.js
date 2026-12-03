@@ -792,3 +792,194 @@ test('откат записанных картинок при ошибке за�
   await new Promise(r => setTimeout(r, 10));
   assert.deepEqual(await store.imageKeys(), []);
 });
+
+test('неизвестные поля собственных данных переживают IndexedDB и миграцию из localStorage, но отбрасываются для файла', async () => {
+  function rawWithExtras(id) {
+    return {
+      id: id,
+      customObj: { tag: 'v3', flags: [1, 2] },
+      building: {
+        name: 'Школа будущего',
+        kind: 'invalid_kind',
+        date: 'not-a-date',
+        customBuilding: 'район Есиль'
+      },
+      floors: [{
+        id: 'f_ext',
+        name: '1 этаж',
+        customFloor: 3.5,
+        rooms: [{
+          id: 'r_ext',
+          name: 'Кабинет',
+          purpose: 'office',
+          area: '120,5',
+          count: 1,
+          classes: ['A', 'Z', 'A'],
+          electronics: true,
+          purposeSet: false,
+          autoArea: 0,
+          customRoom: 'высокий потолок'
+        }],
+        plan: {
+          open: true,
+          pos: { 'r_ext:0': [2, 3] },
+          ext: [{ id: 'e_ext', k: 'r_ext:0', u: 0.4, v: 0.6, t: 'op', code: 'ОП-5', customExt: 'ser-77' }],
+          customPlan: { grid: true }
+        },
+        blueprint: {
+          img: 'img_ext',
+          w: 800,
+          h: 600,
+          scale: 20,
+          customBp: 'scan-2',
+          rooms: [{ id: 1, poly: [[0, 0], [50, 0], [50, 50], [0, 50]], bbox: [0, 0, 50, 50], lx: 25, ly: 25, customBpRoom: 'ok' }]
+        }
+      }]
+    };
+  }
+
+  function assertExtrasKept(obj) {
+    assert.deepEqual(obj.customObj, { tag: 'v3', flags: [1, 2] });
+    assert.equal(obj.building.customBuilding, 'район Есиль');
+    assert.equal(obj.floors[0].customFloor, 3.5);
+    assert.deepEqual(obj.floors[0].plan.customPlan, { grid: true });
+    assert.equal(obj.floors[0].plan.ext[0].customExt, 'ser-77');
+    assert.equal(obj.floors[0].blueprint.customBp, 'scan-2');
+    assert.equal(obj.floors[0].blueprint.rooms[0].customBpRoom, 'ok');
+    assert.equal(obj.floors[0].rooms[0].customRoom, 'высокий потолок');
+    // Известные поля при этом нормализуются, а устаревшие и пустые известные поля не возвращаются.
+    assert.equal(obj.building.kind, 'public');
+    assert.match(obj.building.date, /^\d{4}-\d{2}-\d{2}$/);
+    assert.equal(obj.floors[0].rooms[0].area, 120.5);
+    assert.deepEqual(obj.floors[0].rooms[0].classes, ['A']);
+    assert.equal(obj.floors[0].rooms[0].sensitive, true);
+    assert.equal('electronics' in obj.floors[0].rooms[0], false);
+    assert.equal('purposeSet' in obj.floors[0].rooms[0], false);
+    assert.equal('autoArea' in obj.floors[0].rooms[0], false);
+  }
+
+  // 1. Загрузка из IndexedDB сохраняет неизвестные поля на всех уровнях.
+  const idbBackend = Store.memoryBackend({
+    version: 2,
+    stores: {
+      img: { img_ext: PNG_1X1 },
+      objects: { o_idb_ext: rawWithExtras('o_idb_ext') },
+      meta: { state: { schema: 2, currentId: 'o_idb_ext', order: ['o_idb_ext'], options: {}, ui: {} } }
+    }
+  });
+  const idbStore = Store.createStore({ backend: idbBackend, storage: fakeStorage() });
+  const idbLoaded = await idbStore.load();
+  assertExtrasKept(idbLoaded.objects[0]);
+
+  // 2. Миграция из localStorage v2 сохраняет неизвестные поля (и после повторной загрузки из IndexedDB).
+  const lsV2 = fakeStorage({
+    'firecalc.store.v2': JSON.stringify({
+      version: 2,
+      currentId: 'o_ls_ext',
+      objects: [rawWithExtras('o_ls_ext')],
+      options: {},
+      ui: {}
+    })
+  });
+  const migBackend = Store.memoryBackend();
+  const migStore = Store.createStore({ backend: migBackend, storage: lsV2 });
+  const migLoaded = await migStore.load();
+  assert.equal(migLoaded.migrated, true);
+  assertExtrasKept(migLoaded.objects[0]);
+
+  const migReload = await Store.createStore({ backend: migBackend, storage: lsV2 }).load();
+  assert.equal(migReload.migrated, false);
+  assertExtrasKept(migReload.objects[0]);
+
+  // 3. Миграция из localStorage v1 тоже сохраняет неизвестные поля, не копируя options в объект.
+  const v1Data = rawWithExtras('o_v1_ext');
+  v1Data.options = { floorMinAll: false };
+  const lsV1 = fakeStorage({ 'firecalc.state.v1': JSON.stringify(v1Data) });
+  const v1Store = Store.createStore({ backend: Store.memoryBackend(), storage: lsV1 });
+  const v1Loaded = await v1Store.load();
+  assertExtrasKept(v1Loaded.objects[0]);
+  assert.equal('options' in v1Loaded.objects[0], false);
+  assert.equal(v1Loaded.options.floorMinAll, false);
+
+  // 4. При открытии из файла .flan (и при adoptObject с newId) все неизвестные поля отбрасываются.
+  const payload = await idbStore.exportObjects([idbLoaded.objects[0]], { format: Store.FORMAT_OBJECT });
+  const fromFile = await idbStore.importFileText(JSON.stringify(payload));
+  const imported = fromFile.objects[0];
+  assert.equal('customObj' in imported, false);
+  assert.equal('customBuilding' in imported.building, false);
+  assert.equal('customFloor' in imported.floors[0], false);
+  assert.equal('customPlan' in imported.floors[0].plan, false);
+  assert.equal('customExt' in imported.floors[0].plan.ext[0], false);
+  assert.equal('customBp' in imported.floors[0].blueprint, false);
+  assert.equal('customBpRoom' in imported.floors[0].blueprint.rooms[0], false);
+  assert.equal('customRoom' in imported.floors[0].rooms[0], false);
+});
+
+test('опасные ключи __proto__, constructor и prototype никогда не копируются при чтении своих данных', async () => {
+  const maliciousJson = JSON.stringify({
+    version: 2,
+    currentId: 'o_safe',
+    objects: [JSON.parse(
+      '{' +
+        '"id":"o_safe",' +
+        '"__proto__":{"pollutedObj":1},' +
+        '"constructor":{"pollutedCtor":1},' +
+        '"prototype":{"pollutedProto":1},' +
+        '"nestedExtra":{"__proto__":{"pollutedNested":1},"constructor":1,"prototype":1,"ok":"yes"},' +
+        '"building":{"name":"Объект","__proto__":{"p":1},"constructor":1,"prototype":1,"bExtra":7},' +
+        '"floors":[{' +
+          '"id":"f1","name":"1 этаж","__proto__":{"p":1},"constructor":1,"prototype":1,"fExtra":8,' +
+          '"rooms":[{"id":"r1","name":"Кабинет","purpose":"office","area":50,"count":1,"__proto__":{"p":1},"constructor":1,"prototype":1,"rExtra":9}],' +
+          '"plan":{"open":false,"__proto__":{"p":1},"constructor":1,"prototype":1,"pExtra":10}' +
+        '}]' +
+      '}'
+    )],
+    options: {},
+    ui: {}
+  });
+
+  assert.ok(maliciousJson.includes('"__proto__"'));
+  const ls = fakeStorage({ 'firecalc.store.v2': maliciousJson });
+  const backend = Store.memoryBackend();
+  const store = Store.createStore({ backend: backend, storage: ls });
+  const loaded = await store.load();
+
+  function assertSafeObject(obj) {
+    function assertNoUnsafeOwnKeys(target, label) {
+      assert.equal(Object.prototype.hasOwnProperty.call(target, '__proto__'), false, label + ' __proto__');
+      assert.equal(Object.prototype.hasOwnProperty.call(target, 'constructor'), false, label + ' constructor');
+      assert.equal(Object.prototype.hasOwnProperty.call(target, 'prototype'), false, label + ' prototype');
+    }
+
+    assertNoUnsafeOwnKeys(obj, 'object');
+    assertNoUnsafeOwnKeys(obj.nestedExtra, 'nestedExtra');
+    assertNoUnsafeOwnKeys(obj.building, 'building');
+    assertNoUnsafeOwnKeys(obj.floors[0], 'floor');
+    assertNoUnsafeOwnKeys(obj.floors[0].rooms[0], 'room');
+    assertNoUnsafeOwnKeys(obj.floors[0].plan, 'plan');
+
+    assert.equal(({}).pollutedObj, undefined);
+    assert.equal(({}).pollutedNested, undefined);
+    assert.equal(obj.nestedExtra.ok, 'yes');
+    assert.equal(obj.building.bExtra, 7);
+    assert.equal(obj.floors[0].fExtra, 8);
+    assert.equal(obj.floors[0].rooms[0].rExtra, 9);
+    assert.equal(obj.floors[0].plan.pExtra, 10);
+  }
+
+  assertSafeObject(loaded.objects[0]);
+
+  // То же при прямом чтении из IndexedDB.
+  const rawFromJson = JSON.parse(maliciousJson).objects[0];
+  assert.equal(Object.prototype.hasOwnProperty.call(rawFromJson, '__proto__'), true);
+  const idbOnly = Store.memoryBackend({
+    version: 2,
+    stores: {
+      img: {},
+      objects: { o_safe: rawFromJson },
+      meta: { state: { schema: 2, currentId: 'o_safe', order: ['o_safe'], options: {}, ui: {} } }
+    }
+  });
+  const idbLoaded = await Store.createStore({ backend: idbOnly, storage: fakeStorage() }).load();
+  assertSafeObject(idbLoaded.objects[0]);
+});

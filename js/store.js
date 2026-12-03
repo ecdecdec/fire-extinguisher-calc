@@ -80,7 +80,71 @@
     return kb + ' КБ';
   }
 
-  // ---------- нормализация объектов (лишние поля отбрасываются) ----------
+  // ---------- нормализация объектов ----------
+  // Для собственных данных приложения неизвестные поля сохраняются на каждом уровне,
+  // а для импорта из файлов и ссылок (opts.newId) действует строгий список полей.
+
+  const KNOWN_OBJECT_KEYS = { id: 1, example: 1, building: 1, floors: 1 };
+  const KNOWN_BUILDING_KEYS = {
+    name: 1, address: 1, owner: 1, inspector: 1, date: 1, kind: 1,
+    autoSuppressionAll: 1, authority: 1, actNo: 1, actDate: 1, bin: 1
+  };
+  const KNOWN_FLOOR_KEYS = {
+    id: 1, name: 1, installedOP: 1, installedOU: 1, rooms: 1, plan: 1, blueprint: 1
+  };
+  const KNOWN_PLAN_KEYS = { open: 1, view: 1, color: 1, pos: 1, ext: 1 };
+  const KNOWN_EXT_KEYS = { id: 1, k: 1, u: 1, v: 1, t: 1, code: 1 };
+  const KNOWN_BLUEPRINT_KEYS = { img: 1, w: 1, h: 1, scale: 1, rooms: 1 };
+  const KNOWN_BP_ROOM_KEYS = { id: 1, poly: 1, bbox: 1, lx: 1, ly: 1 };
+  const KNOWN_ROOM_KEYS = {
+    id: 1, name: 1, purpose: 1, t5: 1, t5Alt: 1, category: 1, classes: 1,
+    sensitive: 1, electronics: 1, autoSuppression: 1, area: 1, count: 1, units: 1,
+    length: 1, width: 1, forceType: 1, more: 1, purposeSet: 1, bp: 1, autoArea: 1,
+    stepsL: 1, stepsW: 1
+  };
+
+  function isUnsafeKey(k) {
+    return k === '__proto__' || k === 'constructor' || k === 'prototype';
+  }
+
+  function safeCloneValue(val) {
+    if (val === null || val === undefined) return val;
+    const t = typeof val;
+    if (t === 'boolean' || t === 'string') return val;
+    if (t === 'number') return isFinite(val) ? val : null;
+    if (t !== 'object') return undefined;
+    if (Array.isArray(val)) {
+      const arr = [];
+      for (let i = 0; i < val.length; i++) {
+        const item = safeCloneValue(val[i]);
+        arr.push(item === undefined ? null : item);
+      }
+      return arr;
+    }
+    const out = {};
+    const keys = Object.keys(val);
+    for (let i = 0; i < keys.length; i++) {
+      const k = keys[i];
+      if (isUnsafeKey(k)) continue;
+      const v = safeCloneValue(val[k]);
+      if (v !== undefined) out[k] = v;
+    }
+    return out;
+  }
+
+  function copyUnknownFields(dst, src, knownMap) {
+    if (!isPlainObject(src)) return dst;
+    const keys = Object.keys(src);
+    for (let i = 0; i < keys.length; i++) {
+      const k = keys[i];
+      if (isUnsafeKey(k)) continue;
+      if (knownMap && Object.prototype.hasOwnProperty.call(knownMap, k)) continue;
+      if (Object.prototype.hasOwnProperty.call(dst, k)) continue;
+      const v = safeCloneValue(src[k]);
+      if (v !== undefined) dst[k] = v;
+    }
+    return dst;
+  }
 
   function newRoom(purpose) { return Object.assign(P.blankRoom(purpose), { id: uid('r'), more: false }); }
 
@@ -90,6 +154,7 @@
 
   function adoptPlan(plan, idMap, opts) {
     const keepIds = !!(opts && opts.keepIds);
+    const keepUnknown = !!(opts && opts.keepUnknown);
     const out = {
       open: !!(plan && plan.open),
       view: plan && plan.view === 'want' ? 'want' : 'fact',
@@ -116,34 +181,42 @@
       if (!key) return;
       let eid = keepIds && typeof e.id === 'string' && e.id && !seenExt[e.id] ? e.id : uid('e');
       seenExt[eid] = true;
-      out.ext.push({
+      const extItem = {
         id: eid, k: key, u: unit(e.u), v: unit(e.v),
         t: S.typeOf(e.t), code: typeof e.code === 'string' ? e.code.slice(0, 12) : ''
-      });
+      };
+      if (keepUnknown) copyUnknownFields(extItem, e, KNOWN_EXT_KEYS);
+      out.ext.push(extItem);
     });
+    if (keepUnknown) copyUnknownFields(out, plan, KNOWN_PLAN_KEYS);
     return out;
   }
 
-  function adoptBlueprint(bp) {
+  function adoptBlueprint(bp, opts) {
+    const keepUnknown = !!(opts && opts.keepUnknown);
     if (!isPlainObject(bp) || !(Number(bp.scale) > 0) || !Array.isArray(bp.rooms)) return null;
     const rooms = bp.rooms.filter(function (r) {
       return isPlainObject(r) && Array.isArray(r.poly) && r.poly.length >= 3 && Array.isArray(r.bbox) && r.bbox.length === 4;
     }).map(function (r) {
-      return {
+      const outRoom = {
         id: Number(r.id) || 0,
         poly: r.poly.map(function (p) { return Array.isArray(p) ? [Number(p[0]) || 0, Number(p[1]) || 0] : [0, 0]; }),
         bbox: [Number(r.bbox[0]) || 0, Number(r.bbox[1]) || 0, Number(r.bbox[2]) || 0, Number(r.bbox[3]) || 0],
         lx: Number(r.lx) || 0,
         ly: Number(r.ly) || 0
       };
+      if (keepUnknown) copyUnknownFields(outRoom, r, KNOWN_BP_ROOM_KEYS);
+      return outRoom;
     });
-    return {
+    const out = {
       img: typeof bp.img === 'string' ? bp.img.slice(0, 128) : '',
       w: Number(bp.w) || 0,
       h: Number(bp.h) || 0,
       scale: Number(bp.scale),
       rooms: rooms
     };
+    if (keepUnknown) copyUnknownFields(out, bp, KNOWN_BLUEPRINT_KEYS);
+    return out;
   }
 
   function blankObject(inspector) {
@@ -154,7 +227,7 @@
     };
   }
 
-  function adoptRoom(r, idMap, seenRooms, keepIds) {
+  function adoptRoom(r, idMap, seenRooms, keepIds, keepUnknown) {
     const src = isPlainObject(r) ? r : {};
     const purpose = typeof src.purpose === 'string' && P.BY_ID[src.purpose] ? src.purpose : 'custom';
     const base = P.blankRoom(purpose);
@@ -212,16 +285,19 @@
     if (isFinite(Number(src.autoArea)) && Number(src.autoArea) > 0) room.autoArea = Number(src.autoArea);
     if (toNum(src.stepsL)) room.stepsL = numField(src.stepsL);
     if (toNum(src.stepsW)) room.stepsW = numField(src.stepsW);
+    if (keepUnknown) copyUnknownFields(room, src, KNOWN_ROOM_KEYS);
     return room;
   }
 
   // Приводит сохранённый объект, пример или импорт из файла к чистому виду.
-  // opts.newId: всегда выдаёт новые id (для импорта из файла и ссылок), очищает example.
-  // opts.keepIds: сохраняет существующие id (для чтения из IndexedDB без лишних перезаписей).
+  // opts.newId: всегда выдаёт новые id (для импорта из файла и ссылок), очищает example
+  // и оставляет только известные поля; для собственных данных неизвестные поля сохраняются.
+  // opts.keepIds: сохраняет существующие id (для чтения из IndexedDB и localStorage).
   function adoptObject(data, opts) {
     const src = isPlainObject(data) ? data : {};
     const newId = !!(opts && opts.newId);
     const keepIds = !newId && !!(opts && opts.keepIds);
+    const keepUnknown = !newId;
     const base = blankObject('');
     const b = isPlainObject(src.building) ? src.building : {};
     const kind = b.kind === 'industrial' || b.kind === 'warehouse' ? b.kind : 'public';
@@ -238,6 +314,7 @@
       actDate: typeof b.actDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(b.actDate) ? b.actDate : '',
       bin: str(b.bin, 12)
     };
+    if (keepUnknown) copyUnknownFields(building, b, KNOWN_BUILDING_KEYS);
 
     const seenFloors = {};
     const floors = (Array.isArray(src.floors) ? src.floors : []).slice(0, 500).map(function (f, i) {
@@ -245,29 +322,33 @@
       const idMap = {};
       const seenRooms = {};
       const rooms = (Array.isArray(fsrc.rooms) ? fsrc.rooms : []).slice(0, 2000).map(function (r) {
-        return adoptRoom(r, idMap, seenRooms, keepIds);
+        return adoptRoom(r, idMap, seenRooms, keepIds, keepUnknown);
       });
       let fid = keepIds && typeof fsrc.id === 'string' && fsrc.id && !seenFloors[fsrc.id] ? fsrc.id : uid('f');
       seenFloors[fid] = true;
-      return {
+      const floor = {
         id: fid,
         name: str(fsrc.name, 200) || ((i + 1) + ' этаж'),
         installedOP: numField(fsrc.installedOP),
         installedOU: numField(fsrc.installedOU),
         rooms: rooms,
-        plan: adoptPlan(fsrc.plan, idMap, { keepIds: keepIds }),
-        blueprint: adoptBlueprint(fsrc.blueprint)
+        plan: adoptPlan(fsrc.plan, idMap, { keepIds: keepIds, keepUnknown: keepUnknown }),
+        blueprint: adoptBlueprint(fsrc.blueprint, { keepUnknown: keepUnknown })
       };
+      if (keepUnknown) copyUnknownFields(floor, fsrc, KNOWN_FLOOR_KEYS);
+      return floor;
     });
 
     const id = newId ? uid('o') : (typeof src.id === 'string' && src.id ? src.id : base.id);
     const example = newId ? '' : (typeof src.example === 'string' ? src.example.slice(0, 64) : '');
-    return {
+    const obj = {
       id: id,
       example: example,
       building: building,
       floors: floors.length ? floors : base.floors
     };
+    if (keepUnknown) copyUnknownFields(obj, src, KNOWN_OBJECT_KEYS);
+    return obj;
   }
 
   // ---------- схема IndexedDB и бэкенды ----------
@@ -659,7 +740,7 @@
 
   function isSafeImageKey(key) {
     if (typeof key !== 'string' || !key || key.length > 128) return false;
-    if (key === '__proto__' || key === 'constructor' || key === 'prototype') return false;
+    if (isUnsafeKey(key)) return false;
     if (/javascript:|<script|<|>|data:|https?:/i.test(key)) return false;
     return /^[A-Za-z0-9_.-]+$/.test(key);
   }
@@ -895,8 +976,8 @@
             sourceKey: storeKey,
             objects: objects,
             currentId: typeof d.currentId === 'string' ? d.currentId : '',
-            options: isPlainObject(d.options) ? d.options : undefined,
-            ui: isPlainObject(d.ui) ? d.ui : undefined
+            options: isPlainObject(d.options) ? safeCloneValue(d.options) : undefined,
+            ui: isPlainObject(d.ui) ? safeCloneValue(d.ui) : undefined
           };
         }
       } catch (e) {
@@ -910,11 +991,15 @@
       try {
         const d = JSON.parse(rawV1);
         if (isPlainObject(d)) {
+          const v1Obj = {};
+          Object.keys(d).forEach(function (k) {
+            if (k !== 'options' && !isUnsafeKey(k)) v1Obj[k] = d[k];
+          });
           return {
             sourceKey: oldKey,
-            objects: [adoptObject(d, { keepIds: true })],
+            objects: [adoptObject(v1Obj, { keepIds: true })],
             currentId: '',
-            options: isPlainObject(d.options) ? d.options : undefined,
+            options: isPlainObject(d.options) ? safeCloneValue(d.options) : undefined,
             ui: undefined
           };
         }
@@ -933,12 +1018,18 @@
     const out = {};
     if (hasBase) {
       Object.keys(base).forEach(function (k) {
-        if (k !== '__proto__' && k !== 'constructor' && k !== 'prototype') out[k] = base[k];
+        if (!isUnsafeKey(k)) {
+          const v = safeCloneValue(base[k]);
+          if (v !== undefined) out[k] = v;
+        }
       });
     }
     if (hasOver) {
       Object.keys(over).forEach(function (k) {
-        if (k !== '__proto__' && k !== 'constructor' && k !== 'prototype') out[k] = over[k];
+        if (!isUnsafeKey(k)) {
+          const v = safeCloneValue(over[k]);
+          if (v !== undefined) out[k] = v;
+        }
       });
     }
     return out;
