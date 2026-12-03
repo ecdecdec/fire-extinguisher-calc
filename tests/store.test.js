@@ -1015,3 +1015,23 @@ test('flush стартует сразу, не дожидаясь прошлог�
   await Promise.all([p1, p2, p3]);
   assert.equal(backend.data.objects.o1.building.name, 'третий');
 });
+
+test('storedImageKeys: картинки объектов из базы (другая вкладка) считаются используемыми', async () => {
+  const backend = Store.memoryBackend();
+  const store = Store.createStore({ backend: backend, storage: fakeStorage() });
+  await store.load();
+  await store.save({ objects: [sampleObject('o1', 'А', 1, 'img1')], currentId: 'o1', options: {}, ui: {} });
+  // другая вкладка записала объект с другой картинкой
+  backend.data.objects.o9 = JSON.parse(JSON.stringify(sampleObject('o9', 'Б', 2, 'img9')));
+  const keys = await store.storedImageKeys();
+  assert.ok(keys.indexOf('img1') >= 0 && keys.indexOf('img9') >= 0);
+});
+
+test('storedImageKeys: после восстановления из .bad и в запасном режиме очистка отказывает', async () => {
+  const bad = Store.createStore({ backend: Store.memoryBackend(), storage: fakeStorage({ 'firecalc.store.v2.bad': '{' }) });
+  await bad.load();
+  await assert.rejects(bad.storedImageKeys());
+  const fb = Store.createStore({ backend: Store.memoryBackend({ failOpen: new Error('x') }), storage: fakeStorage() });
+  await fb.load();
+  await assert.rejects(fb.storedImageKeys());
+});

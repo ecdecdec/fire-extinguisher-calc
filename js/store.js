@@ -1117,8 +1117,15 @@
       }));
     }
 
+    // Очистку картинок нельзя начинать в сеансе после сбоя: данные могли не прочитаться.
+    let cleanUnsafe = false;
+    function hasBadCopy() {
+      try { return !!(storage && (storage.getItem(storeKey + '.bad') || storage.getItem(oldKey + '.bad'))); } catch (e) { return false; }
+    }
+
     function load() {
-      if (!backend) return Promise.resolve(loadFallback());
+      cleanUnsafe = hasBadCopy();
+      if (!backend) { cleanUnsafe = true; return Promise.resolve(loadFallback()); }
       mode = 'idb';
       return backend.keys('objects').then(function (keys) {
         if (keys && keys.length > 0) {
@@ -1214,6 +1221,7 @@
             }
 
             if (!ordered.length) {
+              if (keys.length) cleanUnsafe = true;
               recordSnapshots([], null);
               return {
                 objects: null,
@@ -1293,6 +1301,7 @@
         });
       }).catch(function () {
         // Если IndexedDB не открылась или отказала при старте, работаем через localStorage.
+        cleanUnsafe = true;
         return loadFallback();
       });
     }
@@ -1455,6 +1464,20 @@
     function deleteImage(key) {
       return requireImageBackend().then(function (b) { return b.delete('img', key); });
     }
+    // Ключи картинок, на которые ссылаются все объекты в IndexedDB (в том числе из других вкладок).
+    function storedImageKeys() {
+      if (mode !== 'idb' || !backend || cleanUnsafe) return Promise.reject(new Error('Очистка картинок отложена'));
+      return backend.keys('objects').then(function (ids) {
+        return Promise.all(ids.map(function (k) { return backend.get('objects', k); }));
+      }).then(function (raws) {
+        const list = [];
+        raws.forEach(function (raw) {
+          if (!isPlainObject(raw)) return;
+          list.push(adoptObject(raw, { keepIds: true }));
+        });
+        return collectReferencedImageKeys(list);
+      });
+    }
     function imageKeys() {
       return requireImageBackend().then(function (b) { return b.keys('img'); });
     }
@@ -1512,6 +1535,7 @@
       putImage: putImage,
       deleteImage: deleteImage,
       imageKeys: imageKeys,
+      storedImageKeys: storedImageKeys,
       exportObjects: exportObjects,
       importFileText: importFileText
     };
