@@ -34,9 +34,10 @@
   function unit(x) { const n = Number(x); return isFinite(n) ? Math.round(Math.min(1, Math.max(0, n)) * 1000) / 1000 : 0.5; }
 
   let vm = null;
+  let pendingStoreError = '';
   const store = ST.createStore({
     suffix: SUFFIX,
-    onError: function (msg) { if (vm) vm.storeError = msg; }
+    onError: function (msg) { pendingStoreError = msg; if (vm) vm.storeError = msg; }
   });
 
   // Копирование в буфер обмена: современный способ, затем прежний (он работает
@@ -999,6 +1000,8 @@
       // undoFn: действие кнопки в сообщении, label: её надпись (по умолчанию «Отменить»).
       say: function (text, undoFn, label, duration) {
         const self = this;
+        // Сообщение о запасном режиме хранилища первые 10 с не заменяется другими.
+        if (this._pinnedUntil && Date.now() < this._pinnedUntil && text !== this._pinnedText) return;
         this.notice = text;
         this.undoFn = undoFn || null;
         this.undoLabel = label || 'Отменить';
@@ -2057,6 +2060,12 @@
       // новая версия скачивается сама и включается по кнопке «Обновить»
       window.addEventListener('online', function () { self.offline = false; });
       window.addEventListener('offline', function () { self.offline = true; });
+      if (pendingStoreError) this.storeError = pendingStoreError;
+      if (stored && stored.fallback && stored.fallbackNotice) {
+        this.say(stored.fallbackNotice, null, '', 10000);
+        this._pinnedText = stored.fallbackNotice;
+        this._pinnedUntil = Date.now() + 10000;
+      }
       PF.registerServiceWorker(function (apply) { self.updateReady = apply; }, function () { self.swReady = true; });
       // установка на устройство (Chrome, Edge, Android) и защита данных от очистки
       this.installable = PF.canInstall();
@@ -2075,9 +2084,6 @@
       if (demo && P.EXAMPLES[demo]) {
         this.loadExample(demo);
         this.notice = '';
-      }
-      if (stored && stored.fallback && stored.fallbackNotice) {
-        this.say(stored.fallbackNotice, null, '', 8000);
       }
       const step = q.get('step');
       if (step === '3' || step === 'result') this.tab = 'result';
