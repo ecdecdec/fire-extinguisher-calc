@@ -299,7 +299,6 @@
   const TEMPLATE = `
 <header class="top">
   <div class="top__in">
-    <div class="brand__name"><span class="full">flan</span><span class="short">flan</span></div>
     <span class="net" v-if="offline && webApp" data-test="offline">без сети</span>
     <span class="spacer"></span>
     <div class="menu">

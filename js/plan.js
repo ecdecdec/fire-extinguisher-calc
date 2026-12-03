@@ -803,7 +803,6 @@
     function Len(d) { return round(d * k, 2); }
     const p = [];
     p.push('<svg xmlns="http://www.w3.org/2000/svg" width="' + round(W, 2) + '" height="' + round(H, 2) + '" viewBox="0 0 ' + round(W, 2) + ' ' + round(H, 2) + '">');
-    p.push('<defs><clipPath id="frame"><rect x="0" y="0" width="' + round(W, 2) + '" height="' + round(H, 2) + '"/></clipPath></defs>');
     sc.rects.forEach(function (r) {
       const fill = '" fill="' + (r.sensitive ? '#eeeeee' : '#ffffff') + '" stroke="#000000" stroke-width="0.6"' + (r.approx ? ' stroke-dasharray="3 2"' : '') + '/>';
       if (r.poly) p.push('<polygon points="' + r.poly.map(function (q) { return X(q[0]) + ',' + Y(q[1]); }).join(' ') + fill);
@@ -812,13 +811,6 @@
     gaps(sc).forEach(function (u) {
       p.push('<rect x="' + X(u.x) + '" y="' + Y(u.y) + '" width="' + Len(u.w) + '" height="' + Len(u.h) + '" fill="#000000" fill-opacity="0.22"/>');
     });
-    p.push('<g clip-path="url(#frame)">');
-    const exts = extOnly(sc.ext);
-    const ring = exts.length > 8 ? '#c9c9c9' : '#8a8a8a'; // когда огнетушителей много, круги бледнее
-    exts.forEach(function (e) {
-      p.push('<circle cx="' + X(e.x) + '" cy="' + Y(e.y) + '" r="' + Len(e.rect.limit) + '" fill="none" stroke="' + ring + '" stroke-width="0.5" stroke-dasharray="2 2"/>');
-    });
-    p.push('</g>');
     const fs = 6.5;
     sc.rects.forEach(function (r) {
       const max = Math.floor((Len(r.w) - 5) / (fs * 0.56));
@@ -829,7 +821,7 @@
       else p.push('<text x="' + round(X(r.x) + 2.5, 2) + '" y="' + round(Y(r.y) + fs + 1.5, 2) + '" font-family="' + FONT + '" font-size="' + fs + '" fill="#222222">' + esc(label) + '</text>');
     });
     // огнетушители поверх прочих знаков: они главное на схеме
-    sc.ext.filter(function (e) { return !e.isExt; }).concat(exts).forEach(function (e) {
+    sc.ext.filter(function (e) { return !e.isExt; }).concat(extOnly(sc.ext)).forEach(function (e) {
       p.push(S.svgAt(e.t, X(e.x), Y(e.y), SIGN_PT, FONT));
     });
     p.push('</svg>');
@@ -849,7 +841,6 @@
     rows.forEach(function (r, i) {
       const x = (i < per ? 0 : colW), y = (i % per) * rowH + rowH / 2 + 1;
       if (r.t) p.push(S.svgAt(r.t, x + 7, y, SIGN_PT, FONT));
-      else if (r.draw === 'ring') p.push('<circle cx="' + (x + 7) + '" cy="' + y + '" r="5.5" fill="none" stroke="#8a8a8a" stroke-width="0.6" stroke-dasharray="2 2"/>');
       else if (r.draw === 'gap') p.push('<rect x="' + (x + 1.5) + '" y="' + (y - 5) + '" width="11" height="10" fill="#000000" fill-opacity="0.22" stroke="#000000" stroke-width="0.4"/>');
       p.push('<text x="' + (x + 19) + '" y="' + round(y + fs * 0.35, 2) + '" font-family="' + FONT + '" font-size="' + fs + '" fill="#000000">' + esc(r.text) + '</text>');
     });
