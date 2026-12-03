@@ -24,7 +24,32 @@
   <script>
   (async function () {
     'use strict';
-    const KEYS = ['firecalc.store.v2.uitest', 'firecalc.state.v1.uitest'];
+    const KEYS = [
+      'firecalc.store.v2.uitest', 'firecalc.state.v1.uitest',
+      'firecalc.store.v2.uitest.migrated', 'firecalc.state.v1.uitest.migrated',
+      'firecalc.store.v2.uitest.bad', 'firecalc.state.v1.uitest.bad'
+    ];
+    function deleteDb(name) {
+      return new Promise(resolve => {
+        if (!window.indexedDB) { resolve(); return; }
+        const req = window.indexedDB.deleteDatabase(name);
+        req.onsuccess = req.onerror = req.onblocked = () => resolve();
+      });
+    }
+    function readIdbObjects(name) {
+      return new Promise((resolve, reject) => {
+        const req = window.indexedDB.open(name);
+        req.onsuccess = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains('objects')) { db.close(); resolve([]); return; }
+          const tx = db.transaction('objects', 'readonly');
+          const all = tx.objectStore('objects').getAll();
+          tx.oncomplete = () => { db.close(); resolve(all.result || []); };
+          tx.onerror = () => { db.close(); reject(tx.error); };
+        };
+        req.onerror = () => reject(req.error);
+      });
+    }
     const frame = document.getElementById('frame');
     const report = document.getElementById('report');
     let passed = 0, failed = 0;
@@ -84,6 +109,7 @@
 
     try {
       KEYS.forEach(k => window.localStorage.removeItem(k));
+      await deleteDb('firecalc.uitest');
       await open();
 
       // --- запуск ---
@@ -190,7 +216,9 @@
       // --- сохранение ---
       await open();
       eq('после перезагрузки объект на месте', [title(), floors().length, bar()], ['Тестовый объект', 2, '6 × ОП-5, 2 × ОУ-3']);
-      ok('данные записаны в хранилище браузера', (window.localStorage.getItem(KEYS[0]) || '').includes('Тестовый объект'));
+      const savedInIdb = await readIdbObjects('firecalc.uitest');
+      ok('данные записаны в хранилище браузера (IndexedDB), ключ localStorage отсутствует',
+        savedInIdb.some(o => o && o.building && o.building.name === 'Тестовый объект') && window.localStorage.getItem(KEYS[0]) === null);
 
       // --- удаление с отменой ---
       await click(room(0, 0).querySelector('[data-test=del-room]'));
@@ -536,7 +564,10 @@
       log(false, 'проверка прервана ошибкой', e && e.stack ? e.stack : String(e));
     }
 
+    frame.src = 'about:blank';
+    await sleep(50);
     KEYS.forEach(k => window.localStorage.removeItem(k));
+    await deleteDb('firecalc.uitest');
     const summary = 'RESULT: пройдено ' + passed + ', не пройдено ' + failed;
     document.getElementById('summary').textContent = summary;
     document.getElementById('summary').className = failed ? 'fail' : 'pass';
