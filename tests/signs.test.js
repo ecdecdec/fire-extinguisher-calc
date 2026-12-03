@@ -118,10 +118,11 @@ test('PDF: знаки в цвете по ГОСТ 12.4.026-2015 и условн�
   wellFormed(pic);
   assert.ok(pic.includes(S.COLORS.red) && pic.includes(S.COLORS.green), 'красный и зелёный знаки');
   assert.ok(/>П<\/text>/.test(pic) && />У<\/text>/.test(pic), 'буквы типа');
+  assert.ok(!/stroke-dasharray="2 2"/.test(pic), 'на схеме нет кругов предельного расстояния');
   const dd = R.buildDoc(r, { generatedAt: new Date(2026, 10, 20), audit: au, schemes: sc });
   const all = JSON.stringify(dd.content);
   assert.ok(all.includes('Условные обозначения. Знаки безопасности по ГОСТ 12.4.026-2015'));
-  const legend = PL.legendSvg(PL.kindsOf([sc[0].fact, sc[0].want]), [{ draw: 'ring', text: 'Круг' }], 500).svg;
+  const legend = PL.legendSvg(PL.kindsOf([sc[0].fact, sc[0].want]), [{ draw: 'gap', text: 'Места дальше нормы' }], 500).svg;
   wellFormed(legend);
   ['Огнетушитель порошковый (буква П), знак F04', 'Огнетушитель углекислотный (буква У), знак F04', 'Эвакуационный выход, знак E01'].forEach(x => assert.ok(legend.includes(x), x));
   assert.ok(R && dd.content.length > 0);

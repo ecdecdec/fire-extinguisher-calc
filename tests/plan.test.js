@@ -272,14 +272,14 @@ test('расстановка: второй огнетушитель в поме�
   assert.ok(Math.hypot(want.ext[0].x - want.ext[1].x, want.ext[0].y - want.ext[1].y) >= 9);
 });
 
-test('рисунок схемы для отчёта: все помещения, круги и метки', () => {
+test('рисунок схемы для отчёта: все помещения и метки, без кругов расстояния', () => {
   const x = check(P.EXAMPLES.business.build());
   const pic = PL.svg(x.audit.floors[0], 250, 230);
   assert.ok(pic.svg.startsWith('<svg ') && pic.svg.endsWith('</svg>'));
   assert.ok(pic.width <= 250 && pic.height <= 230.01);
-  // 3 огнетушителя: пунктирный круг расстояния у каждого и красный знак F04 с буквой П;
-  // выход и пожарный кран — знаками, без круга
-  assert.equal((pic.svg.match(/stroke-dasharray="2 2"/g) || []).length, 3);
+  // 3 огнетушителя: красный знак F04 с буквой П; выход и пожарный кран знаками.
+  // Круги предельного расстояния в отчёт не рисуются, места дальше нормы закрашены.
+  assert.equal((pic.svg.match(/stroke-dasharray="2 2"/g) || []).length, 0);
   assert.equal((pic.svg.match(/>П<\/text>/g) || []).length, 3);
   assert.ok(pic.svg.includes('#008351') && pic.svg.includes('#C1121C'), 'зелёный знак выхода и красные знаки');
   assert.ok(pic.svg.includes('Офисы'));
