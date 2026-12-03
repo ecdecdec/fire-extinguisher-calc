@@ -21,7 +21,7 @@ const ASSETS = [
   'manifest.webmanifest',
   'css/app.css',
   'js/config.js', 'js/signs.js', 'js/norms.js', 'js/engine.js', 'js/presets.js', 'js/plan.js',
-  'js/nn.js', 'js/vision.js', 'js/vision.worker.js', 'js/share.js', 'js/report.js', 'js/library.js', 'js/platform.js', 'js/app.js',
+  'js/nn.js', 'js/vision.js', 'js/vision.worker.js', 'js/share.js', 'js/report.js', 'js/library.js', 'js/platform.js', 'js/store.js', 'js/app.js',
   'vendor/vue.global.prod.js', 'vendor/pdfmake.min.js', 'vendor/vfs_report.js',
   'vendor/fonts/ibm-plex-sans-latin-400-normal.woff2', 'vendor/fonts/ibm-plex-sans-latin-500-normal.woff2',
   'vendor/fonts/ibm-plex-sans-cyrillic-400-normal.woff2', 'vendor/fonts/ibm-plex-sans-cyrillic-500-normal.woff2',
