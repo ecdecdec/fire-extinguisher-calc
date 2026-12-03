@@ -1092,3 +1092,32 @@ test('проверка файла: опасные ключи, нечисловы
   const o2 = Store.adoptObject({ floors: [{ rooms: [{ id: 'r2' }], plan: { ext: many } }] });
   assert.equal(o2.floors[0].plan.ext.length, 2000);
 });
+
+function loadPlatform(desktop) {
+  const vm = require('node:vm');
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const win = { addEventListener: function () {}, firecalcDesktop: desktop, location: { protocol: 'file:' }, FIRECALC_CONFIG: {} };
+  const ctx = vm.createContext({ window: win, navigator: { userAgent: '' }, document: {}, console: console });
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', 'platform.js'), 'utf8'), ctx);
+  return win.FirePlatform;
+}
+
+test('Windows: ошибка моста отклоняет сохранение, «Открыть» только для PDF', async () => {
+  const opened = [];
+  const bridge = { openFile: function (p) { opened.push(p); }, saveFile: null };
+  bridge.saveFile = function () { return Promise.resolve({ saved: false, error: 'диск защищён' }); };
+  let pf = loadPlatform(bridge);
+  await assert.rejects(pf.saveFile('a.pdf', 'AA=='), /диск защищён/);
+
+  bridge.saveFile = function () { return Promise.resolve({ saved: false }); };
+  pf = loadPlatform(bridge);
+  assert.equal((await pf.saveFile('a.pdf', 'AA==')).cancelled, true);
+
+  bridge.saveFile = function (name) { return Promise.resolve({ saved: true, path: 'C:/x/' + name }); };
+  pf = loadPlatform(bridge);
+  const pdf = await pf.saveFile('a.pdf', 'AA==');
+  assert.equal(typeof pdf.open, 'function');
+  const flan = await pf.saveFile('a.flan', 'AA==');
+  assert.equal(flan.open, null);
+});
