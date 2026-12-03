@@ -80,3 +80,23 @@ test('служба работы без сети: обновление по кн�
   const pf = read('js/platform.js');
   assert.ok(pf.includes("postMessage({ type: 'SKIP_WAITING' })"));
 });
+
+test('политика безопасности (CSP) в index.html запрещает выход в сеть', () => {
+  const html = read('index.html');
+  const m = /<meta\s+http-equiv="Content-Security-Policy"\s+content="([^"]+)"/i.exec(html);
+  assert.ok(m, 'есть мета-тег Content-Security-Policy');
+  const csp = m[1];
+  assert.doesNotMatch(csp, /https?:/i, 'в CSP нет источников http: и https:');
+  assert.doesNotMatch(csp, /wss?:/i, 'в CSP нет источников ws: и wss:');
+  const dirs = {};
+  csp.split(';').map(s => s.trim()).filter(Boolean).forEach(part => {
+    const toks = part.split(/\s+/);
+    dirs[toks[0].toLowerCase()] = toks.slice(1);
+  });
+  assert.deepEqual(dirs['default-src'], ["'self'"], "default-src 'self'");
+  assert.deepEqual(dirs['object-src'], ["'none'"], "object-src 'none'");
+  assert.ok(dirs['connect-src'] && dirs['connect-src'].length > 0, 'connect-src задан');
+  dirs['connect-src'].forEach(tok => {
+    assert.ok(["'self'", 'data:', 'blob:'].includes(tok), 'connect-src без чужих адресов: ' + tok);
+  });
+});

@@ -12,6 +12,7 @@
     "@capacitor/core": "8.6.2",
     "@capacitor/filesystem": "8.1.5",
     "@capacitor/share": "8.0.3",
+    "@electron/fuses": "1.8.0",
     "electron": "45.4.1",
     "electron-builder": "26.18.0"
   },
@@ -80,6 +81,7 @@
       "icon": "desktop/build/icon.png",
       "category": "public.app-category.productivity",
       "artifactName": "flan-${version}.${ext}"
-    }
+    },
+    "afterPack": "desktop/after-pack.js"
   }
 }

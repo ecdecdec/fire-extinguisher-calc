@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <!-- Служебные данные не уходят в резервную копию Google и не переносятся на другой телефон
          системой: перенос только файлом из самого приложения. Сеть приложению не нужна. -->
@@ -13,6 +14,11 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/AppTheme">
+
+        <!-- Safe Browsing отправляет адреса страниц в Google: отключаем для работы без сети. -->
+        <meta-data
+            android:name="android.webkit.WebView.EnableSafeBrowsing"
+            android:value="false" />
 
         <activity
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation|density"
@@ -49,7 +55,7 @@
         </intent>
     </queries>
 
-    <!-- Permissions -->
-
-    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Сеть приложению не нужна: Capacitor отдаёт файлы с https://localhost внутри процесса.
+         tools:node="remove" убирает INTERNET, даже если его добавит библиотека при сборке. -->
+    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
 </manifest>

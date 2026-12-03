@@ -2,6 +2,7 @@
 <html lang="ru">
 <head>
   <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'">
   <title>Проверка чтения надписей</title>
 </head>
 <body>
@@ -13,19 +14,5 @@
   <script src="../js/vision-ocr.js"></script>
   <script src="../tools/synth-plans.js"></script>
   <script src="ocr-browser.js"></script>
-  <script>
-    (function () {
-      const out = document.getElementById('out');
-      function done(o) { window.__ocr = o; out.textContent = JSON.stringify(o, null, 1); }
-      if (/mode=worker/.test(location.search)) {
-        const w = new Worker('ocr-browser.worker.js');
-        w.onmessage = function (e) { done(e.data); };
-        w.onerror = function (e) { done({ ok: false, error: 'поток: ' + e.message }); };
-        w.postMessage({ origin: location.origin });
-      } else {
-        ocrBrowserRun(location.origin).then(function (r) { done({ ok: true, result: r }); }, function (e) { done({ ok: false, error: String(e && e.message || e) }); });
-      }
-    }());
-  </script>
 </body>
 </html>
