@@ -617,10 +617,18 @@
       // --- перенос из заполненного localStorage в IndexedDB и сохранение комнаты ---
       const MIG_NS = 'uitest_mig';
       const MIG_KEY = 'firecalc.store.v2.' + MIG_NS;
-      const MIG_KEYS = [MIG_KEY, MIG_KEY + '.migrated', MIG_KEY + '.bad', 'firecalc.state.v1.' + MIG_NS, 'firecalc.state.v1.' + MIG_NS + '.migrated'];
+      function clearMigKeys() {
+        const prefixes = [MIG_KEY, 'firecalc.state.v1.' + MIG_NS];
+        const toDel = [];
+        for (let i = 0; i < window.localStorage.length; i++) {
+          const k = window.localStorage.key(i);
+          if (k && prefixes.some(p => k === p || k.indexOf(p + '.') === 0)) toDel.push(k);
+        }
+        toDel.forEach(k => window.localStorage.removeItem(k));
+      }
       frame.src = 'about:blank';
       await sleep(50);
-      MIG_KEYS.forEach(k => window.localStorage.removeItem(k));
+      clearMigKeys();
       await deleteDb('firecalc.' + MIG_NS);
       const migPayload = JSON.stringify({
         version: 2,
@@ -655,9 +663,39 @@
         [rooms(floors()[0]).length, room(0, 1).querySelector('.f-area input').value], [2, '85']);
       ok('после сохранения нового помещения ключ localStorage остаётся отсутствующим',
         window.localStorage.getItem(MIG_KEY) === null && !!window.localStorage.getItem(MIG_KEY + '.migrated'));
+
+      // имитируем резервный сеанс в localStorage при уже непустой IndexedDB
+      const fallbackPayload = JSON.stringify({
+        version: 2,
+        currentId: 'mig2',
+        objects: [{
+          id: 'mig2',
+          building: { name: 'Из резервного режима', kind: 'public' },
+          floors: [{ name: '1 этаж', rooms: [{ id: 'mr2', name: 'Офис', purpose: 'office', area: 60, count: 1, category: 'PUB', classes: ['A'] }] }]
+        }],
+        options: { rounding: 'block' },
+        ui: { steps: false, step: 0.75 }
+      });
+      window.localStorage.setItem(MIG_KEY, fallbackPayload);
+      await openMig();
+      eq('данные резервного сеанса localStorage объединены с IndexedDB', [title(), objectsCount()], ['Из резервного режима', 2]);
+      const mergedIdb = await readIdbObjects('firecalc.' + MIG_NS);
+      ok('после объединения в IndexedDB есть и старый, и новый объекты',
+        mergedIdb.some(o => o && o.id === 'mig1') && mergedIdb.some(o => o && o.id === 'mig2'));
+      const stampedKeys = [];
+      for (let i = 0; i < window.localStorage.length; i++) {
+        const k = window.localStorage.key(i);
+        if (k && k.indexOf(MIG_KEY + '.migrated.') === 0) stampedKeys.push(k);
+      }
+      ok('прежняя копия .migrated сохранена, новая записана под именем с датой и временем',
+        window.localStorage.getItem(MIG_KEY) === null &&
+        window.localStorage.getItem(MIG_KEY + '.migrated') === migPayload &&
+        stampedKeys.length === 1 && window.localStorage.getItem(stampedKeys[0]) === fallbackPayload,
+        JSON.stringify(stampedKeys));
+
       frame.src = 'about:blank';
       await sleep(50);
-      MIG_KEYS.forEach(k => window.localStorage.removeItem(k));
+      clearMigKeys();
       await deleteDb('firecalc.' + MIG_NS);
 
       // --- телефон ---
@@ -682,7 +720,13 @@
     frame.src = 'about:blank';
     await sleep(50);
     KEYS.forEach(k => window.localStorage.removeItem(k));
-    ['firecalc.store.v2.uitest_mig', 'firecalc.store.v2.uitest_mig.migrated', 'firecalc.store.v2.uitest_mig.bad', 'firecalc.state.v1.uitest_mig', 'firecalc.state.v1.uitest_mig.migrated'].forEach(k => window.localStorage.removeItem(k));
+    const migCleanupPrefixes = ['firecalc.store.v2.uitest_mig', 'firecalc.state.v1.uitest_mig'];
+    const staleMig = [];
+    for (let i = 0; i < window.localStorage.length; i++) {
+      const k = window.localStorage.key(i);
+      if (k && migCleanupPrefixes.some(p => k === p || k.indexOf(p + '.') === 0)) staleMig.push(k);
+    }
+    staleMig.forEach(k => window.localStorage.removeItem(k));
     await deleteDb('firecalc.uitest');
     await deleteDb('firecalc.uitest_mig');
     const summary = 'RESULT: пройдено ' + passed + ', не пройдено ' + failed;
