@@ -3,6 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Политика безопасности (CSP): те же правила, что в приложении для Windows.
+       frame-ancestors в мета-теге браузерами игнорируется и задаётся заголовком сервера.
+       'unsafe-eval' остаётся для сборки шаблона Vue во время работы и WebAssembly в OCR; в приложении 2.0 убирается. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'">
   <title>flan: расчёт огнетушителей по СТ РК 1487-2006</title>
   <meta name="description" content="Проверка объекта на огнетушители (ОП, ОУ) по Приложению 3 к Правилам пожарной безопасности РК и СТ РК 1487-2006: расчёт по плану этажа, схема со знаками по ГОСТ 12.4.026-2015, перечень нарушений и отчёт в PDF. Работает без сети.">
   <meta name="theme-color" content="#ffffff">
