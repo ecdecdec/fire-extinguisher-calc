@@ -31,6 +31,7 @@
     NOT_FLAN: 'Файл не открыт: это не файл объекта flan.',
     CORRUPT_OR_NEW: 'Файл не открыт: он повреждён или сохранён более новой версией приложения.',
     FALLBACK: 'Хранилище браузера недоступно, данные сохраняются в ограниченной памяти. Сохраните резервную копию.',
+    BLOCKED: 'Закройте другие вкладки или окна приложения и откройте его снова.',
     SAVE_FAILED: 'Изменения не сохраняются: память приложения заполнена или недоступна. Удалите ненужные объекты.'
   };
 
@@ -414,7 +415,10 @@
   }
 
   // Тонкая обёртка над IndexedDB для браузера.
-  function idbBackend(dbName, idbFactory) {
+  function idbBackend(dbName, idbFactory, hooks) {
+    const onBlockedHook = hooks && typeof hooks.onBlocked === 'function' ? hooks.onBlocked : function () {};
+    const onUnblockedHook = hooks && typeof hooks.onUnblocked === 'function' ? hooks.onUnblocked : function () {};
+    const blockedMs = hooks && typeof hooks.blockedMs === 'number' ? hooks.blockedMs : 10000;
     const factoryRef = idbFactory !== undefined
       ? idbFactory
       : (typeof indexedDB !== 'undefined' ? indexedDB : null);
@@ -444,8 +448,13 @@
               reject(e);
             }
           };
+          let blockedTimer = null;
+          let gaveUp = false;
           req.onsuccess = function () {
             const db = req.result;
+            clearTimeout(blockedTimer);
+            if (blockedTimer && !gaveUp) onUnblockedHook();
+            if (gaveUp) { try { db.close(); } catch (e) { /* игнор */ } return; }
             cachedDb = db;
             db.onversionchange = function () {
               try { db.close(); } catch (e) { /* игнор */ }
@@ -458,8 +467,18 @@
             };
             resolve(db);
           };
-          req.onerror = function () { reject(req.error || new Error('Ошибка открытия IndexedDB')); };
-          req.onblocked = function () { reject(new Error('IndexedDB заблокирована другой вкладкой')); };
+          req.onerror = function () { clearTimeout(blockedTimer); reject(req.error || new Error('Ошибка открытия IndexedDB')); };
+          // Старая вкладка держит базу: ждём, пока её закроют, но не дольше blockedMs.
+          req.onblocked = function () {
+            if (blockedTimer) return;
+            onBlockedHook();
+            blockedTimer = setTimeout(function () {
+              gaveUp = true;
+              const err = new Error('IndexedDB заблокирована другой вкладкой');
+              err.blocked = true;
+              reject(err);
+            }, blockedMs);
+          };
         });
         opened.catch(function () { opened = null; cachedDb = null; });
       }
@@ -1065,7 +1084,7 @@
     if (cfg.backend !== undefined) {
       backend = cfg.backend;
     } else if (typeof indexedDB !== 'undefined' && indexedDB) {
-      backend = idbBackend(dbName, indexedDB);
+      backend = idbBackend(dbName, indexedDB, { onBlocked: function () { onError(ERRORS.BLOCKED); }, onUnblocked: function () { onError(''); } });
     } else {
       backend = null;
     }
@@ -1299,9 +1318,15 @@
             fallbackNotice: ''
           };
         });
-      }).catch(function () {
-        // Если IndexedDB не открылась или отказала при старте, работаем через localStorage.
+      }).catch(function (err) {
         cleanUnsafe = true;
+        if (err && err.blocked) {
+          // База занята старой вкладкой: пустой сеанс в localStorage мог бы затереть данные, запись запрещена.
+          mode = 'blocked';
+          onError(ERRORS.BLOCKED);
+          return { objects: null, currentId: '', options: undefined, ui: undefined, migrated: false, fallback: true, fallbackNotice: ERRORS.BLOCKED, blocked: true };
+        }
+        // Если IndexedDB не открылась или отказала при старте, работаем через localStorage.
         return loadFallback();
       });
     }
@@ -1398,6 +1423,10 @@
     }
 
     function save(state) {
+      if (mode === 'blocked') {
+        onError(ERRORS.BLOCKED);
+        return Promise.reject(new Error(ERRORS.BLOCKED));
+      }
       if (mode !== 'idb' || !backend) return saveLocalStorage(state);
       const snap = snapshotOf(state);
       if (inFlight) {
@@ -1437,6 +1466,7 @@
       pendingGetter = null;
       if (!fn) return Promise.resolve({ written: 0, deleted: 0, metaWritten: false });
       if (!getState && !hadTimer) return Promise.resolve({ written: 0, deleted: 0, metaWritten: false });
+      if (mode === 'blocked') return save(fn());
       if (mode !== 'idb' || !backend) return saveLocalStorage(fn());
       // Транзакция стартует сразу, даже если прошлое сохранение ещё идёт:
       // IndexedDB сама упорядочивает записи. Отложенный старый снимок отбрасывается.

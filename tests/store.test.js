@@ -1035,3 +1035,27 @@ test('storedImageKeys: после восстановления из .bad и в �
   await fb.load();
   await assert.rejects(fb.storedImageKeys());
 });
+
+test('заблокированная база: сообщение, ожидание и запрет записи в пустой сеанс', async () => {
+  let errors = [];
+  let blockedReq = null;
+  const factory = { open: function () { blockedReq = {}; setTimeout(function () { blockedReq.onblocked(); }, 0); return blockedReq; } };
+  const idb = Store.idbBackend('x', factory, { blockedMs: 30, onBlocked: function () { errors.push('blocked'); } });
+  const store = Store.createStore({ backend: idb, storage: fakeStorage(), onError: function (m) { errors.push(m); } });
+  const r = await store.load();
+  assert.equal(r.blocked, true);
+  assert.equal(r.fallbackNotice, Store.ERRORS.BLOCKED);
+  assert.equal(store.mode(), 'blocked');
+  await assert.rejects(store.save({ objects: [sampleObject('o1', 'А', 1)], currentId: 'o1', options: {}, ui: {} }));
+  assert.ok(errors.indexOf(Store.ERRORS.BLOCKED) >= 0);
+});
+
+test('заблокированная база: открытие, успевшее до таймера, работает как обычное', async () => {
+  const fakeDb = { close: function () {}, objectStoreNames: [], transaction: function () { throw new Error('нет'); } };
+  const req = { result: fakeDb };
+  const factory = { open: function () { setTimeout(function () { req.onblocked(); setTimeout(function () { req.onsuccess(); }, 5); }, 0); return req; } };
+  const idb = Store.idbBackend('x', factory, { blockedMs: 500 });
+  const db = await idb.open();
+  assert.equal(db, fakeDb);
+  assert.equal(typeof fakeDb.onversionchange, 'function');
+});
