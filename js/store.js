@@ -4,7 +4,7 @@
  *
  * Один модуль (UMD) работает в браузере (window.FireStore) и в тестах Node.
  * Вся логика (миграция, запись только изменённых объектов, проверка файлов)
- * работает поверх тонкого интерфейса хранилища (get, put, delete, keys),
+ * работает поверх тонкого интерфейса хранилища (get, put, putMany, delete, keys),
  * у которого две реализации: IndexedDB для браузера и память для тестов.
  */
 (function (root, factory) {
@@ -296,6 +296,40 @@
     }
   }
 
+  // Приводит пакет записей к виду [{ store, key, value }].
+  // Принимает либо (storeName, [{ key, value }]), либо ([{ store, key, value }]).
+  function normalizeBatchEntries(storeOrEntries, maybeEntries) {
+    let list;
+    let defaultStore = '';
+    if (typeof storeOrEntries === 'string') {
+      defaultStore = storeOrEntries;
+      list = Array.isArray(maybeEntries) ? maybeEntries : [];
+    } else {
+      list = Array.isArray(storeOrEntries) ? storeOrEntries : [];
+    }
+    return list.map(function (item) {
+      if (Array.isArray(item)) {
+        return defaultStore
+          ? { store: defaultStore, key: item[0], value: item[1] }
+          : { store: item[0], key: item[1], value: item[2] };
+      }
+      return {
+        store: defaultStore || item.store,
+        key: item.key,
+        value: item.value
+      };
+    });
+  }
+
+  function batchStoreNames(items) {
+    const names = [];
+    for (let i = 0; i < items.length; i++) {
+      const s = items[i].store;
+      if (names.indexOf(s) < 0) names.push(s);
+    }
+    return names;
+  }
+
   // Тонкая обёртка над IndexedDB для браузера.
   function idbBackend(dbName, idbFactory) {
     const factoryRef = idbFactory !== undefined
@@ -394,10 +428,53 @@
       return proxy;
     }
 
+    function putManyOn(db, items, storeNames) {
+      return new Promise(function (resolve, reject) {
+        let tx;
+        let reqError = null;
+        let settled = false;
+        function fail(err) {
+          if (settled) return;
+          settled = true;
+          reject(err || new Error('Ошибка пакетной записи IndexedDB'));
+        }
+        try {
+          tx = db.transaction(storeNames.length === 1 ? storeNames[0] : storeNames, 'readwrite');
+          for (let i = 0; i < items.length; i++) {
+            const it = items[i];
+            const req = tx.objectStore(it.store).put(it.value, it.key);
+            if (req) {
+              req.onerror = function () { if (!reqError) reqError = req.error; };
+            }
+          }
+        } catch (e) {
+          if (tx) { try { tx.abort(); } catch (e2) { /* игнор */ } }
+          fail(e);
+          return;
+        }
+        tx.oncomplete = function () {
+          if (settled) return;
+          settled = true;
+          resolve();
+        };
+        tx.onerror = function () { fail(tx.error || reqError); };
+        tx.onabort = function () { fail(tx.error || reqError || new Error('Транзакция отменена')); };
+      });
+    }
+
+    function putMany(storeOrEntries, maybeEntries) {
+      const items = normalizeBatchEntries(storeOrEntries, maybeEntries);
+      if (!items.length) return Promise.resolve();
+      const storeNames = batchStoreNames(items);
+      if (cachedDb) return putManyOn(cachedDb, items, storeNames);
+      return open().then(function (db) { return putManyOn(db, items, storeNames); });
+    }
+
     return {
       open: open,
       get: function (storeName, key) { return run(storeName, 'readonly', function (s) { return s.get(key); }); },
       put: function (storeName, key, value) { return run(storeName, 'readwrite', function (s) { return s.put(value, key); }); },
+      putMany: putMany,
       delete: function (storeName, key) { return run(storeName, 'readwrite', function (s) { return s.delete(key); }); },
       keys: function (storeName) { return run(storeName, 'readonly', allKeys); },
       close: function () {
@@ -493,6 +570,32 @@
           if (err) throw (err instanceof Error ? err : new Error(String(err)));
           log.push({ op: 'put', store: storeName, key: key });
           storeOf(storeName)[key] = cloneValue(value);
+        });
+      },
+      putMany: function (storeOrEntries, maybeEntries) {
+        return ensureOpen().then(function () {
+          const items = normalizeBatchEntries(storeOrEntries, maybeEntries);
+          if (!items.length) return;
+          const batchErr = typeof cfg.failPutMany === 'function' ? cfg.failPutMany(items) : maybeError(cfg.failPutMany);
+          if (batchErr) throw (batchErr instanceof Error ? batchErr : new Error(String(batchErr)));
+          // Имитация одной транзакции: сначала проверяем все записи, при ошибке база не меняется.
+          const staged = [];
+          for (let i = 0; i < items.length; i++) {
+            const it = items[i];
+            storeOf(it.store);
+            const err = typeof cfg.failPut === 'function' ? cfg.failPut(it.store, it.key, it.value) : maybeError(cfg.failPut);
+            if (err) throw (err instanceof Error ? err : new Error(String(err)));
+            staged.push({ store: it.store, key: it.key, value: cloneValue(it.value) });
+          }
+          for (let i = 0; i < staged.length; i++) {
+            const st = staged[i];
+            storeOf(st.store)[st.key] = st.value;
+          }
+          log.push({
+            op: 'putMany',
+            stores: batchStoreNames(staged),
+            entries: staged.map(function (st) { return { store: st.store, key: st.key }; })
+          });
         });
       },
       delete: function (storeName, key) {
@@ -729,20 +832,47 @@
     try { storage.setItem(key + '.bad', raw); } catch (e) { /* копию сделать не удалось */ }
   }
 
-  // Переносит ключ в <key>.migrated, не теряя исходные данные даже при заполненном localStorage.
-  function renameToMigrated(storage, key) {
-    if (!storage) return;
+  function hasStorageKey(storage, key) {
+    const val = safeGetItem(storage, key);
+    return val !== null && val !== undefined;
+  }
+
+  function formatMigratedStamp(now) {
+    const d = now instanceof Date && !isNaN(now.getTime()) ? now : new Date();
+    return pad(d.getDate()) + pad(d.getMonth() + 1) + d.getFullYear() + '-' + pad(d.getHours()) + pad(d.getMinutes());
+  }
+
+  function nextMigratedKey(storage, key, now) {
+    const base = key + '.migrated';
+    if (!hasStorageKey(storage, base)) return base;
+    const stamped = base + '.' + formatMigratedStamp(now);
+    if (!hasStorageKey(storage, stamped)) return stamped;
+    let n = 2;
+    while (hasStorageKey(storage, stamped + '.' + n)) {
+      n += 1;
+    }
+    return stamped + '.' + n;
+  }
+
+  // Переносит ключ в <key>.migrated (или с отметкой времени, если копия уже есть),
+  // не перезаписывая прежние копии и не теряя данные при заполненном localStorage.
+  function renameToMigrated(storage, key, now) {
+    if (!storage) return null;
     const raw = safeGetItem(storage, key);
-    if (raw === null || raw === undefined) return;
+    if (raw === null || raw === undefined) return null;
+    const targetKey = nextMigratedKey(storage, key, now);
     try {
-      storage.setItem(key + '.migrated', raw);
+      storage.setItem(targetKey, raw);
       storage.removeItem(key);
+      return targetKey;
     } catch (e) {
       try {
         storage.removeItem(key);
-        storage.setItem(key + '.migrated', raw);
+        storage.setItem(targetKey, raw);
+        return targetKey;
       } catch (e2) {
         try { storage.setItem(key, raw); } catch (e3) { /* игнор */ }
+        return null;
       }
     }
   }
@@ -756,7 +886,7 @@
         if (isPlainObject(d) && Array.isArray(d.objects) && d.objects.length) {
           const seen = Object.create(null);
           const objects = d.objects.map(function (o) {
-            const adopted = adoptObject(o);
+            const adopted = adoptObject(o, { keepIds: true });
             if (seen[adopted.id]) adopted.id = uid('o');
             seen[adopted.id] = true;
             return adopted;
@@ -782,7 +912,7 @@
         if (isPlainObject(d)) {
           return {
             sourceKey: oldKey,
-            objects: [adoptObject(d)],
+            objects: [adoptObject(d, { keepIds: true })],
             currentId: '',
             options: isPlainObject(d.options) ? d.options : undefined,
             ui: undefined
@@ -794,6 +924,24 @@
       }
     }
     return null;
+  }
+
+  function mergePlainObjects(base, over) {
+    const hasBase = isPlainObject(base);
+    const hasOver = isPlainObject(over);
+    if (!hasBase && !hasOver) return undefined;
+    const out = {};
+    if (hasBase) {
+      Object.keys(base).forEach(function (k) {
+        if (k !== '__proto__' && k !== 'constructor' && k !== 'prototype') out[k] = base[k];
+      });
+    }
+    if (hasOver) {
+      Object.keys(over).forEach(function (k) {
+        if (k !== '__proto__' && k !== 'constructor' && k !== 'prototype') out[k] = over[k];
+      });
+    }
+    return out;
   }
 
   function makeMeta(state) {
@@ -858,8 +1006,25 @@
       };
     }
 
+    function currentNow() {
+      if (typeof cfg.now === 'function') return cfg.now();
+      if (cfg.now instanceof Date) return cfg.now;
+      return new Date();
+    }
+
+    function writeBatch(entries) {
+      if (!entries.length) return Promise.resolve();
+      if (typeof backend.putMany === 'function') {
+        return backend.putMany(entries);
+      }
+      return Promise.all(entries.map(function (e) {
+        return backend.put(e.store, e.key, e.value);
+      }));
+    }
+
     function load() {
       if (!backend) return Promise.resolve(loadFallback());
+      mode = 'idb';
       return backend.keys('objects').then(function (keys) {
         if (keys && keys.length > 0) {
           return Promise.all([
@@ -891,6 +1056,67 @@
                 ordered.push(byId[id]);
               }
             });
+
+            // Если в localStorage остались объекты рядом с непустой базой,
+            // это более свежие данные после сбоя миграции или резервного сеанса: объединяем.
+            const legacy = readFromLocalStorage(storage, storeKey, oldKey);
+            if (legacy && legacy.objects && legacy.objects.length) {
+              const mergedById = Object.create(null);
+              const merged = [];
+              legacy.objects.forEach(function (o) {
+                if (!mergedById[o.id]) {
+                  mergedById[o.id] = o;
+                  merged.push(o);
+                }
+              });
+              ordered.forEach(function (o) {
+                if (!mergedById[o.id]) {
+                  mergedById[o.id] = o;
+                  merged.push(o);
+                }
+              });
+
+              let currentId = '';
+              if (legacy.currentId && mergedById[legacy.currentId]) {
+                currentId = legacy.currentId;
+              } else if (legacy.objects[0] && mergedById[legacy.objects[0].id]) {
+                currentId = legacy.objects[0].id;
+              } else if (typeof meta.currentId === 'string' && mergedById[meta.currentId]) {
+                currentId = meta.currentId;
+              } else {
+                currentId = merged[0].id;
+              }
+
+              const mergedOptions = mergePlainObjects(meta.options, legacy.options);
+              const mergedUi = mergePlainObjects(meta.ui, legacy.ui);
+              const stateMeta = makeMeta({
+                objects: merged,
+                currentId: currentId,
+                options: mergedOptions,
+                ui: mergedUi
+              });
+
+              const batchEntries = legacy.objects.map(function (o) {
+                return { store: 'objects', key: o.id, value: JSON.parse(JSON.stringify(o)) };
+              });
+              batchEntries.push({ store: 'meta', key: META_KEY, value: JSON.parse(JSON.stringify(stateMeta)) });
+
+              return writeBatch(batchEntries).then(function () {
+                const now = currentNow();
+                renameToMigrated(storage, storeKey, now);
+                renameToMigrated(storage, oldKey, now);
+                recordSnapshots(merged, stateMeta);
+                return {
+                  objects: merged,
+                  currentId: stateMeta.currentId,
+                  options: mergedOptions,
+                  ui: mergedUi,
+                  migrated: true,
+                  fallback: false,
+                  fallbackNotice: ''
+                };
+              });
+            }
 
             if (!ordered.length) {
               recordSnapshots([], null);
@@ -941,22 +1167,24 @@
           });
         }
 
+        const hasLegacyCurrent = legacy.currentId && legacy.objects.some(function (o) { return o.id === legacy.currentId; });
         const stateMeta = makeMeta({
           objects: legacy.objects,
-          currentId: legacy.currentId || legacy.objects[0].id,
+          currentId: hasLegacyCurrent ? legacy.currentId : legacy.objects[0].id,
           options: legacy.options,
           ui: legacy.ui
         });
 
-        const writes = legacy.objects.map(function (o) {
-          return backend.put('objects', o.id, JSON.parse(JSON.stringify(o)));
+        const batchEntries = legacy.objects.map(function (o) {
+          return { store: 'objects', key: o.id, value: JSON.parse(JSON.stringify(o)) };
         });
-        writes.push(backend.put('meta', META_KEY, JSON.parse(JSON.stringify(stateMeta))));
+        batchEntries.push({ store: 'meta', key: META_KEY, value: JSON.parse(JSON.stringify(stateMeta)) });
 
-        return Promise.all(writes).then(function () {
+        return writeBatch(batchEntries).then(function () {
           // Переименовываем исходные ключи только после успешной записи в IndexedDB.
-          renameToMigrated(storage, storeKey);
-          renameToMigrated(storage, oldKey);
+          const now = currentNow();
+          renameToMigrated(storage, storeKey, now);
+          renameToMigrated(storage, oldKey, now);
           recordSnapshots(legacy.objects, stateMeta);
           return {
             objects: legacy.objects,

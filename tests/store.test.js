@@ -493,38 +493,280 @@ test('валидация .flan отклоняет чужой формат, но�
   assert.throws(() => Store.parseFile(protoJson), { message: Store.ERRORS.CORRUPT_OR_NEW });
 });
 
-test('миграция не удаляет ключ localStorage при ошибке записи и не запускается при непустой базе', async () => {
+test('первая миграция пишет объекты и meta одной транзакцией и не оставляет частичных записей при сбое', async () => {
+  const o1 = sampleObject('o1', 'Объект 1', 150);
+  const o2 = sampleObject('o2', 'Объект 2', 250);
   const raw = JSON.stringify({
     version: 2,
-    currentId: 'o1',
-    objects: [sampleObject('o1', 'Важный объект', 200)],
-    options: {},
-    ui: {}
+    currentId: 'o2',
+    objects: [o1, o2],
+    options: { rounding: 'block' },
+    ui: { steps: true, step: 0.8 }
   });
   const ls = fakeStorage({ 'firecalc.store.v2': raw });
-  const failingBackend = Store.memoryBackend({ failPut: new Error('QuotaExceededError') });
-  const store1 = Store.createStore({ backend: failingBackend, storage: ls });
+
+  // Сбой на втором объекте: пакетная запись putMany не оставляет полузаписанных данных.
+  const backend = Store.memoryBackend({
+    failPut: function (storeName, key) {
+      return storeName === 'objects' && key === 'o2' ? new Error('QuotaExceededError') : null;
+    }
+  });
+  const store1 = Store.createStore({ backend: backend, storage: ls });
   const loaded1 = await store1.load();
   assert.equal(loaded1.fallback, true);
-  assert.equal(loaded1.objects[0].building.name, 'Важный объект');
+  assert.equal(loaded1.objects.length, 2);
   assert.equal(ls.getItem('firecalc.store.v2'), raw);
   assert.equal(ls.getItem('firecalc.store.v2.migrated'), null);
+  assert.deepEqual(Object.keys(backend.data.objects), []);
+  assert.deepEqual(Object.keys(backend.data.meta), []);
 
-  // Если база уже содержит объекты, localStorage не читается и не трогается.
-  const existingBackend = Store.memoryBackend({
+  // После устранения ошибки перезагрузка переносит все объекты и meta одной операцией putMany.
+  backend.setFailure('Put', null);
+  backend.log.length = 0;
+  const store2 = Store.createStore({ backend: backend, storage: ls });
+  const loaded2 = await store2.load();
+  assert.equal(loaded2.migrated, true);
+  assert.equal(loaded2.fallback, false);
+  assert.deepEqual(loaded2.objects.map(o => o.id), ['o1', 'o2']);
+  assert.equal(loaded2.currentId, 'o2');
+  assert.equal(loaded2.options.rounding, 'block');
+  assert.equal(loaded2.ui.step, 0.8);
+  assert.equal(ls.getItem('firecalc.store.v2'), null);
+  assert.equal(ls.getItem('firecalc.store.v2.migrated'), raw);
+
+  const batchOps = backend.log.filter(x => x.op === 'putMany');
+  const singlePuts = backend.log.filter(x => x.op === 'put');
+  assert.equal(batchOps.length, 1);
+  assert.equal(singlePuts.length, 0);
+  assert.deepEqual(batchOps[0].stores, ['objects', 'meta']);
+  assert.equal(batchOps[0].entries.length, 3);
+});
+
+test('после обрыва миграции на полпути перезагрузка восстанавливает все объекты из localStorage', async () => {
+  const o1 = sampleObject('o1', 'Первый объект', 100);
+  const o2 = sampleObject('o2', 'Второй объект', 200);
+  const raw = JSON.stringify({
+    version: 2,
+    currentId: 'o2',
+    objects: [o1, o2],
+    options: { rounding: 'block' },
+    ui: { steps: true, step: 0.85 }
+  });
+  const ls = fakeStorage({ 'firecalc.store.v2': raw });
+
+  // Имитируем старую частичную миграцию без putMany: o1 успел записаться, o2 упал.
+  const baseBackend = Store.memoryBackend({
+    failPut: function (storeName, key) {
+      return storeName === 'objects' && key === 'o2' ? new Error('QuotaExceededError') : null;
+    }
+  });
+  const partialBackend = {
+    open: baseBackend.open,
+    get: baseBackend.get,
+    put: baseBackend.put,
+    delete: baseBackend.delete,
+    keys: baseBackend.keys
+  };
+  const store1 = Store.createStore({ backend: partialBackend, storage: ls });
+  const loaded1 = await store1.load();
+  assert.equal(loaded1.fallback, true);
+  assert.deepEqual(Object.keys(baseBackend.data.objects), ['o1']);
+  assert.equal(ls.getItem('firecalc.store.v2'), raw);
+
+  // На следующем запуске база не пуста (есть o1), но ключ localStorage остался: все объекты видны.
+  baseBackend.setFailure('Put', null);
+  const store2 = Store.createStore({ backend: baseBackend, storage: ls });
+  const loaded2 = await store2.load();
+  assert.equal(loaded2.migrated, true);
+  assert.equal(loaded2.fallback, false);
+  assert.deepEqual(loaded2.objects.map(o => o.id), ['o1', 'o2']);
+  assert.deepEqual(loaded2.objects.map(o => o.building.name), ['Первый объект', 'Второй объект']);
+  assert.equal(loaded2.currentId, 'o2');
+  assert.equal(loaded2.options.rounding, 'block');
+  assert.equal(loaded2.ui.step, 0.85);
+  assert.equal(ls.getItem('firecalc.store.v2'), null);
+  assert.equal(ls.getItem('firecalc.store.v2.migrated'), raw);
+
+  // Повторная загрузка из IndexedDB видит оба объекта.
+  const store3 = Store.createStore({ backend: baseBackend, storage: ls });
+  const loaded3 = await store3.load();
+  assert.equal(loaded3.migrated, false);
+  assert.deepEqual(loaded3.objects.map(o => o.id), ['o1', 'o2']);
+});
+
+test('сеанс в резервном localStorage объединяется с IndexedDB и сохраняет прежние копии .migrated', async () => {
+  const keepObj = sampleObject('o_idb', 'Только в IndexedDB', 300);
+  const oldEdited = sampleObject('o_shared', 'Старая версия', 150);
+  const backend = Store.memoryBackend({
     version: 2,
     stores: {
       img: {},
-      objects: { o_db: sampleObject('o_db', 'Из IndexedDB', 150) },
-      meta: { state: { schema: 2, currentId: 'o_db', order: ['o_db'], options: {}, ui: {} } }
+      objects: {
+        o_idb: keepObj,
+        o_shared: oldEdited
+      },
+      meta: {
+        state: {
+          schema: 2,
+          currentId: 'o_idb',
+          order: ['o_idb', 'o_shared'],
+          options: { rounding: 'proportional', floorMinAll: false },
+          ui: { steps: false, step: 0.75 }
+        }
+      }
     }
   });
-  const store2 = Store.createStore({ backend: existingBackend, storage: ls });
-  const loaded2 = await store2.load();
-  assert.equal(loaded2.migrated, false);
-  assert.equal(loaded2.objects.length, 1);
-  assert.equal(loaded2.objects[0].building.name, 'Из IndexedDB');
-  assert.equal(ls.getItem('firecalc.store.v2'), raw);
+  const oldMigratedRaw = '{"version":2,"objects":[{"id":"o_ancient","building":{"name":"Архив"},"floors":[]}]}';
+  const ls = fakeStorage({ 'firecalc.store.v2.migrated': oldMigratedRaw });
+
+  // Резервный сеанс: IndexedDB временно не открывается, инспектор правит и добавляет объекты в localStorage.
+  backend.setFailure('Open', new Error('SecurityError'));
+  const fallbackStore = Store.createStore({ backend: backend, storage: ls });
+  const fbLoaded = await fallbackStore.load();
+  assert.equal(fbLoaded.fallback, true);
+  assert.equal(fallbackStore.mode(), 'localStorage');
+
+  const updatedShared = sampleObject('o_shared', 'Обновлено в localStorage', 180);
+  const createdInFallback = sampleObject('o_new', 'Новый из резервного режима', 90);
+  await fallbackStore.save({
+    objects: [createdInFallback, updatedShared],
+    currentId: 'o_new',
+    options: { rounding: 'block', floorMinAll: true },
+    ui: { steps: true, step: 0.85 }
+  });
+  const firstFallbackRaw = ls.getItem('firecalc.store.v2');
+  assert.ok(firstFallbackRaw);
+
+  // IndexedDB снова открылась: правки и новый объект видны, объект только из IndexedDB на месте.
+  backend.setFailure('Open', null);
+  const stampDate = new Date(2026, 11, 3, 14, 25);
+  const recoveredStore = Store.createStore({ backend: backend, storage: ls, now: stampDate });
+  const recLoaded = await recoveredStore.load();
+  assert.equal(recLoaded.migrated, true);
+  assert.equal(recLoaded.fallback, false);
+  assert.equal(recLoaded.objects.length, 3);
+  assert.deepEqual(recLoaded.objects.map(o => o.id), ['o_new', 'o_shared', 'o_idb']);
+  assert.equal(recLoaded.objects.find(o => o.id === 'o_shared').building.name, 'Обновлено в localStorage');
+  assert.equal(recLoaded.objects.find(o => o.id === 'o_new').building.name, 'Новый из резервного режима');
+  assert.equal(recLoaded.objects.find(o => o.id === 'o_idb').building.name, 'Только в IndexedDB');
+  assert.equal(recLoaded.currentId, 'o_new');
+  assert.equal(recLoaded.options.rounding, 'block');
+  assert.equal(recLoaded.options.floorMinAll, true);
+  assert.equal(recLoaded.ui.steps, true);
+  assert.equal(recLoaded.ui.step, 0.85);
+
+  // Исходный .migrated не перезаписан, новая копия сохранена с отметкой времени.
+  assert.equal(ls.getItem('firecalc.store.v2'), null);
+  assert.equal(ls.getItem('firecalc.store.v2.migrated'), oldMigratedRaw);
+  assert.equal(ls.getItem('firecalc.store.v2.migrated.03122026-1425'), firstFallbackRaw);
+
+  // Второй перенос в ту же минуту тоже не перезаписывает предыдущую копию.
+  const secondFallbackRaw = JSON.stringify({
+    version: 2,
+    currentId: 'o_new2',
+    objects: [sampleObject('o_new2', 'Ещё один объект', 60)],
+    options: { rounding: 'proportional' },
+    ui: { steps: false, step: 0.75 }
+  });
+  ls.setItem('firecalc.store.v2', secondFallbackRaw);
+  const recoveredStore2 = Store.createStore({ backend: backend, storage: ls, now: stampDate });
+  const recLoaded2 = await recoveredStore2.load();
+  assert.equal(recLoaded2.migrated, true);
+  assert.equal(recLoaded2.objects.length, 4);
+  assert.equal(ls.getItem('firecalc.store.v2'), null);
+  assert.equal(ls.getItem('firecalc.store.v2.migrated'), oldMigratedRaw);
+  assert.equal(ls.getItem('firecalc.store.v2.migrated.03122026-1425'), firstFallbackRaw);
+  assert.equal(ls.getItem('firecalc.store.v2.migrated.03122026-1425.2'), secondFallbackRaw);
+
+  // Повторная загрузка из IndexedDB подтверждает сохранность всех 4 объектов.
+  const reloadStore = Store.createStore({ backend: backend, storage: ls });
+  const reloaded = await reloadStore.load();
+  assert.equal(reloaded.migrated, false);
+  assert.deepEqual(reloaded.objects.map(o => o.id), ['o_new2', 'o_new', 'o_shared', 'o_idb']);
+});
+
+test('объединение ключа v1 с непустой IndexedDB и пакетная запись putMany в обоих бэкендах', async () => {
+  const dbObj = sampleObject('o_db', 'В базе', 200);
+  const backend = Store.memoryBackend({
+    version: 2,
+    stores: {
+      img: {},
+      objects: { o_db: dbObj },
+      meta: { state: { schema: 2, currentId: 'o_db', order: ['o_db'], options: { rounding: 'block' }, ui: { steps: true, step: 0.8 } } }
+    }
+  });
+  const v1Raw = JSON.stringify({
+    building: { name: 'Объект v1', kind: 'warehouse' },
+    floors: [{ name: '1 этаж', rooms: [{ name: 'Склад', purpose: 'store_solid', area: 300, count: 1 }] }],
+    options: { floorMinAll: false }
+  });
+  const ls = fakeStorage({
+    'firecalc.state.v1': v1Raw,
+    'firecalc.state.v1.migrated': '{"old":true}'
+  });
+
+  const store = Store.createStore({ backend: backend, storage: ls, now: new Date(2026, 11, 3, 9, 5) });
+  const loaded = await store.load();
+  assert.equal(loaded.migrated, true);
+  assert.equal(loaded.objects.length, 2);
+  assert.ok(loaded.objects.some(o => o.building.name === 'Объект v1'));
+  assert.ok(loaded.objects.some(o => o.building.name === 'В базе'));
+  assert.equal(loaded.options.floorMinAll, false);
+  assert.equal(loaded.ui.step, 0.8);
+  assert.equal(ls.getItem('firecalc.state.v1'), null);
+  assert.equal(ls.getItem('firecalc.state.v1.migrated'), '{"old":true}');
+  assert.equal(ls.getItem('firecalc.state.v1.migrated.03122026-0905'), v1Raw);
+
+  // Проверка putMany(storeName, entries) в memoryBackend.
+  await backend.putMany('objects', [
+    { key: 'o_batch_1', value: sampleObject('o_batch_1', 'Пакет 1', 50) },
+    { key: 'o_batch_2', value: sampleObject('o_batch_2', 'Пакет 2', 60) }
+  ]);
+  assert.equal((await backend.get('objects', 'o_batch_1')).building.name, 'Пакет 1');
+  assert.equal((await backend.get('objects', 'o_batch_2')).building.name, 'Пакет 2');
+
+  // Проверка idbBackend.putMany: одна транзакция сразу на objects и meta.
+  const txCalls = [];
+  const fakeStores = { objects: {}, meta: {} };
+  const fakeFactory = {
+    open: function () {
+      const req = {};
+      setTimeout(function () {
+        req.result = {
+          objectStoreNames: ['img', 'objects', 'meta'],
+          transaction: function (names, mode) {
+            txCalls.push({ names: names, mode: mode });
+            const tx = {
+              objectStore: function (storeName) {
+                return {
+                  put: function (val, key) {
+                    fakeStores[storeName][key] = val;
+                    return {};
+                  }
+                };
+              }
+            };
+            setTimeout(function () { if (tx.oncomplete) tx.oncomplete(); }, 0);
+            return tx;
+          },
+          close: function () {}
+        };
+        if (req.onsuccess) req.onsuccess();
+      }, 0);
+      return req;
+    }
+  };
+  const idb = Store.idbBackend('firecalc.test', fakeFactory);
+  await idb.putMany([
+    { store: 'objects', key: 'o1', value: { id: 'o1' } },
+    { store: 'objects', key: 'o2', value: { id: 'o2' } },
+    { store: 'meta', key: 'state', value: { schema: 2 } }
+  ]);
+  assert.equal(txCalls.length, 1);
+  assert.deepEqual(txCalls[0], { names: ['objects', 'meta'], mode: 'readwrite' });
+  assert.deepEqual(Object.keys(fakeStores.objects), ['o1', 'o2']);
+  assert.deepEqual(fakeStores.meta.state, { schema: 2 });
+  idb.close();
 });
 
 test('откат записанных картинок при ошибке записи во время импорта .flan', async () => {
