@@ -27,9 +27,21 @@ let dump = null;
     dump = async function () {
       try { console.log('  страница: ' + await t.eval("location.href + ' | ' + document.title + ' | ' + document.body.innerText.slice(0, 200).replace(/\s+/g, ' ')")); } catch (e) { console.log('  страница недоступна: ' + e.message); }
       if (errors.length) console.log('  ошибки: ' + errors.join(' | '));
+      if (csp.length) console.log('  нарушения CSP: ' + csp.join(' | '));
     };
-    const errors = [];
+    const errors = [], csp = [];
+    await t.send('Log.enable');
+    await t.send('Page.addScriptToEvaluateOnNewDocument', {
+      source: "window.addEventListener('securitypolicyviolation', function (e) { console.error('[CSP] ' + e.effectiveDirective + ': ' + (e.blockedURI || 'inline')); }, true);"
+    });
     t.on('Runtime.exceptionThrown', p => errors.push(p.exceptionDetails.exception ? p.exceptionDetails.exception.description : p.exceptionDetails.text));
+    t.on('Log.entryAdded', p => {
+      if (p.entry && (p.entry.source === 'security' || /Content Security Policy|Refused to /i.test(p.entry.text || ''))) csp.push(p.entry.text);
+    });
+    t.on('Runtime.consoleAPICalled', p => {
+      const txt = (p.args || []).map(a => a.value !== undefined ? String(a.value) : (a.description || '')).join(' ');
+      if (/^\[CSP\]|Content Security Policy|Refused to /i.test(txt)) csp.push(txt);
+    });
     await t.goto(base + 'index.html?ns=pwacheck&demo=business');
     await t.until("document.querySelector('[data-test=plan-svg]')", 45000); // первый запуск браузера бывает долгим
 
@@ -75,6 +87,7 @@ let dump = null;
     const v2 = await t.eval("caches.keys().then(ks => ks.filter(k => k.startsWith('firecalc-') && k !== 'firecalc-inbox'))");
     ok('после «Обновить» работает новая версия, старая удалена', v2.length === 1 && v2[0] === v1 + '-check', JSON.stringify([v1, v2]));
     ok('на странице нет ошибок', errors.length === 0, errors.join(' | '));
+    ok('нарушений политики безопасности (CSP) нет', csp.length === 0, csp.join(' | '));
     t.close();
   } catch (e) {
     failed += 1;
