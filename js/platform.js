@@ -51,8 +51,11 @@
     name = safeName(name);
     if (desktop && typeof desktop.saveFile === 'function') {
       return desktop.saveFile(name, base64).then(function (r) {
+        if (r && !r.saved && r.error) throw (r.error instanceof Error ? r.error : new Error(String(r.error)));
         if (!r || !r.saved) return { how: 'dialog', cancelled: true };
-        return { how: 'dialog', cancelled: false, path: r.path, open: typeof desktop.openFile === 'function' ? function () { desktop.openFile(r.path); } : null };
+        // Мост Windows открывает только PDF: для остальных файлов действие «Открыть» не предлагается.
+        const canOpen = typeof desktop.openFile === 'function' && /\.pdf$/i.test(String(r.path || name));
+        return { how: 'dialog', cancelled: false, path: r.path, open: canOpen ? function () { desktop.openFile(r.path); } : null };
       });
     }
     if (cap) {
