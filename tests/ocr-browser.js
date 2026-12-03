@@ -20,4 +20,23 @@
       };
     }).then(function (res) { return root.FireVisionOcr.dispose().then(function () { return res; }); });
   };
+
+  // Запуск со страницы tests/ocr-browser.html (без встроенного скрипта, под CSP).
+  if (typeof document !== 'undefined') {
+    const out = document.getElementById('out');
+    if (out) {
+      const done = function (o) { root.__ocr = o; out.textContent = JSON.stringify(o, null, 1); };
+      if (/mode=worker/.test(location.search)) {
+        const w = new Worker('ocr-browser.worker.js');
+        w.onmessage = function (e) { done(e.data); };
+        w.onerror = function (e) { done({ ok: false, error: 'поток: ' + e.message }); };
+        w.postMessage({ origin: location.origin });
+      } else {
+        root.ocrBrowserRun(location.origin).then(
+          function (r) { done({ ok: true, result: r }); },
+          function (e) { done({ ok: false, error: String(e && e.message || e) }); }
+        );
+      }
+    }
+  }
 }(typeof self !== 'undefined' ? self : this));
