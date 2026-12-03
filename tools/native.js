@@ -145,7 +145,7 @@ function android() {
   const apk = path.join(dir, 'app', 'build', 'outputs', 'apk', debug ? 'debug' : 'release', debug ? 'app-debug.apk' : 'app-release.apk');
   if (!fs.existsSync(apk)) throw new Error('APK не найден: ' + apk);
   fs.mkdirSync(RELEASE, { recursive: true });
-  const out = path.join(RELEASE, 'Ognetushiteli-' + pkg.version + (debug ? '-debug' : '') + '.apk');
+  const out = path.join(RELEASE, 'flan-' + pkg.version + (debug ? '-debug' : '') + '.apk');
   fs.copyFileSync(apk, out);
   return [out];
 }
@@ -157,7 +157,7 @@ function windows() {
   run('npx', ['electron-builder', '--win', '--x64', '--publish', 'never'], WORK, { CSC_IDENTITY_AUTO_DISCOVERY: 'false' });
   fs.mkdirSync(RELEASE, { recursive: true });
   const dist = path.join(WORK, 'dist-desktop');
-  return fs.readdirSync(dist).filter(f => /\.exe$/i.test(f) && /^Ognetushiteli-/.test(f)).map(function (f) {
+  return fs.readdirSync(dist).filter(f => /\.exe$/i.test(f) && /^flan-/.test(f)).map(function (f) {
     const out = path.join(RELEASE, f);
     fs.copyFileSync(path.join(dist, f), out);
     return out;

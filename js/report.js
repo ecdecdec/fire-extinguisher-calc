@@ -21,7 +21,7 @@
 }(typeof self !== 'undefined' ? self : this, function (N, E, PL) {
   'use strict';
 
-  const APP_NAME = 'Расчёт огнетушителей';
+  const APP_NAME = 'flan';
   const KIND_LABEL = {
     public: 'Общественное здание',
     industrial: 'Производственное здание',

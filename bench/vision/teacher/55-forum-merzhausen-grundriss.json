@@ -1,0 +1,249 @@
+{
+ "image": "inbox/55-forum-merzhausen-grundriss.jpg",
+ "model": "Gemini 4 Neon (High)",
+ "date": "2026-12-01",
+ "seconds": 294,
+ "hints": {
+  "sheet": [
+   0,
+   0,
+   1000,
+   1000
+  ],
+  "building": [
+   [
+    151,
+    30,
+    936,
+    955
+   ]
+  ],
+  "outside": [
+   {
+    "what": "legend",
+    "box": [
+     14,
+     70,
+     128,
+     868
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     864,
+     701,
+     936,
+     881
+    ]
+   }
+  ],
+  "rooms": [
+   {
+    "seed": [
+     380,
+     880
+    ],
+    "label": "",
+    "kind": "corridor"
+   },
+   {
+    "seed": [
+     472,
+     635
+    ],
+    "label": "",
+    "kind": "hall"
+   },
+   {
+    "seed": [
+     328,
+     288
+    ],
+    "label": "",
+    "kind": "corridor"
+   },
+   {
+    "seed": [
+     364,
+     98
+    ],
+    "label": "",
+    "kind": "toilet"
+   },
+   {
+    "seed": [
+     352,
+     162
+    ],
+    "label": "",
+    "kind": "toilet"
+   },
+   {
+    "seed": [
+     468,
+     98
+    ],
+    "label": "",
+    "kind": "toilet"
+   },
+   {
+    "seed": [
+     478,
+     162
+    ],
+    "label": "",
+    "kind": "toilet"
+   },
+   {
+    "seed": [
+     552,
+     88
+    ],
+    "label": "",
+    "kind": "closet"
+   },
+   {
+    "seed": [
+     548,
+     152
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     724,
+     104
+    ],
+    "label": "",
+    "kind": "closet"
+   },
+   {
+    "seed": [
+     738,
+     141
+    ],
+    "label": "",
+    "kind": "corridor"
+   },
+   {
+    "seed": [
+     798,
+     132
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     778,
+     204
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     808,
+     274
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     780,
+     364
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     781,
+     417
+    ],
+    "label": "",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     717,
+     488
+    ],
+    "label": "",
+    "kind": "shaft"
+   },
+   {
+    "seed": [
+     726,
+     528
+    ],
+    "label": "",
+    "kind": "toilet"
+   },
+   {
+    "seed": [
+     782,
+     524
+    ],
+    "label": "",
+    "kind": "toilet"
+   },
+   {
+    "seed": [
+     732,
+     623
+    ],
+    "label": "",
+    "kind": "toilet"
+   },
+   {
+    "seed": [
+     790,
+     622
+    ],
+    "label": "",
+    "kind": "toilet"
+   },
+   {
+    "seed": [
+     749,
+     664
+    ],
+    "label": "",
+    "kind": "toilet"
+   },
+   {
+    "seed": [
+     703,
+     709
+    ],
+    "label": "Lüftung",
+    "kind": "shaft"
+   },
+   {
+    "seed": [
+     714,
+     709
+    ],
+    "label": "Elektro",
+    "kind": "shaft"
+   },
+   {
+    "seed": [
+     752,
+     718
+    ],
+    "label": "",
+    "kind": "room"
+   }
+  ],
+  "printedAreas": false,
+  "wallColor": "black",
+  "wallStyle": "solid-black",
+  "glare": true,
+  "notes": "German evacuation plan of an organically curved auditorium building with a wrap-around green escape corridor, an uncolored top-left foyer zone, a bottom-right exterior recess, and strong light glare obscuring the lower-right corner of the hall."
+ }
+}

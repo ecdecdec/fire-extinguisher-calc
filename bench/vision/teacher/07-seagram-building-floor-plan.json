@@ -1,0 +1,468 @@
+{
+ "image": "inbox/07-seagram-building-floor-plan.png",
+ "model": "Gemini 4 Neon (High)",
+ "date": "2026-12-01",
+ "seconds": 528,
+ "hints": {
+  "sheet": null,
+  "building": [
+   [
+    32,
+    75,
+    622,
+    925
+   ]
+  ],
+  "outside": [
+   {
+    "what": "other",
+    "box": [
+     307,
+     79,
+     381,
+     328
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     381,
+     79,
+     512,
+     286
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     512,
+     79,
+     622,
+     329
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     303,
+     681,
+     379,
+     929
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     379,
+     724,
+     509,
+     930
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     509,
+     681,
+     620,
+     930
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     620,
+     80,
+     930,
+     935
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     0,
+     12,
+     998,
+     34
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     0,
+     972,
+     998,
+     998
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     980,
+     12,
+     999,
+     998
+    ]
+   }
+  ],
+  "rooms": [
+   {
+    "seed": [
+     86,
+     204
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     125,
+     502
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     82,
+     795
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     242,
+     504
+    ],
+    "label": "",
+    "kind": "corridor"
+   },
+   {
+    "seed": [
+     288,
+     504
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     558,
+     506
+    ],
+    "label": "",
+    "kind": "corridor"
+   },
+   {
+    "seed": [
+     263,
+     346
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     263,
+     440
+    ],
+    "label": "",
+    "kind": "closet"
+   },
+   {
+    "seed": [
+     286,
+     351
+    ],
+    "label": "",
+    "kind": "shaft"
+   },
+   {
+    "seed": [
+     286,
+     422
+    ],
+    "label": "",
+    "kind": "shaft"
+   },
+   {
+    "seed": [
+     262,
+     568
+    ],
+    "label": "",
+    "kind": "closet"
+   },
+   {
+    "seed": [
+     262,
+     664
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     286,
+     586
+    ],
+    "label": "",
+    "kind": "shaft"
+   },
+   {
+    "seed": [
+     286,
+     657
+    ],
+    "label": "",
+    "kind": "shaft"
+   },
+   {
+    "seed": [
+     394,
+     310
+    ],
+    "label": "",
+    "kind": "shaft"
+   },
+   {
+    "seed": [
+     426,
+     310
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     491,
+     319
+    ],
+    "label": "",
+    "kind": "closet"
+   },
+   {
+    "seed": [
+     400,
+     350
+    ],
+    "label": "",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     428,
+     350
+    ],
+    "label": "",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     455,
+     350
+    ],
+    "label": "",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     489,
+     350
+    ],
+    "label": "",
+    "kind": "closet"
+   },
+   {
+    "seed": [
+     400,
+     431
+    ],
+    "label": "",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     428,
+     431
+    ],
+    "label": "",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     455,
+     431
+    ],
+    "label": "",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     481,
+     431
+    ],
+    "label": "",
+    "kind": "shaft"
+   },
+   {
+    "seed": [
+     400,
+     469
+    ],
+    "label": "",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     428,
+     469
+    ],
+    "label": "",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     455,
+     469
+    ],
+    "label": "",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     489,
+     469
+    ],
+    "label": "",
+    "kind": "closet"
+   },
+   {
+    "seed": [
+     400,
+     545
+    ],
+    "label": "",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     428,
+     545
+    ],
+    "label": "",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     455,
+     545
+    ],
+    "label": "",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     488,
+     545
+    ],
+    "label": "",
+    "kind": "closet"
+   },
+   {
+    "seed": [
+     400,
+     583
+    ],
+    "label": "",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     428,
+     583
+    ],
+    "label": "",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     455,
+     583
+    ],
+    "label": "",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     480,
+     583
+    ],
+    "label": "",
+    "kind": "shaft"
+   },
+   {
+    "seed": [
+     399,
+     661
+    ],
+    "label": "",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     427,
+     661
+    ],
+    "label": "",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     454,
+     661
+    ],
+    "label": "",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     487,
+     661
+    ],
+    "label": "",
+    "kind": "closet"
+   },
+   {
+    "seed": [
+     393,
+     701
+    ],
+    "label": "",
+    "kind": "shaft"
+   },
+   {
+    "seed": [
+     424,
+     701
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     487,
+     692
+    ],
+    "label": "",
+    "kind": "closet"
+   }
+  ],
+  "printedAreas": false,
+  "wallColor": "black",
+  "wallStyle": "solid-black",
+  "glare": false,
+  "notes": "Unlabeled architectural ground-floor and site plan (Seagram Building) with no text, an extensive gridded exterior plaza with trees, outdoor steps, and two reflecting pools surrounding a glazed lobby and six solid-black service cores."
+ }
+}

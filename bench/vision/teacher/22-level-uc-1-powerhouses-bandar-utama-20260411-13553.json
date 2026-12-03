@@ -1,0 +1,505 @@
+{
+ "image": "inbox/22-level-uc-1-powerhouses-bandar-utama-20260411-13553.jpg",
+ "model": "Gemini 4 Neon (High)",
+ "date": "2026-12-01",
+ "seconds": 561,
+ "hints": {
+  "sheet": [
+   106,
+   99,
+   931,
+   916
+  ],
+  "building": [
+   [
+    304,
+    343,
+    661,
+    844
+   ]
+  ],
+  "outside": [
+   {
+    "what": "photo-background",
+    "box": [
+     0,
+     0,
+     106,
+     1000
+    ]
+   },
+   {
+    "what": "photo-background",
+    "box": [
+     930,
+     0,
+     1000,
+     1000
+    ]
+   },
+   {
+    "what": "photo-background",
+    "box": [
+     106,
+     0,
+     930,
+     99
+    ]
+   },
+   {
+    "what": "photo-background",
+    "box": [
+     106,
+     916,
+     930,
+     1000
+    ]
+   },
+   {
+    "what": "title",
+    "box": [
+     196,
+     122,
+     288,
+     245
+    ]
+   },
+   {
+    "what": "legend",
+    "box": [
+     314,
+     120,
+     703,
+     256
+    ]
+   },
+   {
+    "what": "keymap",
+    "box": [
+     711,
+     108,
+     855,
+     253
+    ]
+   },
+   {
+    "what": "text",
+    "box": [
+     853,
+     226,
+     914,
+     838
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     521,
+     342,
+     650,
+     376
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     585,
+     496,
+     662,
+     844
+    ]
+   }
+  ],
+  "rooms": [
+   {
+    "seed": [
+     565,
+     442
+    ],
+    "label": "",
+    "kind": "hall"
+   },
+   {
+    "seed": [
+     559,
+     387
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     559,
+     491
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     455,
+     576
+    ],
+    "label": "",
+    "kind": "hall"
+   },
+   {
+    "seed": [
+     361,
+     589
+    ],
+    "label": "",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     360,
+     609
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     420,
+     608
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     420,
+     635
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     412,
+     663
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     422,
+     706
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     458,
+     660
+    ],
+    "label": "",
+    "kind": "corridor"
+   },
+   {
+    "seed": [
+     328,
+     766
+    ],
+    "label": "",
+    "kind": "toilet"
+   },
+   {
+    "seed": [
+     326,
+     780
+    ],
+    "label": "",
+    "kind": "toilet"
+   },
+   {
+    "seed": [
+     324,
+     791
+    ],
+    "label": "",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     324,
+     800
+    ],
+    "label": "",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     327,
+     808
+    ],
+    "label": "",
+    "kind": "closet"
+   },
+   {
+    "seed": [
+     377,
+     775
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     392,
+     774
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     391,
+     748
+    ],
+    "label": "",
+    "kind": "hall"
+   },
+   {
+    "seed": [
+     404,
+     746
+    ],
+    "label": "",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     404,
+     756
+    ],
+    "label": "",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     405,
+     766
+    ],
+    "label": "",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     405,
+     774
+    ],
+    "label": "",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     405,
+     782
+    ],
+    "label": "",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     435,
+     747
+    ],
+    "label": "",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     435,
+     755
+    ],
+    "label": "",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     435,
+     764
+    ],
+    "label": "",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     435,
+     773
+    ],
+    "label": "",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     435,
+     782
+    ],
+    "label": "",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     426,
+     738
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     529,
+     537
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     545,
+     554
+    ],
+    "label": "",
+    "kind": "hall"
+   },
+   {
+    "seed": [
+     529,
+     580
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     552,
+     570
+    ],
+    "label": "",
+    "kind": "closet"
+   },
+   {
+    "seed": [
+     552,
+     580
+    ],
+    "label": "",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     552,
+     590
+    ],
+    "label": "",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     500,
+     600
+    ],
+    "label": "",
+    "kind": "corridor"
+   },
+   {
+    "seed": [
+     495,
+     612
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     502,
+     633
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     495,
+     656
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     540,
+     612
+    ],
+    "label": "",
+    "kind": "corridor"
+   },
+   {
+    "seed": [
+     555,
+     634
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     537,
+     663
+    ],
+    "label": "",
+    "kind": "toilet"
+   },
+   {
+    "seed": [
+     554,
+     660
+    ],
+    "label": "",
+    "kind": "toilet"
+   },
+   {
+    "seed": [
+     560,
+     672
+    ],
+    "label": "",
+    "kind": "toilet"
+   },
+   {
+    "seed": [
+     572,
+     612
+    ],
+    "label": "",
+    "kind": "corridor"
+   },
+   {
+    "seed": [
+     573,
+     720
+    ],
+    "label": "",
+    "kind": "corridor"
+   },
+   {
+    "seed": [
+     465,
+     765
+    ],
+    "label": "",
+    "kind": "hall"
+   }
+  ],
+  "printedAreas": false,
+  "wallColor": "black",
+  "wallStyle": "thin-lines",
+  "glare": true,
+  "notes": "Wall-mounted glass and brushed-metal evacuation plaque (level UC, Malay/English) depicting a main concourse and carpark building linked by a pedestrian bridge to a motorcycle parking annex, with glass reflections partially obscuring the right carpark and no printed room labels."
+ }
+}

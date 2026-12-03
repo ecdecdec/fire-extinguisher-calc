@@ -32,7 +32,14 @@
   const MAX_RECTS = 150;   // больше помещений на одном этаже на схеме не рисуется
   const MAX_CELLS = 3000;  // на столько клеток делится этаж при проверке расстояния
   const INSET = 0.4;       // м от стены до огнетушителя в расчётной расстановке
+  const WALL_TOL = 0.15;   // м, допуск от контура помещения до общей стены при поиске соседей
   const EPS = 1e-6;
+
+  // 8 светлых приглушённых тонов без красного и зелёного (контраст с текстом подписи не ниже 4,5:1).
+  const ROOM_COLORS = [
+    '#c4daf6', '#f6eab0', '#d9d1f5', '#f0d5b2',
+    '#b8e7e9', '#ebd0ea', '#e2ddd0', '#cad4e0'
+  ];
 
   const num = E.toNumber;
   function round(x, d) { const k = Math.pow(10, d); return Math.round(x * k) / k; }
@@ -63,7 +70,7 @@
   // Помещение с загруженного плана — его настоящий контур на своём месте.
   function instances(floor, building, floorIndex) {
     const list = [];
-    let skipped = 0;
+    let skipped = 0, nextNo = 1;
     const bp = blueprintOf(floor), shapes = {};
     if (bp) bp.rooms.forEach(function (g) { shapes[g.id] = g; });
     ((floor && floor.rooms) || []).forEach(function (r, ri) {
@@ -77,8 +84,12 @@
       const shape = bp && r.bp !== undefined && r.bp !== null ? shapes[r.bp] : null;
       for (let i = 0; i < copies; i++) {
         if (list.length >= MAX_RECTS) { skipped += 1; continue; }
+        const roomNo = shape && i === 0 && shape.id ? shape.id : nextNo;
+        if (roomNo >= nextNo) nextNo = roomNo + 1;
         const item = {
           key: id + ':' + i, roomId: id, idx: i, copies: copies, name: name,
+          no: roomNo,
+          area: num(r.area),
           w: size.w, h: size.h, approx: size.approx,
           corridor: r.purpose === 'corridor',
           sensitive: !t5 && !!(r.sensitive || r.electronics),
@@ -179,7 +190,138 @@
       const sub = autoLayout(loose, true);
       loose.forEach(function (r) { placed[r.key] = [b.x0 + sub[r.key][0], b.y1 + gap + sub[r.key][1]]; });
     }
-    return list.map(function (r) { return Object.assign({}, r, { x: placed[r.key][0], y: placed[r.key][1] }); });
+    const out = list.map(function (r) { return Object.assign({}, r, { x: placed[r.key][0], y: placed[r.key][1] }); });
+    colorRooms(out);
+    return out;
+  }
+
+  // Многоугольник помещения и его рамка для поиска общих стен.
+  function polyOf(r) {
+    if (r && Array.isArray(r.poly) && r.poly.length >= 3) {
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      for (let i = 0; i < r.poly.length; i++) {
+        const p = r.poly[i];
+        if (p[0] < x0) x0 = p[0];
+        if (p[0] > x1) x1 = p[0];
+        if (p[1] < y0) y0 = p[1];
+        if (p[1] > y1) y1 = p[1];
+      }
+      return { poly: r.poly, x0: x0, y0: y0, x1: x1, y1: y1 };
+    }
+    const x = Number(r && r.x) || 0, y = Number(r && r.y) || 0;
+    const w = Number(r && r.w) || 0, h = Number(r && r.h) || 0;
+    return {
+      poly: [[x, y], [x + w, y], [x + w, y + h], [x, y + h]],
+      x0: x, y0: y, x1: x + w, y1: y + h
+    };
+  }
+
+  // Длина общего участка границы двух многоугольников в пределах расстояния maxGap.
+  // Соприкосновение только углом имеет нулевую длину и соседством не считается.
+  function sharedBorderLen(pa, pb, maxGap) {
+    let shared = 0;
+    for (let i = 0; i < pa.length; i++) {
+      const a1 = pa[i], a2 = pa[(i + 1) % pa.length];
+      const dx = a2[0] - a1[0], dy = a2[1] - a1[1], la = Math.hypot(dx, dy);
+      if (la <= EPS) continue;
+      const ux = dx / la, uy = dy / la, nx = -uy, ny = ux;
+      for (let j = 0; j < pb.length; j++) {
+        const b1 = pb[j], b2 = pb[(j + 1) % pb.length];
+        const bx = b2[0] - b1[0], by = b2[1] - b1[1], lb = Math.hypot(bx, by);
+        if (lb <= EPS) continue;
+        const dot = (bx * ux + by * uy) / lb;
+        if (Math.abs(dot) < 0.75) continue;
+        const t1 = (b1[0] - a1[0]) * ux + (b1[1] - a1[1]) * uy;
+        const t2 = (b2[0] - a1[0]) * ux + (b2[1] - a1[1]) * uy;
+        const s0 = Math.max(0, Math.min(t1, t2)), s1 = Math.min(la, Math.max(t1, t2));
+        if (s1 - s0 <= EPS || Math.abs(t2 - t1) <= EPS) continue;
+        const d1 = (b1[0] - a1[0]) * nx + (b1[1] - a1[1]) * ny;
+        const d2 = (b2[0] - a1[0]) * nx + (b2[1] - a1[1]) * ny;
+        const h0 = d1 + (s0 - t1) / (t2 - t1) * (d2 - d1);
+        const h1 = d1 + (s1 - t1) / (t2 - t1) * (d2 - d1);
+        const lo = Math.min(h0, h1), hi = Math.max(h0, h1);
+        if (lo > maxGap || hi < -maxGap) continue;
+        const frac = hi - lo <= EPS ? 1 : (Math.min(hi, maxGap) - Math.max(lo, -maxGap)) / (hi - lo);
+        if (frac > 0) shared += (s1 - s0) * frac;
+      }
+    }
+    return shared;
+  }
+
+  // Жадная раскраска графа соседства помещений: помещения с общей стеной получают разные цвета.
+  // tol: допуск (м) от контура до стены; между двумя контурами через стену на плане до 2 * tol.
+  function colorRooms(rects, tol) {
+    const n = Array.isArray(rects) ? rects.length : 0;
+    if (!n) return [];
+    const t = typeof tol === 'number' && isFinite(tol) && tol >= 0 ? tol : WALL_TOL;
+    const maxGap = t * 2;
+    const minLen = Math.min(0.15, Math.max(0.05, t));
+    const geom = rects.map(polyOf);
+    const adj = [];
+    for (let i = 0; i < n; i++) adj.push([]);
+    for (let i = 0; i < n; i++) {
+      const a = geom[i];
+      for (let j = i + 1; j < n; j++) {
+        const b = geom[j];
+        if (a.x1 + maxGap < b.x0 || b.x1 + maxGap < a.x0 || a.y1 + maxGap < b.y0 || b.y1 + maxGap < a.y0) continue;
+        if (sharedBorderLen(a.poly, b.poly, maxGap) >= minLen || sharedBorderLen(b.poly, a.poly, maxGap) >= minLen) {
+          adj[i].push(j);
+          adj[j].push(i);
+        }
+      }
+    }
+    // Порядок smallest-last: вершины с меньшей степенью убираются первыми, а раскрашиваются последними.
+    // Так коридор или кольцо с множеством соседей красится первым, а у каждого помещения при раскраске
+    // занято не более 5 цветов из 8.
+    const deg = adj.map(function (a) { return a.length; });
+    const gone = new Uint8Array(n);
+    const order = new Int32Array(n);
+    for (let step = n - 1; step >= 0; step--) {
+      let pick = -1;
+      for (let i = n - 1; i >= 0; i--) {
+        if (gone[i]) continue;
+        if (pick < 0 || deg[i] < deg[pick] || (deg[i] === deg[pick] && adj[i].length < adj[pick].length)) pick = i;
+      }
+      gone[pick] = 1;
+      order[step] = pick;
+      for (let k = 0; k < adj[pick].length; k++) {
+        const nb = adj[pick][k];
+        if (!gone[nb]) deg[nb] -= 1;
+      }
+    }
+    const C = ROOM_COLORS.length;
+    const assigned = new Int32Array(n).fill(-1);
+    const used = new Int32Array(C);
+    for (let s = 0; s < n; s++) {
+      const u = order[s];
+      const forbid = new Int32Array(C);
+      const hop2 = new Int32Array(C);
+      for (let k = 0; k < adj[u].length; k++) {
+        const v = adj[u][k], cv = assigned[v];
+        if (cv >= 0) forbid[cv] += 1;
+        for (let m = 0; m < adj[v].length; m++) {
+          const w = adj[v][m], cw = assigned[w];
+          if (w !== u && cw >= 0) hop2[cw] += 1;
+        }
+      }
+      let best = 0;
+      for (let c = 1; c < C; c++) {
+        const better = forbid[c] !== forbid[best] ? forbid[c] < forbid[best]
+          : (hop2[c] > 0) !== (hop2[best] > 0) ? hop2[c] === 0
+            : used[c] !== used[best] ? used[c] < used[best]
+              : c < best;
+        if (better) best = c;
+      }
+      assigned[u] = best;
+      used[best] += 1;
+    }
+    const out = [];
+    for (let i = 0; i < n; i++) {
+      const color = ROOM_COLORS[assigned[i]];
+      rects[i].color = color;
+      out.push(color);
+    }
+    return out;
   }
 
   function freeze(rects) {
@@ -506,6 +648,7 @@
   }
 
   function scene(rects, ext) {
+    if (rects.length && !rects[0].color) colorRooms(rects);
     const pts = resolve(rects, ext);
     return { rects: rects, ext: pts, cover: coverage(rects, extOnly(pts)), box: bbox(rects), limits: limitsText(rects) };
   }
@@ -715,8 +858,8 @@
   }
 
   return {
-    MAX_RECTS: MAX_RECTS,
-    instances: instances, layout: layout, autoLayout: autoLayout, freeze: freeze, bbox: bbox, view: view,
+    MAX_RECTS: MAX_RECTS, ROOM_COLORS: ROOM_COLORS,
+    instances: instances, layout: layout, autoLayout: autoLayout, colorRooms: colorRooms, freeze: freeze, bbox: bbox, view: view,
     blueprintOf: blueprintOf, inPoly: inPoly,
     at: at, snap: snap, resolve: resolve, coverage: coverage, propose: propose, scene: scene, wantScene: wantScene, objectsOf: objectsOf,
     gaps: gaps, tally: tally, kindsOf: kindsOf,

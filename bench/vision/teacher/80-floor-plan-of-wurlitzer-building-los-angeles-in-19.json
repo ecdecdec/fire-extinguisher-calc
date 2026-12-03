@@ -1,0 +1,367 @@
+{
+ "image": "inbox/80-floor-plan-of-wurlitzer-building-los-angeles-in-19.png",
+ "model": "Gemini 4 Neon (High)",
+ "date": "2026-12-02",
+ "seconds": 220,
+ "hints": {
+  "sheet": null,
+  "building": [
+   [
+    12,
+    18,
+    980,
+    484
+   ],
+   [
+    12,
+    504,
+    988,
+    985
+   ]
+  ],
+  "outside": [],
+  "rooms": [
+   {
+    "seed": [
+     33,
+     66
+    ],
+    "label": "FREIGHT ELEVATOR",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     52,
+     128
+    ],
+    "label": "",
+    "kind": "shaft"
+   },
+   {
+    "seed": [
+     128,
+     115
+    ],
+    "label": "ROOM 4",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     182,
+     115
+    ],
+    "label": "ROOM 3",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     214,
+     115
+    ],
+    "label": "ROOM 2",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     227,
+     115
+    ],
+    "label": "ROOM 1",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     149,
+     376
+    ],
+    "label": "ROOM 7",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     182,
+     376
+    ],
+    "label": "ROOM 8",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     214,
+     376
+    ],
+    "label": "ROOM 9",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     227,
+     376
+    ],
+    "label": "ROOM 10",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     281,
+     146
+    ],
+    "label": "VICTOR RECORD DEPARTMENT",
+    "kind": "corridor"
+   },
+   {
+    "seed": [
+     286,
+     63
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     376,
+     247
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     680,
+     248
+    ],
+    "label": "OPEN",
+    "kind": "shaft"
+   },
+   {
+    "seed": [
+     399,
+     72
+    ],
+    "label": "VICTROLA 5",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     503,
+     72
+    ],
+    "label": "VICTROLA 4",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     607,
+     72
+    ],
+    "label": "VICTROLA 3",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     711,
+     72
+    ],
+    "label": "VICTROLA 2",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     825,
+     72
+    ],
+    "label": "VICTROLA 1",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     870,
+     105
+    ],
+    "label": "STENOG",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     932,
+     93
+    ],
+    "label": "SMALL GOODS MGR.",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     932,
+     252
+    ],
+    "label": "SMALL GOODS MAIL ORDER",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     932,
+     408
+    ],
+    "label": "WOMENS REST RM",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     957,
+     130
+    ],
+    "label": "DISPLAY",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     876,
+     406
+    ],
+    "label": "TOILET",
+    "kind": "toilet"
+   },
+   {
+    "seed": [
+     752,
+     442
+    ],
+    "label": "PASSENGER ELEVATORS",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     805,
+     442
+    ],
+    "label": "PASSENGER ELEVATORS",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     660,
+     397
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     558,
+     425
+    ],
+    "label": "STOCK ELEVATOR",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     502,
+     436
+    ],
+    "label": "VICTROLA OFFICE",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     399,
+     428
+    ],
+    "label": "VICTROLA 7",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     304,
+     428
+    ],
+    "label": "VICTROLA 6",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     52,
+     527
+    ],
+    "label": "FREIGHT ELEVATOR",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     34,
+     619
+    ],
+    "label": "",
+    "kind": "shaft"
+   },
+   {
+    "seed": [
+     41,
+     956
+    ],
+    "label": "",
+    "kind": "toilet"
+   },
+   {
+    "seed": [
+     100,
+     956
+    ],
+    "label": "",
+    "kind": "toilet"
+   },
+   {
+    "seed": [
+     580,
+     742
+    ],
+    "label": "LOFT",
+    "kind": "hall"
+   },
+   {
+    "seed": [
+     549,
+     945
+    ],
+    "label": "",
+    "kind": "shaft"
+   },
+   {
+    "seed": [
+     602,
+     935
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     785,
+     891
+    ],
+    "label": "ELEVATOR LOBBY",
+    "kind": "hall"
+   },
+   {
+    "seed": [
+     753,
+     942
+    ],
+    "label": "PASSENGER ELEVATORS",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     805,
+     942
+    ],
+    "label": "PASSENGER ELEVATORS",
+    "kind": "lift"
+   }
+  ],
+  "printedAreas": false,
+  "wallColor": "black",
+  "wallStyle": "solid-black",
+  "glare": false,
+  "notes": "Two side-by-side floor plans of a commercial music store building, with dashed glazed booth partitions and a central open atrium on the left and an open columned loft on the right."
+ }
+}

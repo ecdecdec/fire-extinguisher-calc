@@ -1,0 +1,183 @@
+{
+ "image": "inbox/23-barcelona-torre-de-collserola-planol-evacuacio.jpg",
+ "model": "Gemini 4 Neon (High)",
+ "date": "2026-12-01",
+ "seconds": 630,
+ "hints": {
+  "sheet": [
+   75,
+   90,
+   854,
+   906
+  ],
+  "building": [
+   [
+    115,
+    303,
+    632,
+    696
+   ]
+  ],
+  "outside": [
+   {
+    "what": "photo-background",
+    "box": [
+     0,
+     0,
+     75,
+     1000
+    ]
+   },
+   {
+    "what": "photo-background",
+    "box": [
+     854,
+     0,
+     1000,
+     1000
+    ]
+   },
+   {
+    "what": "photo-background",
+    "box": [
+     75,
+     0,
+     854,
+     90
+    ]
+   },
+   {
+    "what": "photo-background",
+    "box": [
+     75,
+     906,
+     854,
+     1000
+    ]
+   },
+   {
+    "what": "title",
+    "box": [
+     147,
+     127,
+     242,
+     174
+    ]
+   },
+   {
+    "what": "legend",
+    "box": [
+     660,
+     126,
+     805,
+     285
+    ]
+   },
+   {
+    "what": "text",
+    "box": [
+     663,
+     436,
+     810,
+     868
+    ]
+   },
+   {
+    "what": "stamp",
+    "box": [
+     840,
+     811,
+     850,
+     864
+    ]
+   }
+  ],
+  "rooms": [
+   {
+    "seed": [
+     315,
+     580
+    ],
+    "label": "",
+    "kind": "corridor"
+   },
+   {
+    "seed": [
+     480,
+     548
+    ],
+    "label": "",
+    "kind": "hall"
+   },
+   {
+    "seed": [
+     413,
+     500
+    ],
+    "label": "",
+    "kind": "shaft"
+   },
+   {
+    "seed": [
+     388,
+     459
+    ],
+    "label": "",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     388,
+     544
+    ],
+    "label": "",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     468,
+     499
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     511,
+     439
+    ],
+    "label": "",
+    "kind": "closet"
+   },
+   {
+    "seed": [
+     515,
+     459
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     518,
+     485
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     518,
+     533
+    ],
+    "label": "",
+    "kind": "closet"
+   }
+  ],
+  "printedAreas": false,
+  "wallColor": "dark blue",
+  "wallStyle": "double-lines",
+  "glare": false,
+  "notes": "Reuleaux-triangle-shaped tower floor plan (Torre de Collserola) photographed as a wall-mounted glossy evacuation sign in blue linework, featuring a concentric circular central shaft, two lifts, an enclosed stairwell, and an outer gridded maintenance gallery around the perimeter."
+ }
+}

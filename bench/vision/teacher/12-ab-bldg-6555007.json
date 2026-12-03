@@ -1,0 +1,296 @@
+{
+ "image": "inbox/12-ab-bldg-6555007.jpg",
+ "model": "Gemini 4 Neon (High)",
+ "date": "2026-12-01",
+ "seconds": 224,
+ "hints": {
+  "sheet": [
+   156,
+   179,
+   940,
+   888
+  ],
+  "building": [
+   [
+    231,
+    214,
+    868,
+    634
+   ]
+  ],
+  "outside": [
+   {
+    "what": "title",
+    "box": [
+     222,
+     525,
+     289,
+     795
+    ]
+   },
+   {
+    "what": "text",
+    "box": [
+     289,
+     622,
+     535,
+     807
+    ]
+   },
+   {
+    "what": "legend",
+    "box": [
+     588,
+     636,
+     742,
+     789
+    ]
+   },
+   {
+    "what": "text",
+    "box": [
+     701,
+     262,
+     783,
+     370
+    ]
+   },
+   {
+    "what": "photo-background",
+    "box": [
+     0,
+     0,
+     156,
+     1000
+    ]
+   },
+   {
+    "what": "photo-background",
+    "box": [
+     940,
+     0,
+     1000,
+     1000
+    ]
+   },
+   {
+    "what": "photo-background",
+    "box": [
+     156,
+     0,
+     940,
+     179
+    ]
+   },
+   {
+    "what": "photo-background",
+    "box": [
+     156,
+     888,
+     940,
+     1000
+    ]
+   },
+   {
+    "what": "photo-background",
+    "box": [
+     396,
+     860,
+     574,
+     956
+    ]
+   }
+  ],
+  "rooms": [
+   {
+    "seed": [
+     268,
+     294
+    ],
+    "label": "OFFICE",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     342,
+     292
+    ],
+    "label": "OFFICE",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     454,
+     290
+    ],
+    "label": "OFFICE",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     483,
+     288
+    ],
+    "label": "OFFICE",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     274,
+     376
+    ],
+    "label": "OFFICE",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     356,
+     371
+    ],
+    "label": "MALE LATRINE",
+    "kind": "toilet"
+   },
+   {
+    "seed": [
+     421,
+     371
+    ],
+    "label": "FEMALE LATRINE",
+    "kind": "toilet"
+   },
+   {
+    "seed": [
+     483,
+     370
+    ],
+    "label": "SAFE ROOM",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     540,
+     329
+    ],
+    "label": "",
+    "kind": "corridor"
+   },
+   {
+    "seed": [
+     614,
+     262
+    ],
+    "label": "KITCHEN",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     580,
+     352
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     635,
+     351
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     576,
+     405
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     630,
+     395
+    ],
+    "label": "",
+    "kind": "closet"
+   },
+   {
+    "seed": [
+     630,
+     415
+    ],
+    "label": "",
+    "kind": "closet"
+   },
+   {
+    "seed": [
+     678,
+     404
+    ],
+    "label": "",
+    "kind": "closet"
+   },
+   {
+    "seed": [
+     468,
+     456
+    ],
+    "label": "OPEN BAY AREA",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     481,
+     569
+    ],
+    "label": "OPEN BAY AREA",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     576,
+     479
+    ],
+    "label": "WORK STATION",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     658,
+     555
+    ],
+    "label": "WORK STATION",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     580,
+     603
+    ],
+    "label": "WORK STATION",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     841,
+     477
+    ],
+    "label": "OPEN BAY AREA",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     849,
+     573
+    ],
+    "label": "OPEN BAY AREA",
+    "kind": "room"
+   }
+  ],
+  "printedAreas": false,
+  "wallColor": "black",
+  "wallStyle": "solid-black",
+  "glare": false,
+  "notes": "Bilingual English-German military fire evacuation plan on a slightly curled, torn white sheet taped to a dark metal surface, with very faint faded cyan route markings and two dotted interior walk ramps."
+ }
+}

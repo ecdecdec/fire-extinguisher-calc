@@ -1,0 +1,372 @@
+{
+ "image": "inbox/54-emergency-floor-plan.jpg",
+ "model": "Gemini 4 Neon (High)",
+ "date": "2026-12-01",
+ "seconds": 382,
+ "hints": {
+  "sheet": [
+   104,
+   79,
+   798,
+   814
+  ],
+  "building": [
+   [
+    178,
+    132,
+    434,
+    705
+   ]
+  ],
+  "outside": [
+   {
+    "what": "photo-background",
+    "box": [
+     0,
+     0,
+     104,
+     1000
+    ]
+   },
+   {
+    "what": "photo-background",
+    "box": [
+     798,
+     0,
+     1000,
+     1000
+    ]
+   },
+   {
+    "what": "photo-background",
+    "box": [
+     104,
+     0,
+     798,
+     79
+    ]
+   },
+   {
+    "what": "photo-background",
+    "box": [
+     104,
+     814,
+     798,
+     1000
+    ]
+   },
+   {
+    "what": "title",
+    "box": [
+     130,
+     307,
+     207,
+     642
+    ]
+   },
+   {
+    "what": "legend",
+    "box": [
+     236,
+     714,
+     392,
+     798
+    ]
+   },
+   {
+    "what": "keymap",
+    "box": [
+     479,
+     110,
+     780,
+     409
+    ]
+   },
+   {
+    "what": "text",
+    "box": [
+     449,
+     452,
+     498,
+     680
+    ]
+   },
+   {
+    "what": "text",
+    "box": [
+     505,
+     448,
+     743,
+     785
+    ]
+   },
+   {
+    "what": "text",
+    "box": [
+     765,
+     449,
+     778,
+     528
+    ]
+   },
+   {
+    "what": "stamp",
+    "box": [
+     734,
+     699,
+     774,
+     802
+    ]
+   },
+   {
+    "what": "text",
+    "box": [
+     174,
+     180,
+     193,
+     211
+    ]
+   },
+   {
+    "what": "text",
+    "box": [
+     399,
+     563,
+     417,
+     591
+    ]
+   }
+  ],
+  "rooms": [
+   {
+    "seed": [
+     215,
+     168
+    ],
+    "label": "207",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     222,
+     234
+    ],
+    "label": "208",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     228,
+     360
+    ],
+    "label": "209",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     232,
+     398
+    ],
+    "label": "212",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     260,
+     480
+    ],
+    "label": "VOID",
+    "kind": "shaft"
+   },
+   {
+    "seed": [
+     279,
+     229
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     265,
+     259
+    ],
+    "label": "LIFT",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     278,
+     278
+    ],
+    "label": "",
+    "kind": "toilet"
+   },
+   {
+    "seed": [
+     269,
+     304
+    ],
+    "label": "M",
+    "kind": "toilet"
+   },
+   {
+    "seed": [
+     268,
+     323
+    ],
+    "label": "228 PLANT",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     270,
+     355
+    ],
+    "label": "210",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     271,
+     373
+    ],
+    "label": "211",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     386,
+     178
+    ],
+    "label": "206",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     392,
+     280
+    ],
+    "label": "205",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     368,
+     348
+    ],
+    "label": "204",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     358,
+     455
+    ],
+    "label": "203",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     413,
+     502
+    ],
+    "label": "202",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     417,
+     549
+    ],
+    "label": "201",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     343,
+     501
+    ],
+    "label": "PLANT",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     337,
+     531
+    ],
+    "label": "M",
+    "kind": "toilet"
+   },
+   {
+    "seed": [
+     371,
+     550
+    ],
+    "label": "F",
+    "kind": "toilet"
+   },
+   {
+    "seed": [
+     364,
+     586
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     369,
+     611
+    ],
+    "label": "213",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     370,
+     631
+    ],
+    "label": "214",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     371,
+     652
+    ],
+    "label": "215",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     372,
+     673
+    ],
+    "label": "216",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     346,
+     694
+    ],
+    "label": "217",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     313,
+     248
+    ],
+    "label": "",
+    "kind": "corridor"
+   }
+  ],
+  "printedAreas": false,
+  "wallColor": "black",
+  "wallStyle": "double-lines",
+  "glare": true,
+  "notes": "Framed evacuation diagram photographed at a slight perspective tilt with ceiling-light glass reflections, featuring gray-shaded rooms, white corridors, a large interior VOID shaft, and overlaid fire-safety icons."
+ }
+}

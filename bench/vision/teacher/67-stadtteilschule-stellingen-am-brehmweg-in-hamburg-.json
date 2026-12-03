@@ -1,0 +1,219 @@
+{
+ "image": "inbox/67-stadtteilschule-stellingen-am-brehmweg-in-hamburg-.jpg",
+ "model": "Gemini 4 Neon (High)",
+ "date": "2026-12-01",
+ "seconds": 148,
+ "hints": {
+  "sheet": [
+   373,
+   65,
+   927,
+   668
+  ],
+  "building": [
+   [
+    447,
+    281,
+    506,
+    371
+   ],
+   [
+    517,
+    285,
+    571,
+    370
+   ],
+   [
+    548,
+    215,
+    642,
+    259
+   ],
+   [
+    584,
+    108,
+    642,
+    141
+   ],
+   [
+    584,
+    151,
+    642,
+    198
+   ],
+   [
+    659,
+    108,
+    718,
+    143
+   ],
+   [
+    652,
+    174,
+    726,
+    237
+   ],
+   [
+    656,
+    257,
+    709,
+    271
+   ],
+   [
+    705,
+    278,
+    727,
+    358
+   ],
+   [
+    658,
+    373,
+    725,
+    405
+   ]
+  ],
+  "outside": [
+   {
+    "what": "photo-background",
+    "box": [
+     0,
+     0,
+     373,
+     1000
+    ]
+   },
+   {
+    "what": "photo-background",
+    "box": [
+     373,
+     0,
+     1000,
+     65
+    ]
+   },
+   {
+    "what": "photo-background",
+    "box": [
+     373,
+     668,
+     1000,
+     1000
+    ]
+   },
+   {
+    "what": "photo-background",
+    "box": [
+     925,
+     65,
+     1000,
+     668
+    ]
+   },
+   {
+    "what": "title",
+    "box": [
+     378,
+     84,
+     419,
+     503
+    ]
+   },
+   {
+    "what": "legend",
+    "box": [
+     408,
+     504,
+     818,
+     661
+    ]
+   },
+   {
+    "what": "stamp",
+    "box": [
+     818,
+     508,
+     901,
+     661
+    ]
+   },
+   {
+    "what": "text",
+    "box": [
+     431,
+     132,
+     442,
+     189
+    ]
+   },
+   {
+    "what": "dimension",
+    "box": [
+     431,
+     437,
+     456,
+     445
+    ]
+   },
+   {
+    "what": "dimension",
+    "box": [
+     437,
+     459,
+     447,
+     477
+    ]
+   },
+   {
+    "what": "text",
+    "box": [
+     512,
+     487,
+     583,
+     499
+    ]
+   },
+   {
+    "what": "text",
+    "box": [
+     816,
+     217,
+     828,
+     252
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     612,
+     420,
+     725,
+     492
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     734,
+     92,
+     812,
+     501
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     786,
+     121,
+     848,
+     168
+    ]
+   }
+  ],
+  "rooms": [],
+  "printedAreas": false,
+  "wallColor": "black",
+  "wallStyle": "thin-lines",
+  "glare": false,
+  "notes": "This is a firefighter campus site overview plan (Feuerwehrübersichtsplan) photographed behind glass on a bulletin board with magnets over the margins, showing building footprints on a 20 m grid rather than interior room layouts."
+ }
+}

@@ -1,0 +1,77 @@
+{
+ "image": "inbox/04-tra-shihcheng-station-evacuationplan.jpg",
+ "model": "Gemini 4 Neon (High)",
+ "date": "2026-12-01",
+ "seconds": 80,
+ "hints": {
+  "sheet": [
+   228,
+   172,
+   814,
+   831
+  ],
+  "building": [],
+  "outside": [
+   {
+    "what": "photo-background",
+    "box": [
+     0,
+     0,
+     228,
+     1000
+    ]
+   },
+   {
+    "what": "photo-background",
+    "box": [
+     0,
+     0,
+     1000,
+     172
+    ]
+   },
+   {
+    "what": "photo-background",
+    "box": [
+     0,
+     831,
+     1000,
+     1000
+    ]
+   },
+   {
+    "what": "photo-background",
+    "box": [
+     814,
+     0,
+     1000,
+     1000
+    ]
+   },
+   {
+    "what": "title",
+    "box": [
+     272,
+     256,
+     360,
+     714
+    ]
+   },
+   {
+    "what": "keymap",
+    "box": [
+     346,
+     176,
+     808,
+     795
+    ]
+   }
+  ],
+  "rooms": [],
+  "printedAreas": false,
+  "wallColor": "black",
+  "wallStyle": "thin-lines",
+  "glare": false,
+  "notes": "This is an outdoor air-raid evacuation location map painted on a weathered wooden sign showing a railway, platform, schematic station block, highway, and hillside evacuation area rather than an interior building floor plan, with a string pinned across the lower half."
+ }
+}

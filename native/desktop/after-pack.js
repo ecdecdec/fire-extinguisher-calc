@@ -7,7 +7,7 @@ const { flipFuses, FuseVersion, FuseV1Options } = require('@electron/fuses');
 exports.default = async function afterPack(context) {
   if (context.electronPlatformName !== 'win32') return;
   const base = (context.packager && context.packager.executableName) ||
-    (context.packager && context.packager.appInfo && context.packager.appInfo.productFilename) || 'Ognetushiteli';
+    (context.packager && context.packager.appInfo && context.packager.appInfo.productFilename) || 'flan';
   const name = base + '.exe';
   const exe = path.join(context.appOutDir, name);
   if (!fs.existsSync(exe)) throw new Error('afterPack: не найден ' + exe);

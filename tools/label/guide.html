@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Инструкция по разметке планов этажей</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { font: 15px/1.55 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; color: #182026; background: #f8fafc; margin: 0; padding: 24px 16px 48px; }
+    main { max-width: 920px; margin: 0 auto; background: #ffffff; border: 1px solid #d8dee4; border-radius: 8px; padding: 24px 28px; }
+    h1 { margin: 0 0 8px; font-size: 24px; }
+    h2 { margin: 26px 0 10px; font-size: 18px; border-bottom: 1px solid #e2e8f0; padding-bottom: 4px; }
+    p { margin: 0 0 10px; }
+    ul, ol { margin: 0 0 12px; padding-left: 22px; }
+    li { margin-bottom: 6px; }
+    .lead { color: #475569; margin-bottom: 18px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin: 14px 0 18px; }
+    .card { border: 1px solid #d8dee4; border-radius: 6px; padding: 12px; background: #ffffff; }
+    .card h3 { margin: 0 0 6px; font-size: 15px; display: flex; align-items: center; gap: 7px; }
+    .sw { display: inline-block; width: 14px; height: 14px; border-radius: 3px; border: 1px solid rgba(0,0,0,0.25); flex-shrink: 0; }
+    .card svg { display: block; width: 100%; height: 110px; border: 1px solid #e2e8f0; border-radius: 4px; background: #ffffff; margin: 8px 0; }
+    .card p { font-size: 13px; color: #334155; margin: 0; }
+    .rules { background: #f1f5f9; border-left: 4px solid #1d4ed8; padding: 12px 14px; border-radius: 4px; margin: 14px 0; font-size: 14px; }
+    .mistakes li strong { color: #991b1b; }
+    .back { display: inline-block; margin-bottom: 12px; color: #1d4ed8; text-decoration: none; font-size: 14px; }
+    .back:hover { text-decoration: underline; }
+    code { background: #f1f5f9; padding: 1px 4px; border-radius: 3px; font-size: 13px; }
+  </style>
+</head>
+<body>
+<main>
+  <a class="back" href="./">Вернуться к разметке</a>
+  <h1>Инструкция по разметке планов этажей</h1>
+  <p class="lead">Цель разметки: получить точную карту помещений этажа и масштаб в точках на метр для проверки распознавания и расчёта первичных средств пожаротушения. Среднее время разметки одного плана этажа составляет 10–20 минут.</p>
+
+  <h2>1. Четыре класса разметки</h2>
+  <p>Каждая точка плана относится к одному из четырёх классов. Помещения в эталоне образуются автоматически как связные области класса 3, разделённые классами 1 и 2.</p>
+
+  <div class="grid">
+    <div class="card">
+      <h3><span class="sw" style="background:#64748b"></span>0. Не план (outside)</h3>
+      <svg viewBox="0 0 200 110" aria-label="Пример класса Не план">
+        <rect x="0" y="0" width="200" height="110" fill="#cbd5e1"/>
+        <rect x="12" y="14" width="106" height="82" fill="#ffffff" stroke="#1e293b" stroke-width="5"/>
+        <rect x="130" y="14" width="58" height="36" fill="#94a3b8" stroke="#475569" stroke-width="1"/>
+        <text x="159" y="36" text-anchor="middle" font-size="10" fill="#ffffff">Легенда</text>
+        <rect x="130" y="58" width="58" height="38" fill="#94a3b8" stroke="#475569" stroke-width="1"/>
+        <text x="159" y="81" text-anchor="middle" font-size="10" fill="#ffffff">Ориентир</text>
+        <text x="65" y="59" text-anchor="middle" font-size="11" fill="#334155">План этажа</text>
+      </svg>
+      <p>Всё за пределами наружных стен: поля листа, стена вокруг стенда, рамка, заголовок, штамп, легенда, таблицы, схема-ориентир, надписи вне контура этажа, внутренние дворы.</p>
+    </div>
+
+    <div class="card">
+      <h3><span class="sw" style="background:#ef4444"></span>1. Стена (wall)</h3>
+      <svg viewBox="0 0 200 110" aria-label="Пример класса Стена">
+        <rect x="0" y="0" width="200" height="110" fill="#e2e8f0"/>
+        <rect x="20" y="16" width="160" height="78" fill="#dcfce7"/>
+        <rect x="20" y="16" width="160" height="8" fill="#ef4444"/>
+        <rect x="65" y="16" width="38" height="8" fill="#ef4444" stroke="#ffffff" stroke-width="1.5" stroke-dasharray="4 2"/>
+        <rect x="20" y="86" width="160" height="8" fill="#ef4444"/>
+        <rect x="20" y="16" width="8" height="78" fill="#ef4444"/>
+        <rect x="172" y="16" width="8" height="78" fill="#ef4444"/>
+        <rect x="98" y="24" width="7" height="62" fill="#ef4444"/>
+        <rect x="52" y="48" width="14" height="14" fill="#ef4444"/>
+        <text x="84" y="12" text-anchor="middle" font-size="9" fill="#b91c1c">Окно = стена</text>
+        <text x="59" y="75" text-anchor="middle" font-size="9" fill="#b91c1c">Колонна</text>
+      </svg>
+      <p>Стены любой толщины (сплошные, двойные, со штриховкой), перегородки, колонны. Окно в стене всегда размечается как стена (класс 1), чтобы помещение не слилось с улицей.</p>
+    </div>
+
+    <div class="card">
+      <h3><span class="sw" style="background:#f59e0b"></span>2. Проём (opening)</h3>
+      <svg viewBox="0 0 200 110" aria-label="Пример класса Проём">
+        <rect x="0" y="0" width="200" height="110" fill="#dcfce7"/>
+        <rect x="0" y="48" width="74" height="12" fill="#ef4444"/>
+        <rect x="112" y="48" width="88" height="12" fill="#ef4444"/>
+        <rect x="74" y="48" width="38" height="12" fill="#f59e0b"/>
+        <path d="M 74 48 L 74 20 A 28 28 0 0 1 102 48" fill="none" stroke="#166534" stroke-width="1.5" stroke-dasharray="3 2"/>
+        <text x="93" y="80" text-anchor="middle" font-size="10" fill="#b45309">Дверной проём (класс 2)</text>
+        <text x="145" y="34" text-anchor="middle" font-size="9" fill="#166534">Дуга двери = помещение</text>
+      </svg>
+      <p>Дверь, арка или широкий проход между помещениями либо наружу. Проводится поперёк разрыва стены на всю её толщину от одного торца стены до другого.</p>
+    </div>
+
+    <div class="card">
+      <h3><span class="sw" style="background:#22c55e"></span>3. Помещение (room)</h3>
+      <svg viewBox="0 0 200 110" aria-label="Пример класса Помещение">
+        <rect x="16" y="14" width="168" height="82" fill="#bbf7d0" stroke="#ef4444" stroke-width="7"/>
+        <rect x="30" y="26" width="38" height="22" fill="none" stroke="#334155" stroke-width="1.5"/>
+        <text x="49" y="40" text-anchor="middle" font-size="9" fill="#334155">Стол</text>
+        <text x="128" y="42" text-anchor="middle" font-size="11" font-weight="700" fill="#1e293b">18,4 м²</text>
+        <path d="M 34 74 L 152 74" stroke="#15803d" stroke-width="3"/>
+        <polygon points="152,69 164,74 152,79" fill="#15803d"/>
+        <text x="96" y="68" text-anchor="middle" font-size="9" fill="#166534">Стрелка эвакуации</text>
+      </svg>
+      <p>Весь пол внутри помещения. Мебель, сантехника, текст, номера, площади, знаки, зелёные стрелки эвакуации, дуги дверных створок и лестничные марши закрашиваются классом 3.</p>
+    </div>
+  </div>
+
+  <h2>2. Порядок работы</h2>
+  <ol>
+    <li><strong>Предзаполнение.</strong> Откройте план из очереди «Разметить» и нажмите «Предзаполнение» (или «Предзаполнение AI», если модель подключена). Алгоритм создаст черновую карту меток, которую остаётся поправить.</li>
+    <li><strong>Убрать лишнее вне плана (класс 0).</strong> Инструментами «Лассо: не план» и «Заливка: не план» закрасьте поля, рамку, легенду, таблицу и схему-ориентир, если они попали в стены или помещения.</li>
+    <li><strong>Поправить стены (класс 1).</strong> Кистью стены восстановите разорванные стены, закройте окна и наружный контур здания. Ластиком в помещение (класс 3) уберите лишние линии: мебель, надписи, размерные стрелки.</li>
+    <li><strong>Провести проёмы (класс 2).</strong> Инструментом «Проём» перекройте дверные разрывы и проходы, чтобы соседние помещения не сливались в одну область.</li>
+    <li><strong>Проверить помещения.</strong> Включите режим «Проверка помещений» (клавиша <code>R</code>). Каждое помещение подсветится своим цветом с номером и площадью. Убедитесь, что два разных помещения не слились в один цвет и нет лишних мелких пятен.</li>
+    <li><strong>Задать масштаб.</strong> Выберите способ масштаба:
+      <ul>
+        <li><em>По отрезку</em>: проведите отрезок вдоль известной стены или линейки масштаба и введите длину в метрах.</li>
+        <li><em>По общей площади</em>: введите известную суммарную площадь этажа в м².</li>
+        <li><em>По надписям на плане</em>: если на плане указаны площади помещений, подберите масштаб по ним.</li>
+        <li><em>Оценка</em>: если точных данных нет, задайте приближённый масштаб (например, по типовой ширине двери 0,9 м) и отметьте основание «Оценка».</li>
+      </ul>
+      При необходимости укажите в списке помещений названия и назначения (например, коридор, серверная, электрощитовая).</li>
+    <li><strong>Сохранить.</strong> Нажмите «Сохранить черновик» для продолжения позже или «На проверку», когда разметка готова.</li>
+  </ol>
+
+  <h2>3. Очередь проверки</h2>
+  <div class="rules">
+    Участник, который разметил план, не может сам его принять. План со статусом «На проверке» открывает другой участник во вкладке «Проверить», при необходимости вносит правки и нажимает «Принять» либо «Вернуть» с указанием замечания.
+  </div>
+
+  <h2>4. Типичные ошибки</h2>
+  <ul class="mistakes">
+    <li><strong>Окна размечены проёмом (класс 2) или помещением (класс 3).</strong> Окно в стене всегда относится к классу 1 (стена).</li>
+    <li><strong>Мебель и надписи вырезаны из помещения.</strong> Текст, числа площадей, столы, сантехника, стрелки эвакуации и дуги дверей входят в площадь помещения и должны быть закрашены классом 3.</li>
+    <li><strong>Не закрыт дверной проём.</strong> Если между комнатой и коридором остался разрыв, при проверке помещений они окрасятся одним цветом и посчитаются как одно помещение.</li>
+    <li><strong>Проём перекрывает стену не до конца.</strong> Остаётся щель шириной 1–2 пикселя, через которую помещения соединяются. Проводите линию проёма с небольшим заходом на торцы стен.</li>
+    <li><strong>Легенда, таблица или схема-ориентир не отнесены к классу 0.</strong> Любые дополнительные врезки на листе должны быть закрашены классом 0.</li>
+    <li><strong>Оставлены случайные точки класса 3.</strong> Мелкие пятна вне помещений дают лишние помещения в списке. Проверяйте список помещений в правой панели.</li>
+  </ul>
+</main>
+</body>
+</html>

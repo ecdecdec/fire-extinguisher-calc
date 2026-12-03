@@ -1,0 +1,177 @@
+{
+ "image": "inbox/71-schule-eduardstraße-in-hamburg-eimsbüttel-08.jpg",
+ "model": "Gemini 4 Neon (High)",
+ "date": "2026-12-01",
+ "seconds": 146,
+ "hints": {
+  "sheet": [
+   326,
+   40,
+   915,
+   640
+  ],
+  "building": [
+   [
+    512,
+    180,
+    579,
+    310
+   ],
+   [
+    652,
+    163,
+    759,
+    228
+   ],
+   [
+    646,
+    254,
+    717,
+    322
+   ]
+  ],
+  "outside": [
+   {
+    "what": "photo-background",
+    "box": [
+     0,
+     0,
+     326,
+     1000
+    ]
+   },
+   {
+    "what": "photo-background",
+    "box": [
+     326,
+     638,
+     1000,
+     1000
+    ]
+   },
+   {
+    "what": "photo-background",
+    "box": [
+     326,
+     0,
+     1000,
+     40
+    ]
+   },
+   {
+    "what": "photo-background",
+    "box": [
+     915,
+     40,
+     1000,
+     638
+    ]
+   },
+   {
+    "what": "title",
+    "box": [
+     395,
+     79,
+     430,
+     290
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     389,
+     554,
+     416,
+     607
+    ]
+   },
+   {
+    "what": "legend",
+    "box": [
+     439,
+     466,
+     651,
+     563
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     441,
+     565,
+     471,
+     601
+    ]
+   },
+   {
+    "what": "stamp",
+    "box": [
+     814,
+     469,
+     888,
+     610
+    ]
+   },
+   {
+    "what": "text",
+    "box": [
+     452,
+     92,
+     496,
+     158
+    ]
+   },
+   {
+    "what": "text",
+    "box": [
+     463,
+     114,
+     500,
+     424
+    ]
+   },
+   {
+    "what": "text",
+    "box": [
+     774,
+     116,
+     860,
+     410
+    ]
+   },
+   {
+    "what": "dimension",
+    "box": [
+     523,
+     407,
+     557,
+     450
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     542,
+     128,
+     626,
+     159
+    ]
+   },
+   {
+    "what": "other",
+    "box": [
+     496,
+     333,
+     807,
+     400
+    ]
+   }
+  ],
+  "rooms": [],
+  "printedAreas": false,
+  "wallColor": "black",
+  "wallStyle": "thin-lines",
+  "glare": false,
+  "notes": "This is a German firefighter site overview plan (Feuerwehrplan) taped to a glass window showing only exterior building footprints (-1+E+4, E, E +1), fire-access zones, and neighboring buildings on a 10 m grid with no interior rooms drawn, and its top-left title is heavily faded."
+ }
+}

@@ -163,7 +163,7 @@
   }
 
   // ---------- картинка плана, переданная извне ----------
-  // «Поделиться → Огнетушители» на Android (sw.js кладёт файл в кэш «firecalc-inbox») или
+  // «Поделиться → flan» на Android (sw.js кладёт файл в кэш «firecalc-inbox») или
   // «Открыть с помощью» на компьютере (launchQueue). Вызывает fn(file) один раз на файл.
   function onIncomingPicture(fn) {
     const q = new URLSearchParams(window.location.search);

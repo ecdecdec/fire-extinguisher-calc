@@ -1,9 +1,9 @@
-// Приложение «Огнетушители» для Windows (Electron).
+// Приложение flan для Windows (Electron).
 //
 // Внутри — те же файлы, что у сайта (папка www, её собирает tools/native.js). Они отдаются
 // по адресу app://firecalc/… прямо из приложения: сеть не нужна и не используется (запросы
 // в сеть отклоняются), объекты и картинки планов хранятся на этом компьютере (папка данных
-// Windows для приложения «Огнетушители», у переносной версии — папка рядом с EXE).
+// Windows «Огнетушители» по прежнему названию приложения, у переносной версии — папка рядом с EXE).
 // PDF сохраняется через окно «Сохранить как».
 const { app, BrowserWindow, Menu, dialog, ipcMain, protocol, screen, session, shell } = require('electron');
 const fs = require('node:fs');
@@ -36,6 +36,10 @@ const CSP = "default-src 'self'; script-src 'self' 'unsafe-eval'; style-src 'sel
 // а на компьютере, где её запускали, служебные данные не остаются. Задаётся до запуска.
 if (process.env.PORTABLE_EXECUTABLE_DIR) {
   try { app.setPath('userData', path.join(process.env.PORTABLE_EXECUTABLE_DIR, 'Огнетушители-данные')); } catch (e) { /* остаётся папка по умолчанию */ }
+} else {
+  // Приложение переименовано в flan (02.12.2026), а папка данных Windows по умолчанию берётся из названия.
+  // Прежняя папка %APPDATA%\Огнетушители сохраняется, иначе объекты, сохранённые до переименования, не откроются.
+  try { app.setPath('userData', path.join(app.getPath('appData'), 'Огнетушители')); } catch (e) { /* остаётся папка по умолчанию */ }
 }
 
 // Свой адрес вместо file://: у приложения постоянное хранилище, работают фоновый поток
@@ -159,7 +163,7 @@ function createWindow() {
   const st = loadState();
   win = new BrowserWindow({
     width: st.width, height: st.height, x: st.x, y: st.y, minWidth: 360, minHeight: 520,
-    title: 'Огнетушители', backgroundColor: '#ffffff', show: false, autoHideMenuBar: true,
+    title: 'flan', backgroundColor: '#ffffff', show: false, autoHideMenuBar: true,
     icon: path.join(__dirname, 'build', process.platform === 'win32' ? 'icon.ico' : 'icon.png'),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),

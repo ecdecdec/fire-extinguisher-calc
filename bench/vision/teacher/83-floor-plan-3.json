@@ -1,0 +1,660 @@
+{
+ "image": "inbox/83-floor-plan-3.png",
+ "model": "Gemini 4 Neon (High)",
+ "date": "2026-12-02",
+ "seconds": 503,
+ "hints": {
+  "sheet": null,
+  "building": [
+   [
+    106,
+    49,
+    945,
+    653
+   ]
+  ],
+  "outside": [
+   {
+    "what": "title",
+    "box": [
+     195,
+     766,
+     224,
+     855
+    ]
+   },
+   {
+    "what": "legend",
+    "box": [
+     264,
+     766,
+     725,
+     981
+    ]
+   }
+  ],
+  "rooms": [
+   {
+    "seed": [
+     378,
+     350
+    ],
+    "label": "8",
+    "kind": "corridor"
+   },
+   {
+    "seed": [
+     436,
+     80
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     434,
+     105
+    ],
+    "label": "",
+    "kind": "shaft"
+   },
+   {
+    "seed": [
+     490,
+     69
+    ],
+    "label": "",
+    "kind": "closet"
+   },
+   {
+    "seed": [
+     487,
+     88
+    ],
+    "label": "",
+    "kind": "closet"
+   },
+   {
+    "seed": [
+     484,
+     106
+    ],
+    "label": "",
+    "kind": "closet"
+   },
+   {
+    "seed": [
+     531,
+     86
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     590,
+     87
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     417,
+     128
+    ],
+    "label": "",
+    "kind": "closet"
+   },
+   {
+    "seed": [
+     424,
+     154
+    ],
+    "label": "",
+    "kind": "toilet"
+   },
+   {
+    "seed": [
+     409,
+     187
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     545,
+     191
+    ],
+    "label": "9",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     644,
+     141
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     642,
+     191
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     391,
+     227
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     356,
+     229
+    ],
+    "label": "",
+    "kind": "hall"
+   },
+   {
+    "seed": [
+     427,
+     228
+    ],
+    "label": "",
+    "kind": "closet"
+   },
+   {
+    "seed": [
+     334,
+     263
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     400,
+     256
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     398,
+     270
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     475,
+     289
+    ],
+    "label": "",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     471,
+     306
+    ],
+    "label": "",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     468,
+     323
+    ],
+    "label": "",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     318,
+     398
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     370,
+     374
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     366,
+     392
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     352,
+     410
+    ],
+    "label": "",
+    "kind": "toilet"
+   },
+   {
+    "seed": [
+     346,
+     428
+    ],
+    "label": "",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     748,
+     64
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     735,
+     83
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     732,
+     106
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     740,
+     148
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     800,
+     145
+    ],
+    "label": "10",
+    "kind": "corridor"
+   },
+   {
+    "seed": [
+     726,
+     174
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     722,
+     197
+    ],
+    "label": "",
+    "kind": "hall"
+   },
+   {
+    "seed": [
+     769,
+     167
+    ],
+    "label": "",
+    "kind": "toilet"
+   },
+   {
+    "seed": [
+     801,
+     168
+    ],
+    "label": "",
+    "kind": "hall"
+   },
+   {
+    "seed": [
+     832,
+     169
+    ],
+    "label": "",
+    "kind": "toilet"
+   },
+   {
+    "seed": [
+     825,
+     204
+    ],
+    "label": "",
+    "kind": "corridor"
+   },
+   {
+    "seed": [
+     303,
+     513
+    ],
+    "label": "",
+    "kind": "shaft"
+   },
+   {
+    "seed": [
+     303,
+     521
+    ],
+    "label": "",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     342,
+     512
+    ],
+    "label": "",
+    "kind": "hall"
+   },
+   {
+    "seed": [
+     403,
+     505
+    ],
+    "label": "",
+    "kind": "shaft"
+   },
+   {
+    "seed": [
+     403,
+     516
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     290,
+     575
+    ],
+    "label": "13",
+    "kind": "hall"
+   },
+   {
+    "seed": [
+     625,
+     524
+    ],
+    "label": "12",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     540,
+     548
+    ],
+    "label": "",
+    "kind": "corridor"
+   },
+   {
+    "seed": [
+     505,
+     570
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     495,
+     594
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     566,
+     612
+    ],
+    "label": "",
+    "kind": "closet"
+   },
+   {
+    "seed": [
+     605,
+     588
+    ],
+    "label": "",
+    "kind": "hall"
+   },
+   {
+    "seed": [
+     605,
+     611
+    ],
+    "label": "",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     605,
+     632
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     658,
+     596
+    ],
+    "label": "",
+    "kind": "shaft"
+   },
+   {
+    "seed": [
+     658,
+     624
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     651,
+     563
+    ],
+    "label": "",
+    "kind": "toilet"
+   },
+   {
+    "seed": [
+     693,
+     560
+    ],
+    "label": "",
+    "kind": "toilet"
+   },
+   {
+    "seed": [
+     693,
+     570
+    ],
+    "label": "",
+    "kind": "toilet"
+   },
+   {
+    "seed": [
+     650,
+     583
+    ],
+    "label": "",
+    "kind": "closet"
+   },
+   {
+    "seed": [
+     685,
+     583
+    ],
+    "label": "",
+    "kind": "closet"
+   },
+   {
+    "seed": [
+     693,
+     533
+    ],
+    "label": "",
+    "kind": "toilet"
+   },
+   {
+    "seed": [
+     756,
+     464
+    ],
+    "label": "11",
+    "kind": "corridor"
+   },
+   {
+    "seed": [
+     704,
+     353
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     704,
+     371
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     706,
+     398
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     705,
+     426
+    ],
+    "label": "",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     705,
+     442
+    ],
+    "label": "",
+    "kind": "lift"
+   },
+   {
+    "seed": [
+     695,
+     464
+    ],
+    "label": "",
+    "kind": "hall"
+   },
+   {
+    "seed": [
+     708,
+     495
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     706,
+     519
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     812,
+     420
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     878,
+     434
+    ],
+    "label": "",
+    "kind": "room"
+   },
+   {
+    "seed": [
+     868,
+     470
+    ],
+    "label": "",
+    "kind": "closet"
+   },
+   {
+    "seed": [
+     810,
+     462
+    ],
+    "label": "",
+    "kind": "toilet"
+   },
+   {
+    "seed": [
+     804,
+     498
+    ],
+    "label": "",
+    "kind": "stair"
+   },
+   {
+    "seed": [
+     804,
+     524
+    ],
+    "label": "",
+    "kind": "hall"
+   },
+   {
+    "seed": [
+     846,
+     496
+    ],
+    "label": "",
+    "kind": "room"
+   }
+  ],
+  "printedAreas": false,
+  "wallColor": "dark gray",
+  "wallStyle": "solid-black",
+  "glare": false,
+  "notes": "Clean digital architectural floor plan of an irregularly shaped library building with pastel color-coded zones, two skybridges spanning a central open atrium void, and circled zone numbers keyed to a bilingual legend."
+ }
+}

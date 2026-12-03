@@ -1,5 +1,5 @@
 // Проверка собранного приложения для Windows (Electron):
-// ничего не собирает, запускает готовый dist-desktop/win-unpacked/Ognetushiteli.exe
+// ничего не собирает, запускает готовый dist-desktop/win-unpacked/flan.exe
 // из рабочей папки tools/native.js и проверяет по протоколу DevTools:
 //   - приложение загружается, версия совпадает с package.json;
 //   - firecalcDesktop.saveFile, openFile и print доступны как функции;
@@ -27,7 +27,7 @@ const WIN = process.platform === 'win32';
 const BUILD = process.env.FIRECALC_BUILD_DIR ||
   (WIN ? path.join(process.env.LOCALAPPDATA || os.homedir(), 'firecalc-build') : path.join(os.homedir(), '.cache', 'firecalc-build'));
 const WORK = path.join(BUILD, 'work', 'native');
-const EXE = path.join(WORK, 'dist-desktop', 'win-unpacked', 'Ognetushiteli.exe');
+const EXE = path.join(WORK, 'dist-desktop', 'win-unpacked', 'flan.exe');
 const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
 
 const sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
@@ -68,8 +68,8 @@ function httpGet(url, ms) {
 }
 
 function appRunning() {
-  const r = spawnSync('tasklist', ['/FI', 'IMAGENAME eq Ognetushiteli.exe', '/FO', 'CSV', '/NH'], { encoding: 'utf8', timeout: 15000 });
-  return /Ognetushiteli\.exe/i.test(r.stdout || '');
+  const r = spawnSync('tasklist', ['/FI', 'IMAGENAME eq flan.exe', '/FO', 'CSV', '/NH'], { encoding: 'utf8', timeout: 15000 });
+  return /flan\.exe/i.test(r.stdout || '');
 }
 
 let failed = 0;
@@ -328,7 +328,7 @@ async function runAsNodeBlocked(portableDir) {
     process.exit(1);
   }
   if (appRunning()) {
-    console.error('Приложение Ognetushiteli.exe уже запущено: закройте его (или завершите процесс) и повторите проверку.');
+    console.error('Приложение flan.exe уже запущено: закройте его (или завершите процесс) и повторите проверку.');
     process.exit(1);
   }
   const watchdog = setTimeout(function () {
