@@ -24,7 +24,32 @@
   <script>
   (async function () {
     'use strict';
-    const KEYS = ['firecalc.store.v2.uitest', 'firecalc.state.v1.uitest'];
+    const KEYS = [
+      'firecalc.store.v2.uitest', 'firecalc.state.v1.uitest',
+      'firecalc.store.v2.uitest.migrated', 'firecalc.state.v1.uitest.migrated',
+      'firecalc.store.v2.uitest.bad', 'firecalc.state.v1.uitest.bad'
+    ];
+    function deleteDb(name) {
+      return new Promise(resolve => {
+        if (!window.indexedDB) { resolve(); return; }
+        const req = window.indexedDB.deleteDatabase(name);
+        req.onsuccess = req.onerror = req.onblocked = () => resolve();
+      });
+    }
+    function readIdbObjects(name) {
+      return new Promise((resolve, reject) => {
+        const req = window.indexedDB.open(name);
+        req.onsuccess = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains('objects')) { db.close(); resolve([]); return; }
+          const tx = db.transaction('objects', 'readonly');
+          const all = tx.objectStore('objects').getAll();
+          tx.oncomplete = () => { db.close(); resolve(all.result || []); };
+          tx.onerror = () => { db.close(); reject(tx.error); };
+        };
+        req.onerror = () => reject(req.error);
+      });
+    }
     const frame = document.getElementById('frame');
     const report = document.getElementById('report');
     let passed = 0, failed = 0;
@@ -84,6 +109,7 @@
 
     try {
       KEYS.forEach(k => window.localStorage.removeItem(k));
+      await deleteDb('firecalc.uitest');
       await open();
 
       // --- запуск ---
@@ -190,7 +216,9 @@
       // --- сохранение ---
       await open();
       eq('после перезагрузки объект на месте', [title(), floors().length, bar()], ['Тестовый объект', 2, '6 × ОП-5, 2 × ОУ-3']);
-      ok('данные записаны в хранилище браузера', (window.localStorage.getItem(KEYS[0]) || '').includes('Тестовый объект'));
+      const savedInIdb = await readIdbObjects('firecalc.uitest');
+      ok('данные записаны в хранилище браузера (IndexedDB), ключ localStorage отсутствует',
+        savedInIdb.some(o => o && o.building && o.building.name === 'Тестовый объект') && window.localStorage.getItem(KEYS[0]) === null);
 
       // --- удаление с отменой ---
       await click(room(0, 0).querySelector('[data-test=del-room]'));
@@ -517,6 +545,175 @@
       await click(q('[data-test=bp-close]'));
       eq('закрытие без замены ничего не меняет', [floors().length, rooms(floors()[0]).length], [2, 16]);
 
+      // --- файл объекта (.flan), резервная копия и проверка ошибок ---
+      async function captureDownload(trigger) {
+        const win = W();
+        const origCreate = win.URL.createObjectURL;
+        const origClick = win.HTMLAnchorElement.prototype.click;
+        let capturedBlob = null, capturedName = '';
+        win.URL.createObjectURL = function (b) { capturedBlob = b; return origCreate.call(this, b); };
+        win.HTMLAnchorElement.prototype.click = function () { capturedName = this.download || ''; };
+        try {
+          await trigger();
+          for (let i = 0; i < 60 && !capturedName; i++) await sleep(30);
+        } finally {
+          win.URL.createObjectURL = origCreate;
+          win.HTMLAnchorElement.prototype.click = origClick;
+        }
+        const content = capturedBlob ? await capturedBlob.text() : '';
+        return { name: capturedName, text: content };
+      }
+      async function feedFlanFile(name, content) {
+        const win = W();
+        const input = q('[data-test=file-input]');
+        const dt = new win.DataTransfer();
+        dt.items.add(new win.File([content], name, { type: 'application/json' }));
+        input.files = dt.files;
+        input.dispatchEvent(new win.Event('change', { bubbles: true }));
+        await sleep(250);
+      }
+
+      const countBeforeFile = objectsCount();
+      const objDl = await captureDownload(() => click(q('[data-test=save-file]')));
+      ok('файл объекта: имя вида <название>-ДД.ММ.ГГГГ.flan', /^Школа № 1-\d\d\.\d\d\.\d{4}\.flan$/.test(objDl.name), objDl.name);
+      const objFileJson = JSON.parse(objDl.text || '{}');
+      ok('файл объекта: формат flan-object, версия 1, один объект и картинка плана',
+        objFileJson.format === 'flan-object' && objFileJson.version === 1 && Array.isArray(objFileJson.objects) &&
+        objFileJson.objects.length === 1 && Object.keys(objFileJson.images || {}).length >= 1);
+      ok('после сохранения файла показано уведомление', toast().includes('Файл сохранён'), toast());
+
+      await feedFlanFile(objDl.name, objDl.text);
+      ok('файл объекта открывается: уведомление и добавление без перезаписи',
+        toast().includes('Объект открыт из файла') && objectsCount() === countBeforeFile + 1, [toast(), objectsCount()]);
+      eq('открытый из файла объект содержит те же этажи и помещения', [title(), floors().length, rooms(floors()[0]).length], ['Школа № 1', 2, 16]);
+      for (let i = 0; i < 60 && !q('.plan__bg'); i++) await sleep(50);
+      ok('открытый из файла объект показывает картинку плана из переназначенного ключа', !!q('.plan__bg'));
+
+      // резервная копия и восстановление
+      await click(q('[data-test=objects]'));
+      await sleep(80);
+      ok('в списке объектов есть «Открыть файл», «Сохранить резервную копию» и «Восстановить из копии»',
+        !!q('[data-test=open-file]') && !!q('[data-test=backup-save]') && !!q('[data-test=backup-open]'));
+      if (W().navigator.storage && typeof W().navigator.storage.estimate === 'function') {
+        ok('в сведениях о данных показан объём занятого места', text(q('.menu__note')).includes('Занято:'), text(q('.menu__note')));
+      }
+      const countBeforeBackup = objectsCount();
+      const bakDl = await captureDownload(() => click(q('[data-test=backup-save]')));
+      ok('резервная копия: имя вида flan-копия-ДД.ММ.ГГГГ.flan', /^flan-копия-\d\d\.\d\d\.\d{4}\.flan$/.test(bakDl.name), bakDl.name);
+      const bakJson = JSON.parse(bakDl.text || '{}');
+      ok('резервная копия: формат flan-backup и все объекты', bakJson.format === 'flan-backup' && Array.isArray(bakJson.objects) && bakJson.objects.length === countBeforeBackup);
+
+      await feedFlanFile(bakDl.name, bakDl.text);
+      ok('восстановление из копии добавляет все объекты без удаления существующих',
+        toast().includes('Добавлено объектов: ' + countBeforeBackup) && objectsCount() === countBeforeBackup * 2, [toast(), objectsCount()]);
+
+      // некорректные файлы отклоняются без изменения состояния
+      const countStable = objectsCount();
+      await feedFlanFile('other.json', '{"hello":1}');
+      ok('чужой JSON отклоняется с нужным сообщением', toast().includes('Файл не открыт: это не файл объекта flan.') && objectsCount() === countStable, toast());
+      await feedFlanFile('future.flan', JSON.stringify({ format: 'flan-object', version: 99, objects: [{ building: { name: 'Будущий' }, floors: [] }] }));
+      ok('файл более новой версии отклоняется с нужным сообщением', toast().includes('Файл не открыт: он повреждён или сохранён более новой версией приложения.') && objectsCount() === countStable, toast());
+
+      // --- перенос из заполненного localStorage в IndexedDB и сохранение комнаты ---
+      const MIG_NS = 'uitest_mig';
+      const MIG_KEY = 'firecalc.store.v2.' + MIG_NS;
+      function clearMigKeys() {
+        const prefixes = [MIG_KEY, 'firecalc.state.v1.' + MIG_NS];
+        const toDel = [];
+        for (let i = 0; i < window.localStorage.length; i++) {
+          const k = window.localStorage.key(i);
+          if (k && prefixes.some(p => k === p || k.indexOf(p + '.') === 0)) toDel.push(k);
+        }
+        toDel.forEach(k => window.localStorage.removeItem(k));
+      }
+      frame.src = 'about:blank';
+      await sleep(50);
+      clearMigKeys();
+      await deleteDb('firecalc.' + MIG_NS);
+      const migPayload = JSON.stringify({
+        version: 2,
+        currentId: 'mig1',
+        objects: [{
+          id: 'mig1',
+          futureObj: 'ok',
+          building: { name: 'Перенесённый объект', kind: 'public', futureBuilding: 'ok' },
+          floors: [{
+            name: '1 этаж',
+            futureFloor: 'ok',
+            plan: { open: false, futurePlan: 'ok' },
+            rooms: [{ id: 'mr1', name: 'Холл', purpose: 'corridor', area: 120, count: 1, category: 'PUB', classes: ['A'], futureRoom: 'ok' }]
+          }]
+        }],
+        options: { rounding: 'proportional' },
+        ui: { steps: false, step: 0.75 }
+      });
+      window.localStorage.setItem(MIG_KEY, migPayload);
+      async function openMig() {
+        await sleep(450);
+        await load('../index.html?ns=' + MIG_NS);
+        for (let i = 0; i < 200 && !q('.brand__name'); i++) await sleep(20);
+        await sleep(60);
+      }
+      await openMig();
+      eq('объект из localStorage перенесён и открыт', [title(), rooms(floors()[0]).length], ['Перенесённый объект', 1]);
+      ok('после переноса исходный ключ localStorage переименован в .migrated',
+        window.localStorage.getItem(MIG_KEY) === null && window.localStorage.getItem(MIG_KEY + '.migrated') === migPayload);
+      const migIdb = await readIdbObjects('firecalc.' + MIG_NS);
+      ok('перенесённый объект записан в IndexedDB', migIdb.some(o => o && o.building && o.building.name === 'Перенесённый объект'));
+
+      // добавляем помещение, перезагружаем и проверяем сохранение в IndexedDB
+      await click(floors()[0].querySelector('[data-test=quick]'));
+      await setValue(room(0, 1).querySelector('.f-area input'), '85');
+      await openMig();
+      eq('добавленное помещение сохраняется в IndexedDB после перезагрузки',
+        [rooms(floors()[0]).length, room(0, 1).querySelector('.f-area input').value], [2, '85']);
+      ok('после сохранения нового помещения ключ localStorage остаётся отсутствующим',
+        window.localStorage.getItem(MIG_KEY) === null && !!window.localStorage.getItem(MIG_KEY + '.migrated'));
+      const migAfterReload = (await readIdbObjects('firecalc.' + MIG_NS)).find(o => o && o.id === 'mig1');
+      ok('неизвестные поля собственных данных сохраняются после миграции и перезагрузки из IndexedDB',
+        !!migAfterReload &&
+        migAfterReload.futureObj === 'ok' &&
+        migAfterReload.building && migAfterReload.building.futureBuilding === 'ok' &&
+        migAfterReload.floors && migAfterReload.floors[0] &&
+        migAfterReload.floors[0].futureFloor === 'ok' &&
+        migAfterReload.floors[0].plan && migAfterReload.floors[0].plan.futurePlan === 'ok' &&
+        migAfterReload.floors[0].rooms && migAfterReload.floors[0].rooms[0] &&
+        migAfterReload.floors[0].rooms[0].futureRoom === 'ok');
+
+      // имитируем резервный сеанс в localStorage при уже непустой IndexedDB
+      const fallbackPayload = JSON.stringify({
+        version: 2,
+        currentId: 'mig2',
+        objects: [{
+          id: 'mig2',
+          building: { name: 'Из резервного режима', kind: 'public' },
+          floors: [{ name: '1 этаж', rooms: [{ id: 'mr2', name: 'Офис', purpose: 'office', area: 60, count: 1, category: 'PUB', classes: ['A'] }] }]
+        }],
+        options: { rounding: 'block' },
+        ui: { steps: false, step: 0.75 }
+      });
+      window.localStorage.setItem(MIG_KEY, fallbackPayload);
+      await openMig();
+      eq('данные резервного сеанса localStorage объединены с IndexedDB', [title(), objectsCount()], ['Из резервного режима', 2]);
+      const mergedIdb = await readIdbObjects('firecalc.' + MIG_NS);
+      ok('после объединения в IndexedDB есть и старый, и новый объекты',
+        mergedIdb.some(o => o && o.id === 'mig1') && mergedIdb.some(o => o && o.id === 'mig2'));
+      const stampedKeys = [];
+      for (let i = 0; i < window.localStorage.length; i++) {
+        const k = window.localStorage.key(i);
+        if (k && k.indexOf(MIG_KEY + '.migrated.') === 0) stampedKeys.push(k);
+      }
+      ok('прежняя копия .migrated сохранена, новая записана под именем с датой и временем',
+        window.localStorage.getItem(MIG_KEY) === null &&
+        window.localStorage.getItem(MIG_KEY + '.migrated') === migPayload &&
+        stampedKeys.length === 1 && window.localStorage.getItem(stampedKeys[0]) === fallbackPayload,
+        JSON.stringify(stampedKeys));
+
+      frame.src = 'about:blank';
+      await sleep(50);
+      clearMigKeys();
+      await deleteDb('firecalc.' + MIG_NS);
+
       // --- телефон ---
       frame.style.width = '390px';
       await open('&demo=business');
@@ -536,7 +733,18 @@
       log(false, 'проверка прервана ошибкой', e && e.stack ? e.stack : String(e));
     }
 
+    frame.src = 'about:blank';
+    await sleep(50);
     KEYS.forEach(k => window.localStorage.removeItem(k));
+    const migCleanupPrefixes = ['firecalc.store.v2.uitest_mig', 'firecalc.state.v1.uitest_mig'];
+    const staleMig = [];
+    for (let i = 0; i < window.localStorage.length; i++) {
+      const k = window.localStorage.key(i);
+      if (k && migCleanupPrefixes.some(p => k === p || k.indexOf(p + '.') === 0)) staleMig.push(k);
+    }
+    staleMig.forEach(k => window.localStorage.removeItem(k));
+    await deleteDb('firecalc.uitest');
+    await deleteDb('firecalc.uitest_mig');
     const summary = 'RESULT: пройдено ' + passed + ', не пройдено ' + failed;
     document.getElementById('summary').textContent = summary;
     document.getElementById('summary').className = failed ? 'fail' : 'pass';
