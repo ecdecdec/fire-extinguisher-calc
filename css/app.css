@@ -133,7 +133,6 @@ input:focus-visible, select:focus-visible, button:focus-visible, summary:focus-v
 /* ---------- шапка и список объектов ---------- */
 .top { position: sticky; top: 0; z-index: 30; background: var(--bg); border-bottom: 1px solid var(--hair); }
 .top__in { display: flex; align-items: center; gap: 8px; height: var(--top); padding: 0 32px; }
-.brand__name { font-size: 16px; line-height: 20px; font-weight: 500; white-space: nowrap; }
 .tabs { display: none; }
 .short { display: none; }
 

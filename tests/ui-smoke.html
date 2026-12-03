@@ -93,7 +93,7 @@
     async function open(query) {
       await sleep(450); // дать сохраниться предыдущим правкам
       await load('../index.html?ns=uitest' + (query || ''));
-      for (let i = 0; i < 200 && !q('.brand__name'); i++) await sleep(20);
+      for (let i = 0; i < 200 && !q('[data-test=objects]'); i++) await sleep(20);
       await sleep(60);
     }
     async function click(el) { el.click(); await sleep(50); }

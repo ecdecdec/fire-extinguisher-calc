@@ -84,18 +84,8 @@ self.onmessage = function (e) {
 
   loadAiModelOnce().then(function (model) {
     try {
-      // зелёные пути эвакуации убираются перед сетью (см. stripRouteInk в vision.js)
-      const nnIn = self.FireVision.stripRouteInk(rgba, d.w, d.h);
-      const seg = self.FireNN.run(model, nnIn, d.w, d.h);
-      const aiOpts = Object.assign({}, opts, {
-        seg: {
-          labels: seg.labels,
-          w: seg.w,
-          h: seg.h,
-          model: { version: model.version || null, binSha256: model.binSha256 || null }
-        }
-      });
-      const out = self.FireVision.findRooms(nnIn, d.w, d.h, aiOpts);
+      // зелёные пути, увеличение маленького снимка и сеть: FireVision.findRoomsAi
+      const out = self.FireVision.findRoomsAi(self.FireNN, model, rgba, d.w, d.h, opts);
       self.postMessage({ id: d.id, ok: true, out: out });
     } catch (err) {
       runFallback(d, rgba, opts, String(err && err.message ? err.message : err));
