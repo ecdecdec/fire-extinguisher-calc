@@ -4,6 +4,12 @@
 
 ## [Не выпущено]
 
+## [1.1.1] - 03.12.2026
+
+### Исправлено
+- Распознавание маленьких снимков (скриншоты планов меньше 900 точек): перед сетью снимок увеличивается вдвое, сеть получает 768 точек; перегородки толщиной в точку больше не пропадают, соседние помещения реже сливаются.
+- Цветные планы: коридор и помещения с разной заливкой без линии между ними делятся по границе цвета.
+
 ## [1.1.0] - 03.12.2026
 
 ### Добавлено
@@ -56,7 +62,8 @@
 - Работа без сети: приложение устанавливается как PWA и сохраняет все файлы на устройстве.
 - Приложения: APK для Android 7 и новее (Capacitor), установщик и переносной EXE для Windows 10 и 11 (Electron).
 
-[Не выпущено]: https://github.com/ecdecdec/fire-extinguisher-calc/compare/v1.1.0...HEAD
+[Не выпущено]: https://github.com/ecdecdec/fire-extinguisher-calc/compare/v1.1.1...HEAD
+[1.1.1]: https://github.com/ecdecdec/fire-extinguisher-calc/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/ecdecdec/fire-extinguisher-calc/compare/v1.0.1...v1.1.0
 [1.0.1]: https://github.com/ecdecdec/fire-extinguisher-calc/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/ecdecdec/fire-extinguisher-calc/releases/tag/v1.0.0
