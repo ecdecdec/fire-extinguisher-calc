@@ -26,13 +26,24 @@ async function run(browser, base, host, mode) {
   say(mode + ': вкладка');
   const t = await C.tab(browser, 'about:blank');
   try {
-    const foreign = [], errors = [];
+    const foreign = [], errors = [], csp = [];
     await t.send('Network.enable');
+    await t.send('Log.enable');
+    await t.send('Page.addScriptToEvaluateOnNewDocument', {
+      source: "window.addEventListener('securitypolicyviolation', function (e) { console.error('[CSP] ' + e.effectiveDirective + ': ' + (e.blockedURI || 'inline')); }, true);"
+    });
     await t.send('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: false, flatten: true }, 5000).catch(function () {});
     t.on('Network.requestWillBeSent', function (p) {
       if (!/^(data|blob|about):/.test(p.request.url) && new URL(p.request.url).host !== host) foreign.push(p.request.url);
     });
     t.on('Runtime.exceptionThrown', function (p) { errors.push(p.exceptionDetails.exception ? p.exceptionDetails.exception.description : p.exceptionDetails.text); });
+    t.on('Log.entryAdded', function (p) {
+      if (p.entry && (p.entry.source === 'security' || /Content Security Policy|Refused to /i.test(p.entry.text || ''))) csp.push(p.entry.text);
+    });
+    t.on('Runtime.consoleAPICalled', function (p) {
+      const txt = (p.args || []).map(function (a) { return a.value !== undefined ? String(a.value) : (a.description || ''); }).join(' ');
+      if (/^\[CSP\]|Content Security Policy|Refused to /i.test(txt)) csp.push(txt);
+    });
     const t0 = Date.now();
     say(mode + ': загрузка страницы');
     await t.goto(base + 'tests/ocr-browser.html' + (mode === 'worker' ? '?mode=worker' : ''));
@@ -44,6 +55,7 @@ async function run(browser, base, host, mode) {
     console.log('  ' + mode + ': ' + wall + ' мс, ядро ' + (r.info && r.info.core) + ', прочитано ' + r.read + '/' + r.rooms + ' (верно ' + r.okRead + '), масштаб ' + (r.scaleErrPct !== null && r.scaleErrPct !== undefined ? r.scaleErrPct.toFixed(2) + ' %' : 'нет') + ', чтение ' + r.ms + ' мс');
     ok(mode + ': чтение выполнено', res.ok === true, (res.error || '') + ' ' + errors.join(' | '));
     ok(mode + ': запросов на чужие адреса нет', foreign.length === 0, foreign.slice(0, 3).join(' '));
+    ok(mode + ': нарушений CSP нет', csp.length === 0, csp.slice(0, 3).join(' | '));
     ok(mode + ': ядро запустилось', !!(r.info && r.info.core), '');
     ok(mode + ': масштаб в пределах 2 %', r.scaleErrPct !== null && r.scaleErrPct !== undefined && Math.abs(r.scaleErrPct) <= 2, String(r.scaleErrPct));
     ok(mode + ': уложились в 60 с', wall < 60000, wall + ' мс');
