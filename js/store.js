@@ -394,11 +394,13 @@
           ? { store: defaultStore, key: item[0], value: item[1] }
           : { store: item[0], key: item[1], value: item[2] };
       }
-      return {
+      const out = {
         store: defaultStore || item.store,
         key: item.key,
         value: item.value
       };
+      if (item.del) out.del = true;
+      return out;
     });
   }
 
@@ -523,7 +525,8 @@
           tx = db.transaction(storeNames.length === 1 ? storeNames[0] : storeNames, 'readwrite');
           for (let i = 0; i < items.length; i++) {
             const it = items[i];
-            const req = tx.objectStore(it.store).put(it.value, it.key);
+            const os = tx.objectStore(it.store);
+            const req = it.del ? os.delete(it.key) : os.put(it.value, it.key);
             if (req) {
               req.onerror = function () { if (!reqError) reqError = req.error; };
             }
@@ -666,16 +669,17 @@
             storeOf(it.store);
             const err = typeof cfg.failPut === 'function' ? cfg.failPut(it.store, it.key, it.value) : maybeError(cfg.failPut);
             if (err) throw (err instanceof Error ? err : new Error(String(err)));
-            staged.push({ store: it.store, key: it.key, value: cloneValue(it.value) });
+            staged.push({ store: it.store, key: it.key, value: cloneValue(it.value), del: !!it.del });
           }
           for (let i = 0; i < staged.length; i++) {
             const st = staged[i];
-            storeOf(st.store)[st.key] = st.value;
+            if (st.del) delete storeOf(st.store)[st.key];
+            else storeOf(st.store)[st.key] = st.value;
           }
           log.push({
             op: 'putMany',
             stores: batchStoreNames(staged),
-            entries: staged.map(function (st) { return { store: st.store, key: st.key }; })
+            entries: staged.map(function (st) { var e = { store: st.store, key: st.key }; if (st.del) e.del = true; return e; })
           });
         });
       },
@@ -1109,7 +1113,7 @@
         return backend.putMany(entries);
       }
       return Promise.all(entries.map(function (e) {
-        return backend.put(e.store, e.key, e.value);
+        return e.del ? backend.delete(e.store, e.key) : backend.put(e.store, e.key, e.value);
       }));
     }
 
@@ -1354,28 +1358,20 @@
         return Promise.resolve({ written: 0, deleted: 0, metaWritten: false });
       }
 
-      const ops = [];
+      const batch = [];
       for (let i = 0; i < toPut.length; i++) {
-        (function (entry) {
-          ops.push(backend.put('objects', entry.id, JSON.parse(entry.json)).then(function () {
-            savedObjects[entry.id] = entry.json;
-          }));
-        }(toPut[i]));
+        batch.push({ store: 'objects', key: toPut[i].id, value: JSON.parse(toPut[i].json) });
       }
       for (let i = 0; i < toDelete.length; i++) {
-        (function (id) {
-          ops.push(backend.delete('objects', id).then(function () {
-            delete savedObjects[id];
-          }));
-        }(toDelete[i]));
+        batch.push({ store: 'objects', key: toDelete[i], del: true });
       }
-      if (metaDirty) {
-        ops.push(backend.put('meta', META_KEY, JSON.parse(snap.metaJson)).then(function () {
-          savedMeta = snap.metaJson;
-        }));
-      }
+      if (metaDirty) batch.push({ store: 'meta', key: META_KEY, value: JSON.parse(snap.metaJson) });
 
-      return Promise.all(ops).then(function () {
+      // Всё одной транзакцией: либо записано всё, либо ничего.
+      return writeBatch(batch).then(function () {
+        for (let i = 0; i < toPut.length; i++) savedObjects[toPut[i].id] = toPut[i].json;
+        for (let i = 0; i < toDelete.length; i++) delete savedObjects[toDelete[i]];
+        if (metaDirty) savedMeta = snap.metaJson;
         onError('');
         return { written: toPut.length, deleted: toDelete.length, metaWritten: metaDirty };
       }, function (err) {
@@ -1432,7 +1428,15 @@
       pendingGetter = null;
       if (!fn) return Promise.resolve({ written: 0, deleted: 0, metaWritten: false });
       if (!getState && !hadTimer) return Promise.resolve({ written: 0, deleted: 0, metaWritten: false });
-      return save(fn());
+      if (mode !== 'idb' || !backend) return saveLocalStorage(fn());
+      // Транзакция стартует сразу, даже если прошлое сохранение ещё идёт:
+      // IndexedDB сама упорядочивает записи. Отложенный старый снимок отбрасывается.
+      queuedSnapshot = null;
+      const p = executeIdbSnapshot(snapshotOf(fn()));
+      inFlight = p;
+      const clear = function () { if (inFlight === p) inFlight = null; };
+      p.then(clear, clear);
+      return p;
     }
 
     function hasPending() { return !!saveTimer; }
