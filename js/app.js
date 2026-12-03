@@ -1029,8 +1029,14 @@
       // и открытые планы, bpImages) не трогаются: план, применённый во время очистки, не теряется.
       cleanImages: function () {
         const self = this;
-        store.imageKeys().then(function (keys) {
+        // Сначала ссылки из всех объектов IndexedDB (другая вкладка могла добавить свои);
+        // после сбоя чтения или восстановления из .bad очистка не выполняется.
+        store.storedImageKeys().then(function (stored) {
+          return store.imageKeys().then(function (keys) { return { keys: keys, stored: stored }; });
+        }).then(function (r) {
+          const keys = r.keys;
           const used = {};
+          r.stored.forEach(function (k) { used[k] = true; });
           self.objects.forEach(function (o) { o.floors.forEach(function (f) { if (f.blueprint && f.blueprint.img) used[f.blueprint.img] = true; }); });
           Object.keys(self.bpImages).forEach(function (k) { used[k] = true; });
           keys.forEach(function (k) { if (!used[k]) store.deleteImage(k).catch(function () { /* удалится в следующий раз */ }); });
