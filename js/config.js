@@ -8,6 +8,6 @@
  */
 window.FIRECALC_CONFIG = {
   version: '1.1.1',
-  build: 'ef5506bb21',
+  build: 'c57ff45e7e',
   publicUrl: ''
 };
