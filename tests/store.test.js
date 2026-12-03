@@ -1,0 +1,552 @@
+// Тесты хранилища (IndexedDB, миграция из localStorage, запись изменённых объектов,
+// откат на localStorage) и формата файлов .flan (объект и резервная копия).
+// Запуск: node --test tests/store.test.js
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const Store = require('../js/store.js');
+const Presets = require('../js/presets.js');
+
+function fakeStorage(initial) {
+  const map = Object.assign(Object.create(null), initial || {});
+  return {
+    data: map,
+    getItem: function (k) { return Object.prototype.hasOwnProperty.call(map, k) ? map[k] : null; },
+    setItem: function (k, v) { map[k] = String(v); },
+    removeItem: function (k) { delete map[k]; }
+  };
+}
+
+function sampleObject(id, name, area, imgKey) {
+  const obj = Store.adoptObject({
+    id: id,
+    building: { name: name, address: 'г. Астана, ул. Тестовая, 1', kind: 'public', bin: '123456789012' },
+    floors: [
+      {
+        name: '1 этаж',
+        installedOP: 2,
+        installedOU: 1,
+        rooms: [
+          { id: 'r1', name: 'Кабинет', purpose: 'office', area: area || 120, count: 1, category: 'PUB', classes: ['A', 'E'], length: 12, width: 10 },
+          { id: 'r2', name: 'Серверная', purpose: 'server', area: 20, count: 1, category: 'PUB', classes: ['A', 'E'], sensitive: true }
+        ],
+        plan: {
+          open: true,
+          view: 'fact',
+          color: true,
+          pos: { 'r1:0': [1, 2] },
+          ext: [{ k: 'r1:0', u: 0.25, v: 0.75, t: 'op', code: 'ОП-5' }]
+        },
+        blueprint: imgKey ? {
+          img: imgKey,
+          w: 800,
+          h: 600,
+          scale: 20,
+          rooms: [{ id: 1, poly: [[0, 0], [100, 0], [100, 100], [0, 100]], bbox: [0, 0, 100, 100], lx: 50, ly: 50 }]
+        } : null
+      }
+    ]
+  });
+  return obj;
+}
+
+const PNG_1X1 = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+const JPG_TINY = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0a';
+
+test('обновление базы с версии 0 и с версии 1 сохраняет картинки в img', async () => {
+  const b0 = Store.memoryBackend({ version: 0 });
+  await b0.open();
+  assert.equal(b0.getVersion(), 2);
+  assert.deepEqual(Object.keys(b0.data).sort(), ['img', 'meta', 'objects']);
+
+  // База версии 1: есть только хранилище img с картинкой плана.
+  const b1 = Store.memoryBackend({
+    version: 1,
+    stores: { img: { img_old: PNG_1X1 } }
+  });
+  await b1.open();
+  assert.equal(b1.getVersion(), 2);
+  assert.deepEqual(Object.keys(b1.data).sort(), ['img', 'meta', 'objects']);
+  assert.equal(await b1.get('img', 'img_old'), PNG_1X1);
+});
+
+test('миграция из localStorage v2 переносит объекты и переименовывает ключ в .migrated', async () => {
+  const o1 = sampleObject('o_first', 'Школа № 1', 300);
+  const o2 = sampleObject('o_second', 'Больница № 2', 500);
+  const raw = JSON.stringify({
+    version: 2,
+    currentId: 'o_second',
+    objects: [o1, o2],
+    options: { rounding: 'block', poolSmallRooms: true },
+    ui: { steps: true, step: 0.8 }
+  });
+  const ls = fakeStorage({ 'firecalc.store.v2': raw });
+  const backend = Store.memoryBackend();
+  const store = Store.createStore({ backend: backend, storage: ls });
+
+  const loaded = await store.load();
+  assert.equal(loaded.migrated, true);
+  assert.equal(loaded.fallback, false);
+  assert.equal(loaded.objects.length, 2);
+  assert.deepEqual(loaded.objects.map(o => o.building.name), ['Школа № 1', 'Больница № 2']);
+  assert.equal(loaded.currentId, 'o_second');
+  assert.equal(loaded.options.rounding, 'block');
+  assert.equal(loaded.ui.step, 0.8);
+
+  // Старый ключ переименован в .migrated, исходные данные сохранены.
+  assert.equal(ls.getItem('firecalc.store.v2'), null);
+  assert.equal(ls.getItem('firecalc.store.v2.migrated'), raw);
+
+  // Повторное сохранение не пишет в localStorage.
+  loaded.objects[0].building.name = 'Школа № 1 (обновлено)';
+  await store.save({ objects: loaded.objects, currentId: loaded.currentId, options: loaded.options, ui: loaded.ui });
+  assert.equal(ls.getItem('firecalc.store.v2'), null);
+
+  // Повторная загрузка читает из IndexedDB с сохранением порядка объектов.
+  const store2 = Store.createStore({ backend: backend, storage: ls });
+  const reloaded = await store2.load();
+  assert.equal(reloaded.migrated, false);
+  assert.deepEqual(reloaded.objects.map(o => o.building.name), ['Школа № 1 (обновлено)', 'Больница № 2']);
+  assert.equal(reloaded.currentId, 'o_second');
+});
+
+test('миграция из старого localStorage v1 (один объект)', async () => {
+  const legacyV1 = {
+    building: { name: 'Старый склад', kind: 'warehouse' },
+    floors: [{ name: '1 этаж', rooms: [{ name: 'Склад', purpose: 'store_solid', area: 400, count: 1 }] }],
+    options: { floorMinAll: false }
+  };
+  const raw = JSON.stringify(legacyV1);
+  const ls = fakeStorage({ 'firecalc.state.v1': raw });
+  const backend = Store.memoryBackend();
+  const store = Store.createStore({ backend: backend, storage: ls });
+
+  const loaded = await store.load();
+  assert.equal(loaded.migrated, true);
+  assert.equal(loaded.objects.length, 1);
+  assert.equal(loaded.objects[0].building.name, 'Старый склад');
+  assert.equal(loaded.objects[0].building.kind, 'warehouse');
+  assert.equal(loaded.options.floorMinAll, false);
+  assert.equal(ls.getItem('firecalc.state.v1'), null);
+  assert.equal(ls.getItem('firecalc.state.v1.migrated'), raw);
+});
+
+test('запись только изменённых объектов и удаление удалённого объекта', async () => {
+  const backend = Store.memoryBackend();
+  const ls = fakeStorage();
+  const store = Store.createStore({ backend: backend, storage: ls });
+  await store.load();
+
+  const o1 = sampleObject('o1', 'Объект 1', 100);
+  const o2 = sampleObject('o2', 'Объект 2', 200);
+  const o3 = sampleObject('o3', 'Объект 3', 300);
+  const state = { objects: [o1, o2, o3], currentId: 'o1', options: {}, ui: { steps: false, step: 0.75 } };
+
+  const r1 = await store.save(state);
+  assert.equal(r1.written, 3);
+  assert.equal(r1.deleted, 0);
+  assert.equal(r1.metaWritten, true);
+
+  // Повторное сохранение без изменений ничего не пишет.
+  backend.log.length = 0;
+  const r2 = await store.save(state);
+  assert.equal(r2.written, 0);
+  assert.equal(r2.deleted, 0);
+  assert.equal(r2.metaWritten, false);
+  assert.equal(backend.log.length, 0);
+
+  // Изменяем только один объект: записывается только он, остальные не трогаются.
+  o2.building.name = 'Объект 2 изменён';
+  backend.log.length = 0;
+  const r3 = await store.save(state);
+  assert.equal(r3.written, 1);
+  assert.equal(r3.deleted, 0);
+  assert.equal(r3.metaWritten, false);
+  assert.deepEqual(backend.log, [{ op: 'put', store: 'objects', key: 'o2' }]);
+
+  // Удаляем один объект: удаляется его запись и обновляется meta, остальные не переписываются.
+  state.objects = [o1, o2];
+  backend.log.length = 0;
+  const r4 = await store.save(state);
+  assert.equal(r4.written, 0);
+  assert.equal(r4.deleted, 1);
+  assert.equal(r4.metaWritten, true);
+  assert.deepEqual(
+    backend.log.filter(x => x.op === 'delete' || x.op === 'put'),
+    [{ op: 'delete', store: 'objects', key: 'o3' }, { op: 'put', store: 'meta', key: 'state' }]
+  );
+
+  // Перезагрузка подтверждает удаление.
+  const store2 = Store.createStore({ backend: backend, storage: ls });
+  const reloaded = await store2.load();
+  assert.deepEqual(reloaded.objects.map(o => o.id), ['o1', 'o2']);
+  assert.equal(reloaded.objects[1].building.name, 'Объект 2 изменён');
+});
+
+test('отложенное сохранение и немедленный сброс flush', async () => {
+  const backend = Store.memoryBackend();
+  const store = Store.createStore({ backend: backend, storage: fakeStorage(), debounceMs: 500 });
+  await store.load();
+
+  const state = { objects: [sampleObject('o1', 'Школа', 150)], currentId: 'o1', options: {}, ui: {} };
+  store.scheduleSave(() => state);
+  assert.equal(store.hasPending(), true);
+  assert.equal(Object.keys(backend.data.objects).length, 0);
+
+  await store.flush(() => state);
+  assert.equal(store.hasPending(), false);
+  assert.deepEqual(Object.keys(backend.data.objects), ['o1']);
+});
+
+test('ошибка записи выставляет сообщение об ошибке и повторяет запись после восстановления', async () => {
+  const backend = Store.memoryBackend();
+  const errors = [];
+  const store = Store.createStore({
+    backend: backend,
+    storage: fakeStorage(),
+    onError: function (msg) { errors.push(msg); }
+  });
+  await store.load();
+
+  const quotaErr = new Error('QuotaExceededError');
+  quotaErr.name = 'QuotaExceededError';
+  backend.setFailure('Put', quotaErr);
+
+  const state = { objects: [sampleObject('o1', 'Объект', 100)], currentId: 'o1', options: {}, ui: {} };
+  await assert.rejects(() => store.save(state), /QuotaExceededError/);
+  assert.equal(errors[errors.length - 1], Store.ERRORS.SAVE_FAILED);
+
+  // После освобождения места следующая запись проходит и снимает ошибку.
+  backend.setFailure('Put', null);
+  const res = await store.save(state);
+  assert.equal(res.written, 1);
+  assert.equal(errors[errors.length - 1], '');
+});
+
+test('откат на localStorage при отказе или отсутствии IndexedDB', async () => {
+  const existing = JSON.stringify({
+    version: 2,
+    currentId: 'o_ls',
+    objects: [sampleObject('o_ls', 'Из localStorage', 80)],
+    options: {},
+    ui: {}
+  });
+  const ls = fakeStorage({ 'firecalc.store.v2': existing });
+
+  // Вариант 1: бэкенд бросает ошибку при открытии.
+  const brokenBackend = Store.memoryBackend({ failOpen: new Error('SecurityError') });
+  const store1 = Store.createStore({ backend: brokenBackend, storage: ls });
+  const loaded1 = await store1.load();
+  assert.equal(store1.mode(), 'localStorage');
+  assert.equal(loaded1.fallback, true);
+  assert.equal(loaded1.fallbackNotice, Store.ERRORS.FALLBACK);
+  assert.equal(loaded1.objects[0].building.name, 'Из localStorage');
+
+  // Сохранение в режиме отката продолжает писать в localStorage.
+  loaded1.objects[0].building.name = 'Обновлено в localStorage';
+  await store1.save({ objects: loaded1.objects, currentId: loaded1.currentId, options: {}, ui: {} });
+  assert.ok(ls.getItem('firecalc.store.v2').includes('Обновлено в localStorage'));
+  assert.equal(ls.getItem('firecalc.store.v2.migrated'), null);
+
+  // Вариант 2: IndexedDB отсутствует (backend: null).
+  const store2 = Store.createStore({ backend: null, storage: ls });
+  const loaded2 = await store2.load();
+  assert.equal(store2.mode(), 'localStorage');
+  assert.equal(loaded2.fallback, true);
+  assert.equal(loaded2.fallbackNotice, Store.ERRORS.FALLBACK);
+  assert.equal(loaded2.objects[0].building.name, 'Обновлено в localStorage');
+});
+
+test('повреждённый JSON в localStorage сохраняется в .bad и не ломает запуск', async () => {
+  const corrupt = '{"version":2,"objects":[broken';
+  const ls1 = fakeStorage({ 'firecalc.store.v2': corrupt });
+  const store1 = Store.createStore({ backend: Store.memoryBackend(), storage: ls1 });
+  const loaded1 = await store1.load();
+  assert.equal(loaded1.objects, null);
+  assert.equal(loaded1.fallback, false);
+  assert.equal(ls1.getItem('firecalc.store.v2.bad'), corrupt);
+
+  // То же в режиме отката на localStorage.
+  const ls2 = fakeStorage({ 'firecalc.store.v2': corrupt });
+  const store2 = Store.createStore({ backend: null, storage: ls2 });
+  const loaded2 = await store2.load();
+  assert.equal(loaded2.objects, null);
+  assert.equal(loaded2.fallback, true);
+  assert.equal(ls2.getItem('firecalc.store.v2.bad'), corrupt);
+});
+
+test('adoptObject отбрасывает неизвестные поля и выдаёт новые id при newId', () => {
+  const dirty = {
+    id: 'o_orig',
+    evilTop: 'hack',
+    example: 'business',
+    building: { name: 'Цех', kind: 'industrial', extraBuilding: 42 },
+    floors: [{
+      id: 'f_orig',
+      name: '1 этаж',
+      extraFloor: true,
+      rooms: [{
+        id: 'r_orig',
+        name: 'Участок',
+        purpose: 'workshop',
+        area: 250,
+        count: 1,
+        extraRoom: 'drop-me'
+      }],
+      plan: {
+        open: true,
+        pos: { 'r_orig:0': [3, 4] },
+        ext: [{ id: 'e_orig', k: 'r_orig:0', u: 0.5, v: 0.5, t: 'op', extraExt: 1 }],
+        extraPlan: 'drop'
+      }
+    }]
+  };
+
+  const adopted = Store.adoptObject(dirty, { newId: true });
+  assert.notEqual(adopted.id, 'o_orig');
+  assert.equal(adopted.example, '');
+  assert.equal('evilTop' in adopted, false);
+  assert.equal('extraBuilding' in adopted.building, false);
+  assert.equal('extraFloor' in adopted.floors[0], false);
+  assert.equal('extraRoom' in adopted.floors[0].rooms[0], false);
+  assert.equal('extraPlan' in adopted.floors[0].plan, false);
+  assert.equal('extraExt' in adopted.floors[0].plan.ext[0], false);
+
+  const newRoomId = adopted.floors[0].rooms[0].id;
+  assert.notEqual(newRoomId, 'r_orig');
+  assert.deepEqual(adopted.floors[0].plan.pos[newRoomId + ':0'], [3, 4]);
+  assert.equal(adopted.floors[0].plan.ext[0].k, newRoomId + ':0');
+});
+
+test('формат файла .flan: полный цикл сохранения и открытия с переназначением id и картинок', async () => {
+  const backend = Store.memoryBackend();
+  const store = Store.createStore({ backend: backend, storage: fakeStorage() });
+  await store.load();
+
+  // В хранилище две картинки: одна используется объектом, вторая лишняя.
+  await store.putImage('img_used', PNG_1X1);
+  await store.putImage('img_unused', JPG_TINY);
+
+  const orig = sampleObject('o_export', 'Школа № 12', 450, 'img_used');
+  const payload = await store.exportObjects([orig], {
+    format: Store.FORMAT_OBJECT,
+    app: '1.0.1-test1234',
+    now: new Date('2026-12-03T10:00:00.000Z')
+  });
+
+  assert.equal(payload.format, 'flan-object');
+  assert.equal(payload.version, 1);
+  assert.equal(payload.app, '1.0.1-test1234');
+  assert.equal(payload.saved, '2026-12-03T10:00:00.000Z');
+  assert.equal(payload.objects.length, 1);
+  assert.deepEqual(Object.keys(payload.images), ['img_used']);
+  assert.equal(payload.images.img_used, PNG_1X1);
+
+  // Добавляем посторонние поля в JSON, чтобы проверить их удаление при открытии.
+  const mutated = JSON.parse(JSON.stringify(payload));
+  mutated.objects[0].unknownField = 'should-be-dropped';
+  mutated.objects[0].building.badField = 123;
+
+  const imported = await store.importFileText(JSON.stringify(mutated));
+  assert.equal(imported.format, 'flan-object');
+  assert.equal(imported.objects.length, 1);
+
+  const obj = imported.objects[0];
+  assert.notEqual(obj.id, orig.id);
+  assert.notEqual(obj.floors[0].id, orig.floors[0].id);
+  assert.notEqual(obj.floors[0].rooms[0].id, orig.floors[0].rooms[0].id);
+  assert.equal(obj.building.name, 'Школа № 12');
+  assert.equal(obj.building.bin, '123456789012');
+  assert.equal(obj.floors[0].rooms[0].area, 450);
+  assert.equal(obj.floors[0].rooms[1].sensitive, true);
+  assert.equal('unknownField' in obj, false);
+  assert.equal('badField' in obj.building, false);
+
+  // Ссылки на помещения в схеме перепривязаны к новым id.
+  const newR1 = obj.floors[0].rooms[0].id;
+  assert.equal(obj.floors[0].plan.ext[0].k, newR1 + ':0');
+  assert.deepEqual(obj.floors[0].plan.pos[newR1 + ':0'], [1, 2]);
+
+  // Картинка сохранена под новым ключом и перепривязана в blueprint.img.
+  const newImgKey = obj.floors[0].blueprint.img;
+  assert.ok(newImgKey && newImgKey !== 'img_used');
+  assert.equal(await store.getImage(newImgKey), PNG_1X1);
+});
+
+test('формат резервной копии: несколько объектов и имена файлов', async () => {
+  const backend = Store.memoryBackend();
+  const store = Store.createStore({ backend: backend, storage: fakeStorage() });
+  await store.load();
+  await store.putImage('img_a', JPG_TINY);
+
+  const o1 = sampleObject('o1', 'Объект А', 100, 'img_a');
+  const o2 = Store.adoptObject(Presets.EXAMPLES.business.build());
+  const payload = await store.exportObjects([o1, o2], { format: Store.FORMAT_BACKUP, app: '1.0.1-abc' });
+  assert.equal(payload.format, 'flan-backup');
+  assert.equal(payload.objects.length, 2);
+  assert.deepEqual(Object.keys(payload.images), ['img_a']);
+
+  const parsed = await store.importFileText(JSON.stringify(payload));
+  assert.equal(parsed.format, 'flan-backup');
+  assert.equal(parsed.objects.length, 2);
+  assert.notEqual(parsed.objects[0].id, o1.id);
+  assert.notEqual(parsed.objects[1].id, o2.id);
+  assert.equal(parsed.objects[1].building.name, 'Бизнес-центр (пример)');
+
+  // Проверка имён файлов и форматирования занятого места.
+  const dt = new Date(2026, 11, 3);
+  assert.equal(Store.objectFileName({ building: { name: 'АЗС № 1/2' } }, dt), 'АЗС № 1_2-03.12.2026.flan');
+  assert.equal(Store.objectFileName({ building: { name: '' } }, dt), 'Объект-03.12.2026.flan');
+  assert.equal(Store.backupFileName(dt), 'flan-копия-03.12.2026.flan');
+  assert.equal(Store.formatBytes(12.4 * 1024 * 1024), '12,4 МБ');
+  assert.equal(Store.formatBytes(45 * 1024), '45 КБ');
+  assert.equal(Store.formatBytes(0), '0 КБ');
+});
+
+test('валидация .flan отклоняет чужой формат, новую версию, лишние объекты, превышение размера и опасные картинки', async () => {
+  const backend = Store.memoryBackend();
+  const store = Store.createStore({ backend: backend, storage: fakeStorage() });
+  await store.load();
+
+  function validBase() {
+    return {
+      format: 'flan-object',
+      version: 1,
+      app: '1.0.1-test',
+      saved: '2026-12-03T00:00:00.000Z',
+      objects: [sampleObject('o1', 'Проверка', 100)],
+      images: {}
+    };
+  }
+
+  // Неверный формат или не JSON.
+  assert.throws(() => Store.parseFile('просто текст'), { message: Store.ERRORS.NOT_FLAN });
+  assert.throws(() => Store.parseFile('{"hello":1}'), { message: Store.ERRORS.NOT_FLAN });
+  const badFormat = validBase();
+  badFormat.format = 'other-app';
+  assert.throws(() => Store.parseFile(JSON.stringify(badFormat)), { message: Store.ERRORS.NOT_FLAN });
+
+  // Более новая или некорректная версия.
+  const newer = validBase();
+  newer.version = 2;
+  assert.throws(() => Store.parseFile(JSON.stringify(newer)), { message: Store.ERRORS.CORRUPT_OR_NEW });
+  const zeroVer = validBase();
+  zeroVer.version = 0;
+  assert.throws(() => Store.parseFile(JSON.stringify(zeroVer)), { message: Store.ERRORS.CORRUPT_OR_NEW });
+
+  // Пустой список или больше 500 объектов.
+  const emptyObjs = validBase();
+  emptyObjs.objects = [];
+  assert.throws(() => Store.parseFile(JSON.stringify(emptyObjs)), { message: Store.ERRORS.CORRUPT_OR_NEW });
+  const tooMany = validBase();
+  tooMany.objects = [];
+  for (let i = 0; i < 501; i++) tooMany.objects.push({ building: { name: 'Объект ' + i }, floors: [] });
+  assert.throws(() => Store.parseFile(JSON.stringify(tooMany)), { message: Store.ERRORS.CORRUPT_OR_NEW });
+
+  // Файл больше 50 МБ (по fileSize и по длине текста).
+  assert.throws(() => Store.parseFile(JSON.stringify(validBase()), { fileSize: Store.MAX_FILE_BYTES + 1 }), { message: Store.ERRORS.CORRUPT_OR_NEW });
+  assert.throws(() => Store.parseFile('a'.repeat(Store.MAX_FILE_BYTES + 1)), { message: Store.ERRORS.CORRUPT_OR_NEW });
+
+  // Картинка больше 15 МБ.
+  const hugeImg = validBase();
+  hugeImg.images = { img1: 'data:image/png;base64,' + 'A'.repeat(Store.MAX_IMAGE_BYTES) };
+  assert.throws(() => Store.parseFile(JSON.stringify(hugeImg)), { message: Store.ERRORS.CORRUPT_OR_NEW });
+
+  // Не-картинка data URL (HTML, SVG, GIF, HTTP).
+  const badDataUrls = [
+    'data:text/html;base64,PGgxPmg8L2gxPg==',
+    'data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=',
+    'data:image/gif;base64,R0lGODlhAQABAAAAACw=',
+    'https://example.com/plan.png',
+    'javascript:alert(1)',
+    '<script>alert(1)</script>',
+    'data:image/png;base64,AAAA<script>alert(1)</script>'
+  ];
+  for (let i = 0; i < badDataUrls.length; i++) {
+    const f = validBase();
+    f.images = { k1: badDataUrls[i] };
+    assert.throws(() => Store.parseFile(JSON.stringify(f)), { message: Store.ERRORS.CORRUPT_OR_NEW }, 'images: ' + badDataUrls[i]);
+  }
+
+  // javascript: и <script в поле blueprint.img.
+  const badBpImg1 = validBase();
+  badBpImg1.objects[0] = sampleObject('o1', 'Тест', 100, 'img1');
+  badBpImg1.objects[0].floors[0].blueprint.img = 'javascript:alert(1)';
+  assert.throws(() => Store.parseFile(JSON.stringify(badBpImg1)), { message: Store.ERRORS.CORRUPT_OR_NEW });
+
+  const badBpImg2 = validBase();
+  badBpImg2.objects[0] = sampleObject('o1', 'Тест', 100, 'img1');
+  badBpImg2.objects[0].floors[0].blueprint.img = '<script>alert(1)</script>';
+  assert.throws(() => Store.parseFile(JSON.stringify(badBpImg2)), { message: Store.ERRORS.CORRUPT_OR_NEW });
+
+  // Отказ при импорте не записывает ничего в хранилище картинок.
+  await assert.rejects(() => store.importFileText(JSON.stringify(newer)), { message: Store.ERRORS.CORRUPT_OR_NEW });
+  assert.deepEqual(await store.imageKeys(), []);
+
+  // Неизвестный ключ blueprint.img без картинки в файле очищается, чтобы не пересечься с локальной картинкой.
+  const missingImg = validBase();
+  missingImg.objects[0] = sampleObject('o1', 'Без картинки', 100, 'local_secret_img');
+  const parsedMissing = Store.parseFile(JSON.stringify(missingImg));
+  assert.equal(parsedMissing.objects[0].floors[0].blueprint.img, '');
+
+  // Ключ __proto__ в images отклоняется.
+  const protoJson = '{"format":"flan-object","version":1,"objects":[{"building":{"name":"X"},"floors":[]}],"images":{"__proto__":"' + PNG_1X1 + '"}}';
+  assert.throws(() => Store.parseFile(protoJson), { message: Store.ERRORS.CORRUPT_OR_NEW });
+});
+
+test('миграция не удаляет ключ localStorage при ошибке записи и не запускается при непустой базе', async () => {
+  const raw = JSON.stringify({
+    version: 2,
+    currentId: 'o1',
+    objects: [sampleObject('o1', 'Важный объект', 200)],
+    options: {},
+    ui: {}
+  });
+  const ls = fakeStorage({ 'firecalc.store.v2': raw });
+  const failingBackend = Store.memoryBackend({ failPut: new Error('QuotaExceededError') });
+  const store1 = Store.createStore({ backend: failingBackend, storage: ls });
+  const loaded1 = await store1.load();
+  assert.equal(loaded1.fallback, true);
+  assert.equal(loaded1.objects[0].building.name, 'Важный объект');
+  assert.equal(ls.getItem('firecalc.store.v2'), raw);
+  assert.equal(ls.getItem('firecalc.store.v2.migrated'), null);
+
+  // Если база уже содержит объекты, localStorage не читается и не трогается.
+  const existingBackend = Store.memoryBackend({
+    version: 2,
+    stores: {
+      img: {},
+      objects: { o_db: sampleObject('o_db', 'Из IndexedDB', 150) },
+      meta: { state: { schema: 2, currentId: 'o_db', order: ['o_db'], options: {}, ui: {} } }
+    }
+  });
+  const store2 = Store.createStore({ backend: existingBackend, storage: ls });
+  const loaded2 = await store2.load();
+  assert.equal(loaded2.migrated, false);
+  assert.equal(loaded2.objects.length, 1);
+  assert.equal(loaded2.objects[0].building.name, 'Из IndexedDB');
+  assert.equal(ls.getItem('firecalc.store.v2'), raw);
+});
+
+test('откат записанных картинок при ошибке записи во время импорта .flan', async () => {
+  let putCount = 0;
+  const backend = Store.memoryBackend({
+    failPut: function (storeName) {
+      if (storeName === 'img') {
+        putCount += 1;
+        if (putCount === 2) return new Error('QuotaExceededError');
+      }
+      return null;
+    }
+  });
+  const store = Store.createStore({ backend: backend, storage: fakeStorage() });
+  await store.load();
+
+  const o1 = sampleObject('o1', 'Объект 1', 100, 'k1');
+  const o2 = sampleObject('o2', 'Объект 2', 120, 'k2');
+  const payload = Store.buildFilePayload([o1, o2], { k1: PNG_1X1, k2: JPG_TINY }, { format: Store.FORMAT_BACKUP });
+
+  await assert.rejects(() => store.importFileText(JSON.stringify(payload)), /QuotaExceededError/);
+  // Дожидаемся асинхронного отката первой картинки.
+  await new Promise(r => setTimeout(r, 10));
+  assert.deepEqual(await store.imageKeys(), []);
+});
