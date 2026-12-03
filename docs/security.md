@@ -1,6 +1,6 @@
 # Справка по информационной безопасности
 
-Документ предназначен для подразделений информационной безопасности и ИТ ДЧС РК. Описывает архитектуру хранения данных, меры изоляции от сети, разрешения, порядок подписи сборок, состав сторонних компонентов и проверку целостности выпусков приложения «Огнетушители» (расчёт первичных средств пожаротушения по Приложению 3 к Правилам пожарной безопасности РК, приказ МЧС РК № 55, и СТ РК 1487-2006).
+Документ предназначен для подразделений информационной безопасности и ИТ ДЧС РК. Описывает архитектуру хранения данных, меры изоляции от сети, разрешения, порядок подписи сборок, состав сторонних компонентов и проверку целостности выпусков приложения flan, прежнее название «Огнетушители» (расчёт первичных средств пожаротушения по Приложению 3 к Правилам пожарной безопасности РК, приказ МЧС РК № 55, и СТ РК 1487-2006).
 
 Приложение поставляется из единой кодовой базы в трёх вариантах: приложение для Windows (Electron), приложение для Android (Capacitor) и веб-приложение для внутреннего сервера ведомства (PWA). Все варианты работают автономно, без подключения к интернету.
 
@@ -19,9 +19,9 @@
 
 | Платформа | Где хранятся данные | Особенности |
 |---|---|---|
-| Windows, установщик (`Ognetushiteli-Setup-<версия>.exe`) | `%APPDATA%\firecalc-apps\` (профиль текущего пользователя Windows; имя папки берётся из поля `name` в `native/package.json`) | Хранилище Chromium (`localStorage` ключ `firecalc.store.v2`, база `IndexedDB` `firecalc` с изображениями планов) и файл состояния окна `window-state.json` в той же папке. Изолировано по учётным записям Windows, сохраняется при обновлении поверх старой версии. |
-| Windows, переносная версия (`Ognetushiteli-<версия>-portable.exe`) | Папка `Огнетушители-данные` рядом с исполняемым файлом | Задаётся через переменную среды `PORTABLE_EXECUTABLE_DIR` до запуска окна. Служебные данные переносятся вместе со съёмным носителем и не остаются в `%APPDATA%` рабочего места. Оболочка `portable` распаковывает исполняемые файлы движка во временную папку `%TEMP%` на время работы. |
-| Android (`Ognetushiteli-<версия>.apk`) | Закрытая память приложения `/data/data/kz.firecalc.app/` | Хранилище WebView (`localStorage`, `IndexedDB`) и временная папка кэша `CACHE` для передачи PDF в системное меню «Поделиться». Резервное копирование в облако Google и системный перенос на другое устройство отключены в манифесте (`allowBackup="false"`, `fullBackupContent="false"`, `data_extraction_rules.xml`). |
+| Windows, установщик (`flan-Setup-<версия>.exe`) | `%APPDATA%\Огнетушители\` (профиль текущего пользователя Windows; папка сохранила прежнее название приложения, чтобы после переименования в flan открывались ранее сохранённые объекты) | Хранилище Chromium (`localStorage` ключ `firecalc.store.v2`, база `IndexedDB` `firecalc` с изображениями планов) и файл состояния окна `window-state.json` в той же папке. Изолировано по учётным записям Windows, сохраняется при обновлении поверх старой версии. |
+| Windows, переносная версия (`flan-<версия>-portable.exe`) | Папка `Огнетушители-данные` рядом с исполняемым файлом | Задаётся через переменную среды `PORTABLE_EXECUTABLE_DIR` до запуска окна. Служебные данные переносятся вместе со съёмным носителем и не остаются в `%APPDATA%` рабочего места. Оболочка `portable` распаковывает исполняемые файлы движка во временную папку `%TEMP%` на время работы. |
+| Android (`flan-<версия>.apk`) | Закрытая память приложения `/data/data/kz.firecalc.app/` | Хранилище WebView (`localStorage`, `IndexedDB`) и временная папка кэша `CACHE` для передачи PDF в системное меню «Поделиться». Резервное копирование в облако Google и системный перенос на другое устройство отключены в манифесте (`allowBackup="false"`, `fullBackupContent="false"`, `data_extraction_rules.xml`). |
 | Сайт / PWA (внутренний HTTPS-сервер или браузер) | Профиль браузера текущего пользователя | `localStorage`, `IndexedDB`, кэш `CacheStorage` (`firecalc-<версия>` для статических файлов приложения, `firecalc-inbox` для входящих изображений через «Поделиться»). |
 
 В сборках для Windows и Android адрес публикации `publicUrl` в `js/config.js` по умолчанию пуст: кнопка «Ссылка на этот расчёт» скрыта, QR-код со ссылкой в PDF не формируется.
@@ -41,7 +41,7 @@
   Директива `'unsafe-eval'` требуется текущей версии 1.x для компиляции шаблонов Vue во время работы и исключается при переходе на предварительно собранные шаблоны в версии 2.0.
 - **Изоляция окна**: заданы `contextIsolation: true`, `sandbox: true`, `nodeIntegration: false`, `webSecurity: true`, `allowRunningInsecureContent: false`, `webviewTag: false`, `navigateOnDragDrop: false`, `nodeIntegrationInWorker: false`, `nodeIntegrationInSubFrames: false`. Инструменты разработчика (`devTools`) и перезагрузка страницы отключены в собранном выпуске.
 - **Защита протокола `app://`**: принимается только узел `firecalc`, путь нормализуется, выход за пределы каталога `www` и обращение к каталогам возвращают код 404 с заголовком CSP.
-- **Предохранители Electron (Fuses)**: при сборке через `@electron/fuses` в исполняемом файле `Ognetushiteli.exe` выставляются:
+- **Предохранители Electron (Fuses)**: при сборке через `@electron/fuses` в исполняемом файле `flan.exe` выставляются:
   - `RunAsNode`: выключен (переменная `ELECTRON_RUN_AS_NODE=1` не превращает EXE в интерпретатор Node.js);
   - `EnableNodeOptionsEnvironmentVariable`: выключен (`NODE_OPTIONS` игнорируется);
   - `EnableNodeCliInspectArguments`: выключен (ключи `--inspect` для Node.js игнорируются);
@@ -89,16 +89,16 @@
 Службе ИТ/ИБ необходимо хранить резервную копию каталога ключей (`firecalc-release.jks` и `keystore.properties`) в защищённом хранилище: обновление APK поверх установленной версии без потери сохранённых объектов возможно только при подписи тем же ключом. Отладочные сборки (`--debug`) к эксплуатации не допускаются.
 
 ### Windows (EXE)
-Скрипт `tools/native.js windows` собирает `Ognetushiteli-Setup-<версия>.exe` и `Ognetushiteli-<версия>-portable.exe` без цифровой подписи (`CSC_IDENTITY_AUTO_DISCOVERY=false`). На рабочих станциях с включёнными SmartScreen, AppLocker или WDAC неподписанные файлы блокируются или требуют ручного подтверждения.
+Скрипт `tools/native.js windows` собирает `flan-Setup-<версия>.exe` и `flan-<версия>-portable.exe` без цифровой подписи (`CSC_IDENTITY_AUTO_DISCOVERY=false`). На рабочих станциях с включёнными SmartScreen, AppLocker или WDAC неподписанные файлы блокируются или требуют ручного подтверждения.
 
 Порядок подписи сертификатом Authenticode (коммерческим или выданным внутренним УЦ ведомства):
 
 1. Подпись во время сборки (`electron-builder`): задать переменные среды `CSC_LINK` (путь к файлу `.pfx` или `.p12`) и `CSC_KEY_PASSWORD` (пароль контейнера), убрать `CSC_IDENTITY_AUTO_DISCOVERY=false` и запустить сборку.
 2. Подпись готовых файлов из `release/` утилитой `signtool.exe` из комплекта Windows SDK (работает в изолированном контуре без интернета):
    ```powershell
-   signtool.exe sign /fd SHA256 /f cert.pfx /p <пароль> release\Ognetushiteli-Setup-1.0.1.exe release\Ognetushiteli-1.0.1-portable.exe
-   signtool.exe verify /pa /v release\Ognetushiteli-Setup-1.0.1.exe
-   signtool.exe verify /pa /v release\Ognetushiteli-1.0.1-portable.exe
+   signtool.exe sign /fd SHA256 /f cert.pfx /p <пароль> release\flan-Setup-1.0.1.exe release\flan-1.0.1-portable.exe
+   signtool.exe verify /pa /v release\flan-Setup-1.0.1.exe
+   signtool.exe verify /pa /v release\flan-1.0.1-portable.exe
    ```
    При наличии внутреннего сервера штампов времени добавить к команде подписи параметры `/tr http://<адрес-внутреннего-tsa> /td SHA256`.
 
@@ -150,12 +150,12 @@
 
 Расчёт контрольных сумм на Windows (PowerShell):
 ```powershell
-Get-FileHash release\Ognetushiteli-*.exe, release\Ognetushiteli-*.apk -Algorithm SHA256 | Format-Table -AutoSize
+Get-FileHash release\flan-*.exe, release\flan-*.apk -Algorithm SHA256 | Format-Table -AutoSize
 ```
 
 Проверка одного файла штатной утилитой Windows:
 ```powershell
-certutil -hashfile Ognetushiteli-Setup-1.0.1.exe SHA256
+certutil -hashfile flan-Setup-1.0.1.exe SHA256
 ```
 
 Проверка по файлу `SHA256SUMS.txt` на Linux / macOS:
@@ -165,7 +165,7 @@ sha256sum -c SHA256SUMS.txt
 
 Проверка подписи и отпечатка сертификата Android APK (инструмент `apksigner` из Android Build-Tools):
 ```bash
-apksigner verify --print-certs Ognetushiteli-1.0.1.apk
+apksigner verify --print-certs flan-1.0.1.apk
 ```
 Отпечаток SHA-256 сертификата должен совпадать с эталонным отпечатком ключа выпуска подразделения ИТ/ИБ.
 
