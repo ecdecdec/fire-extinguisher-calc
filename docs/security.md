@@ -59,10 +59,13 @@
 - В `native/android/app/src/main/AndroidManifest.xml` запрещены незашифрованный трафик (`android:usesCleartextTraffic="false"`), резервное копирование (`android:allowBackup="false"`, `android:fullBackupContent="false"`) и облачный/локальный перенос данных для Android 12+ (`android:dataExtractionRules="@xml/data_extraction_rules"`).
 - В `native/capacitor.config.json` отключены смешанное содержимое (`allowMixedContent: false`) и удалённая отладка WebView (`webContentsDebuggingEnabled: false`).
 - `FileProvider` (`exported="false"`, `res/xml/file_paths.xml`) открывает доступ только к собственной временной папке кэша приложения (`<cache-path>`).
-- Ограничение текущей версии: в манифесте Android пока остаётся стандартное разрешение шаблона Capacitor `android.permission.INTERNET` (приложение сеть не использует; проверка совместимости и удаление разрешения вместе с дополнительной фильтрацией WebView входят в этап 5.3 плана работ).
+- Разрешения `android.permission.INTERNET` у приложения нет: в манифесте оно снято с `tools:node="remove"`, поэтому его не добавляют и подключаемые библиотеки. Проверка собранного APK: `aapt2 dump permissions <apk>` (в списке только служебное `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` библиотеки AndroidX, оно действует внутри приложения).
+- Safe Browsing во WebView выключен (`android.webkit.WebView.EnableSafeBrowsing=false`): иначе WebView отправлял бы адреса страниц в Google.
+- Страница содержит ту же политику CSP, что приложение для Windows (мета-тег в `index.html`), без директивы `frame-ancestors`, которую браузеры в мета-теге не применяют.
 
 ### Сайт (PWA во внутренней сети)
 
+- `index.html` содержит политику CSP (та же, что в приложении для Windows): скрипты, стили, картинки, шрифты, фоновые потоки и запросы только с адреса самого сайта, `data:` и `blob:`. Проверки `tools/check-ui.js`, `tools/check-pwa.js` и `tools/check-ocr-browser.js` завершаются ошибкой при любом нарушении политики.
 - Service Worker (`sw.js`) при первом открытии сохраняет все статические файлы приложения из списка `ASSETS` в `CacheStorage` и далее обслуживает их локально.
 - Входящие изображения из меню «Поделиться» (`firecalc-inbox`) изолированы от основного кэша приложения и не отдаются как страницы или скрипты.
 - При размещении на внутреннем сервере ведомства требуется HTTPS (с сертификатом внутреннего УЦ) и заголовки ответа: `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY`, `Cache-Control: no-cache` для `sw.js`, `index.html` и `manifest.webmanifest`.
@@ -75,7 +78,7 @@
 - Доступ страницы к ОС ограничен тремя вызовами в `native/desktop/preload.js` (`window.firecalcDesktop`): `saveFile` (запись файла только через системный диалог «Сохранить как» с ограничением размера до 80 МБ), `openFile` (открытие только файла, сохранённого в текущем сеансе), `print` (вызов системного диалога печати). Каждый обработчик отклоняет вызов, если нет данных об отправителе, если отправитель не главное окно или адрес кадра не начинается с `app://firecalc/`. `saveFile` принимает только имена `.pdf`, `.json` и `.flan` (файл объекта flan; имя очищается от разделителей путей и зарезервированных символов, ошибка записи возвращается странице как `{ saved: false, error }`). `openFile` открывает только файл `.pdf`, сохранённый в текущем сеансе. Переходы и перенаправления окна на адреса вне `app://firecalc/` блокируются.
 
 ### Android
-- `android.permission.INTERNET`: унаследовано из шаблона Capacitor, сетевых запросов приложение не выполняет (см. раздел 2).
+- Сетевых разрешений нет: `android.permission.INTERNET` снято (см. раздел 2), система не даёт приложению доступа к сети.
 - Разрешения `CAMERA`, `READ_EXTERNAL_STORAGE`, `WRITE_EXTERNAL_STORAGE`, геолокация и доступ к контактам не запрашиваются. Выбор снимка плана и сохранение PDF выполняются через системные диалоги Android и временную выдачу прав `FileProvider` на конкретный файл.
 
 ### Сайт (PWA)
