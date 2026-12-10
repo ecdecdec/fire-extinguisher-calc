@@ -196,8 +196,15 @@ def generate_sample(seed, kind=None, photo_rate=DEFAULT_PHOTO_RATE, kind_weights
                 render_v2["_v5_panel"] = True
             if v5_state.get("multi") is not None:
                 render_v2["_v5_multi"] = True
+            if v5_state.get("piers"):
+                render_v2["_v5_pier_rooms"] = {h["room_id"] for h in v5_state["piers"]}
+            if v5_state.get("colonnade") is not None:
+                col_ys = [c[1] for c in v5_state["colonnade"].get("columns", ())]
+                if col_ys:
+                    render_v2["_v5_colonnade_b0_y1"] = max(col_ys) + 0.6
             if v5_state.get("spaced_names") is not None:
-                render_v2["_v5_skip_labels"] = set(v5_state["spaced_names"].get("spaced_room_ids", ()))
+                sp = v5_state["spaced_names"]
+                render_v2["_v5_skip_labels"] = set(sp.get("spaced_room_ids", ())) | set(sp.get("circled_room_ids", ()))
         else:
             render_v2 = feats
 

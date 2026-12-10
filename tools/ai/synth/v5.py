@@ -24,14 +24,14 @@ FEATURE_RATES = {
         "sketch": 0.35,
         "cad": 0.35,
     },
-    "piers": 0.25,
+    "piers": 0.30,
     "spaced_names": {
         "bti": 0.25,
         "scan": 0.25,
         "cad": 0.25,
     },
     "panel": {
-        "evacuation": 0.125,
+        "evacuation": 0.135,
         "photo": 0.025,
     },
     "multi": {
@@ -564,7 +564,7 @@ def find_pier_halls(plan):
         rh = y1 - y0
         if abs(rw * rh - r.area_m2) > 0.6:
             continue
-        if min(rw, rh) < 4.5 or max(rw, rh) < 8.0:
+        if min(rw, rh) < 4.5 or max(rw, rh) < 7.5:
             continue
         cands.append((0 if r.kind in ("hall", "lobby") else 1, -r.area_m2, r))
     cands.sort(key=lambda t: (t[0], t[1]))
@@ -803,7 +803,7 @@ def apply_piers(r5, plan, state):
 # --- 4. Разреженные подписи и кружки с буквами/цифрами (v5-spaced-names) ---
 
 def apply_spaced_names_plan(r5, plan, state):
-    """Выбирает помещения для крупных разреженных надписей, чтобы не дублировать обычную подпись."""
+    """Выбирает помещения для крупных разреженных надписей и кружков, чтобы не дублировать обычную подпись."""
     pier_ids = {h["room_id"] for h in state.get("piers", [])}
     cands = []
     for r in plan.rooms:
@@ -820,8 +820,16 @@ def apply_spaced_names_plan(r5, plan, state):
         return False
     n_sp = min(len(cands), r5.randint(1, 3))
     picked_ids = [t[2] for t in cands[:n_sp]]
+
+    # Предварительно выбираем комнаты под кружки с цифрами/буквами, чтобы очистить их от обычной подписи.
+    circ_cands = [r.id for r in plan.rooms if r.kind not in ("cubicle", "lift") and r.inscribed_r >= 0.9]
+    r5.shuffle(circ_cands)
+    n_circ = min(len(circ_cands), r5.randint(3, 8))
+    circled_ids = circ_cands[:n_circ]
+
     state["spaced_names"] = {
         "spaced_room_ids": picked_ids,
+        "circled_room_ids": circled_ids,
         "use_serif": r5.random() < 0.65,
     }
     return True
@@ -919,8 +927,9 @@ def generate_multi_plan(r5, lang="ru"):
 
     xs = [p[0] for r in combined.rooms for p in r.poly]
     ys = [p[1] for r in combined.rooms for p in r.poly]
-    # Небольшой запас снизу под подписи нижнего плана.
-    combined.bbox = (min(xs), min(ys), max(xs), max(ys) + 1.8)
+    # Запас снизу под подписи этажей и шкалу масштаба.
+    bot_pad = 3.2 if arr == "horiz" else 2.2
+    combined.bbox = (min(xs), min(ys), max(xs), max(ys) + bot_pad)
 
     multi_info = {
         "n_plans": n_plans,
@@ -1585,10 +1594,14 @@ def _render_spaced_names_rgb(r5, rgb, lbl, rids, pl, plan, lang, sp_data, smeta)
     use_letters = r5.random() < 0.45
     let_pool = ["A", "B", "C", "D", "E", "F", "G", "H"] if lang == "lat" else ["А", "Б", "В", "Г", "Д", "Е", "Ж", "К"]
     roman_pool = ["I", "II", "III", "IV", "V", "VI"]
-    in_rooms = [r for r in plan.rooms if r.kind not in ("cubicle", "lift") and r.inscribed_r * pl.px_per_m >= 9.0]
-    r5.shuffle(in_rooms)
-    n_circ = min(len(in_rooms), r5.randint(3, 8))
-    for idx, r in enumerate(in_rooms[:n_circ]):
+    pre_circ = sp_data.get("circled_room_ids")
+    if pre_circ is not None:
+        in_rooms = [rooms_by_id[rid] for rid in pre_circ if rid in rooms_by_id and rooms_by_id[rid].inscribed_r * pl.px_per_m >= 8.0]
+    else:
+        in_rooms = [r for r in plan.rooms if r.kind not in ("cubicle", "lift") and r.inscribed_r * pl.px_per_m >= 9.0]
+        r5.shuffle(in_rooms)
+        in_rooms = in_rooms[:r5.randint(3, 8)]
+    for idx, r in enumerate(in_rooms):
         rm = (rids == r.id) & (lbl == 3)
         if int(rm.sum()) < 100:
             continue
@@ -1678,13 +1691,35 @@ def _draw_multi_scale_bar(dr, x0, y0, bar_w, L_m, unit, line_col, font_path):
         dr.text((cx - 0.5 * tw - bb[0], y0 - bb[1]), s, fill=line_col, font=f)
 
 
-def _render_multi_rgb(r5, rgb, lbl, pl, plan, lang, multi_info, smeta):
+def _render_multi_rgb(r5, rgb, lbl, pl, plan, lang, multi_info, smeta, col_data=None):
     W, H = rgb.size
     ov = Image.new("RGBA", (W * SS, H * SS), (0, 0, 0, 0))
     dr = ImageDraw.Draw(ov)
-    arr = np.asarray(rgb)
-    free = _FreeMask(arr, lbl)
 
+    # Маска свободного поля (класс 0 вне зон заголовка/таблиц/штампа): разрешает подписи даже рядом с выносными линиями.
+    free_mask = (lbl == 0).copy()
+    for (zx0, zy0, zx1, zy1) in (pl.zones or {}).values():
+        free_mask[max(0, int(zy0) - 2):min(H, int(zy1) + 2), max(0, int(zx0) - 2):min(W, int(zx1) + 2)] = False
+    ii = np.zeros((H + 1, W + 1), dtype=np.int32)
+    ii[1:, 1:] = free_mask.astype(np.int32).cumsum(0).cumsum(1)
+
+    def _fits(x0, y0, x1, y1, pad=2):
+        ix0, iy0 = int(math.floor(x0)) - pad, int(math.floor(y0)) - pad
+        ix1, iy1 = int(math.ceil(x1)) + pad, int(math.ceil(y1)) + pad
+        if ix0 < 4 or iy0 < 4 or ix1 >= W - 4 or iy1 >= H - 4 or ix1 <= ix0 or iy1 <= iy0:
+            return False
+        s = ii[iy1, ix1] - ii[iy0, ix1] - ii[iy1, ix0] + ii[iy0, ix0]
+        return s == (ix1 - ix0) * (iy1 - iy0)
+
+    def _take(x0, y0, x1, y1, pad=2):
+        nonlocal ii
+        ix0, iy0 = max(0, int(x0) - pad), max(0, int(y0) - pad)
+        ix1, iy1 = min(W, int(math.ceil(x1)) + pad), min(H, int(math.ceil(y1)) + pad)
+        free_mask[iy0:iy1, ix0:ix1] = False
+        ii = np.zeros((H + 1, W + 1), dtype=np.int32)
+        ii[1:, 1:] = free_mask.astype(np.int32).cumsum(0).cumsum(1)
+
+    paper_bg = _rgba(smeta.get("paper", (252, 252, 250)), 235)
     text_col = _rgba(smeta.get("text_color", (24, 24, 26)), 245)
     line_col = _rgba(smeta.get("line_color", (32, 32, 36)), 240)
     fp = smeta.get("font_path") or fonts.pick_font_path(r5, "serif")
@@ -1694,50 +1729,54 @@ def _render_multi_rgb(r5, rgb, lbl, pl, plan, lang, multi_info, smeta):
     bboxes = multi_info["bboxes"]
     n_b = len(bboxes)
 
-    # Переводим габариты корпусов в пиксели 512-листа.
+    # Переводим габариты корпусов в пиксели 512-листа (с учетом возможной веранды у корпуса 0).
     px_boxes = [
-        (pl.ox + b[0] * pl.px_per_m, pl.oy + b[1] * pl.px_per_m, pl.ox + b[2] * pl.px_per_m, pl.oy + b[3] * pl.px_per_m)
+        [pl.ox + b[0] * pl.px_per_m, pl.oy + b[1] * pl.px_per_m, pl.ox + b[2] * pl.px_per_m, pl.oy + b[3] * pl.px_per_m]
         for b in bboxes
     ]
+    if col_data is not None and px_boxes:
+        col_ys = [c[1] for c in col_data.get("columns", ())]
+        if col_ys:
+            px_boxes[0][3] = max(px_boxes[0][3], pl.oy + (max(col_ys) + 0.6) * pl.px_per_m)
 
     # 1. Подписи под (или над) каждым планом этажа (класс 0).
-    f_cap = fonts.load_font(fp_b, max(12, int(8.2 * SS)))
+    f_cap = fonts.load_font(fp_b, max(12, int(8.0 * SS)))
     for idx, (bx0, by0, bx1, by1) in enumerate(px_boxes):
         txt = cap_set[idx % len(cap_set)]
         bb = dr.textbbox((0, 0), txt, font=f_cap)
         tw = (bb[2] - bb[0]) / SS
         th = (bb[3] - bb[1]) / SS
         cx = 0.5 * (bx0 + bx1)
-        x_try = max(6.0, min(W - tw - 6.0, cx - 0.5 * tw))
+        x_try = max(8.0, min(W - tw - 8.0, cx - 0.5 * tw))
         placed = False
-        for y_try in (by1 + 4.0, by1 + 8.0, by0 - th - 5.0, by0 - th - 9.0):
-            if free.fits(x_try, y_try, x_try + tw, y_try + th, pad=2):
+        for y_try in (by1 + 5.0, by1 + 10.0, by0 - th - 5.0, by0 - th - 10.0):
+            if _fits(x_try, y_try, x_try + tw, y_try + th, pad=2):
+                dr.rectangle(((x_try - 2) * SS, (y_try - 1) * SS, (x_try + tw + 2) * SS, (y_try + th + 1) * SS), fill=paper_bg)
                 dr.text((x_try * SS - bb[0], y_try * SS - bb[1]), txt, fill=text_col, font=f_cap)
-                free.take(x_try, y_try, x_try + tw, y_try + th, pad=2)
+                _take(x_try, y_try, x_try + tw, y_try + th, pad=2)
                 placed = True
                 break
         if not placed:
-            # Меньший шрифт на случай тесного поля.
             f_sm = fonts.load_font(fp_b, max(10, int(6.5 * SS)))
             bb2 = dr.textbbox((0, 0), txt, font=f_sm)
             tw2, th2 = (bb2[2] - bb2[0]) / SS, (bb2[3] - bb2[1]) / SS
-            x_try2 = max(6.0, min(W - tw2 - 6.0, cx - 0.5 * tw2))
+            x_try2 = max(8.0, min(W - tw2 - 8.0, cx - 0.5 * tw2))
             for y_try in (by1 + 3.0, by0 - th2 - 4.0):
-                if free.fits(x_try2, y_try, x_try2 + tw2, y_try + th2, pad=1):
+                if _fits(x_try2, y_try, x_try2 + tw2, y_try + th2, pad=1):
+                    dr.rectangle(((x_try2 - 2) * SS, (y_try - 1) * SS, (x_try2 + tw2 + 2) * SS, (y_try + th2 + 1) * SS), fill=paper_bg)
                     dr.text((x_try2 * SS - bb2[0], y_try * SS - bb2[1]), txt, fill=text_col, font=f_sm)
-                    free.take(x_try2, y_try, x_try2 + tw2, y_try + th2, pad=1)
+                    _take(x_try2, y_try, x_try2 + tw2, y_try + th2, pad=1)
                     break
 
-    # 2. Масштабная линейка между планами (или в зазоре рядом с ними, класс 0).
+    # 2. Масштабная линейка между планами (или прямо под зазором между ними, класс 0).
     ppm = pl.px_per_m
     unit = "m" if lang == "lat" else "м"
-    cand_L = [m for m in (5, 10, 20, 2, 15) if 30.0 <= m * ppm <= 140.0]
+    cand_L = [m for m in (5, 10, 20, 2, 15) if 30.0 <= m * ppm <= 125.0]
     L_m = cand_L[0] if cand_L else 10
-    bar_w_px = max(36.0, min(130.0, L_m * ppm))
+    bar_w_px = max(36.0, min(120.0, L_m * ppm))
     sb_w = bar_w_px + 26.0
     sb_h = 16.0
 
-    # Кандидаты положения шкалы: центр зазора между планами 0 и 1, затем центр между строками/столбцами.
     sb_cands = []
     if n_b >= 2:
         b0, b1 = px_boxes[0], px_boxes[1]
@@ -1753,24 +1792,31 @@ def _render_multi_rgb(r5, rgb, lbl, pl, plan, lang, multi_info, smeta):
             gx = 0.5 * (pl.plan_box[0] + pl.plan_box[2]) - 0.5 * sb_w
             sb_cands.extend([(gx, gy), (b2[2] + 12.0, 0.5 * (b2[1] + b2[3]) - 0.5 * sb_h), (b2[0] - sb_w - 12.0, 0.5 * (b2[1] + b2[3]) - 0.5 * sb_h)])
         else:
-            # Горизонтальный ряд: под/над зазором между корпусами или по центру листа снизу.
+            # Горизонтальный ряд: в центре под зазором между планами, над зазором или между планами.
             gx = 0.5 * (b0[2] + b1[0]) - 0.5 * sb_w
+            max_bot = max(b[3] for b in px_boxes)
+            min_top = min(b[1] for b in px_boxes)
+            mid_x = 0.5 * (pl.plan_box[0] + pl.plan_box[2]) - 0.5 * sb_w
             sb_cands.extend([
-                (gx, max(b0[3], b1[3]) + 16.0),
-                (gx, min(b0[1], b1[1]) - sb_h - 10.0),
-                (0.5 * (pl.plan_box[0] + pl.plan_box[2]) - 0.5 * sb_w, pl.plan_box[3] + 6.0),
+                (gx, 0.5 * (b0[1] + b0[3]) - 0.5 * sb_h),
+                (gx, max_bot + 16.0),
+                (mid_x, max_bot + 16.0),
+                (mid_x, max_bot + 5.0),
+                (gx, min_top - sb_h - 8.0),
+                (mid_x, min_top - sb_h - 8.0),
             ])
-    # Запасные позиции по свободным полям.
-    for fy in (H - sb_h - 10, 12, H // 2 - sb_h // 2):
+    # Запасные позиции ниже плана, затем у краев.
+    for fy in (pl.plan_box[3] + 4.0, H - sb_h - 10, pl.plan_box[1] - sb_h - 6.0):
         for fx in (0.5 * (W - sb_w), 16, W - sb_w - 16):
             sb_cands.append((fx, fy))
 
     for cx0, cy0 in sb_cands:
         cx0 = max(8.0, min(W - sb_w - 8.0, cx0))
         cy0 = max(6.0, min(H - sb_h - 6.0, cy0))
-        if free.fits(cx0, cy0, cx0 + sb_w, cy0 + sb_h, pad=2):
+        if _fits(cx0, cy0, cx0 + sb_w, cy0 + sb_h, pad=2):
+            dr.rectangle(((cx0 - 2) * SS, (cy0 - 1) * SS, (cx0 + sb_w + 2) * SS, (cy0 + sb_h + 1) * SS), fill=paper_bg)
             _draw_multi_scale_bar(dr, (cx0 + 8.0) * SS, cy0 * SS, bar_w_px * SS, L_m, unit, line_col, fp)
-            free.take(cx0, cy0, cx0 + sb_w, cy0 + sb_h, pad=2)
+            _take(cx0, cy0, cx0 + sb_w, cy0 + sb_h, pad=2)
             break
 
     # 3. Опциональная тонкая разделительная линия между планами (класс 0).
@@ -1781,13 +1827,13 @@ def _render_multi_rgb(r5, rgb, lbl, pl, plan, lang, multi_info, smeta):
             xm = 0.5 * (b0[2] + b1[0])
             y0_d = max(12.0, min(b0[1], b1[1]))
             y1_d = min(H - 12.0, max(b0[3], b1[3]))
-            if free.fits(xm - 2, y0_d, xm + 2, y1_d, pad=0):
+            if _fits(xm - 2, y0_d, xm + 2, y1_d, pad=0):
                 dr.line([(xm * SS, y0_d * SS), (xm * SS, y1_d * SS)], fill=div_col, width=max(1, SS // 2))
         elif multi_info["arrangement"] == "vert" and b1[1] - b0[3] >= 16.0:
             ym = 0.5 * (b0[3] + b1[1])
             x0_d = max(12.0, min(b0[0], b1[0]))
             x1_d = min(W - 12.0, max(b0[2], b1[2]))
-            if free.fits(x0_d, ym - 2, x1_d, ym + 2, pad=0):
+            if _fits(x0_d, ym - 2, x1_d, ym + 2, pad=0):
                 dr.line([(x0_d * SS, ym * SS), (x1_d * SS, ym * SS)], fill=div_col, width=max(1, SS // 2))
 
     # 4. Опциональный общий заголовок листа, если сверху нет стандартной шапки.
@@ -1798,9 +1844,9 @@ def _render_multi_rgb(r5, rgb, lbl, pl, plan, lang, multi_info, smeta):
         tw, th = (bb[2] - bb[0]) / SS, (bb[3] - bb[1]) / SS
         tx = 0.5 * (W - tw)
         ty = 8.0
-        if free.fits(tx, ty, tx + tw, ty + th, pad=2):
+        if _fits(tx, ty, tx + tw, ty + th, pad=2):
             dr.text((tx * SS - bb[0], ty * SS - bb[1]), ttl, fill=text_col, font=f_t)
-            free.take(tx, ty, tx + tw, ty + th, pad=2)
+            _take(tx, ty, tx + tw, ty + th, pad=2)
 
     return _alpha_composite_masked(rgb, ov, lbl == 0)
 
@@ -2065,7 +2111,7 @@ def render_v5_overlays(r5, rgb, lbl, rids, pl, plan, base_style, lang, state, sm
             tags.append("v5-spaced-names")
 
     if state.get("multi") is not None:
-        rgb = _render_multi_rgb(r5, rgb, lbl, pl, plan, lang, state["multi"], smeta)
+        rgb = _render_multi_rgb(r5, rgb, lbl, pl, plan, lang, state["multi"], smeta, col_data=state.get("colonnade"))
         tags.append("v5-multi")
 
     if state.get("panel") is not None:

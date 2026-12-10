@@ -591,7 +591,7 @@ def _draw_stairs(dr, plan, pl, line_color, wobbly=False, rng=None):
                 _draw_arrow_head(dr, (ax, my0), (ax, my1 - 2), line_color, size=min(8.0, rw * 0.28))
 
 
-def _draw_furniture(rng, dr, plan, pl, line_color, accent_fill, density=0.6):
+def _draw_furniture(rng, dr, plan, pl, line_color, accent_fill, density=0.6, skip_hall_ids=None):
     """Рисует мебель, сантехнику, лифты и ряды мест внутри помещений (класс 3)."""
     sc = pl.px_per_m
     lw = max(1, int(round(0.85 * SS)))
@@ -682,6 +682,8 @@ def _draw_furniture(rng, dr, plan, pl, line_color, accent_fill, density=0.6):
                         dr.rectangle((cx - 0.62 * dw, ry - 0.5 * dh, cx + 0.62 * dw, ry + 0.5 * dh), fill=accent_fill, outline=line_color, width=lw)
         elif r.kind == "hall":
             # Ряды кресел / конференц-стол в большом зале (легкие тонкие штрихи).
+            if skip_hall_ids and r.id in skip_hall_ids:
+                continue
             if rad >= 24 and not r.is_curved:
                 sub_w = rad * 1.1
                 sub_h = rad * 0.9
@@ -1448,7 +1450,7 @@ def _draw_scale_bar_and_north(dr, x0, y0, line_col, font_path):
     dr.polygon([(nx, ny - r), (nx + r * 0.45, ny + r * 0.4), (nx, ny + r * 0.1)], outline=line_col)
 
 
-def _draw_building_captions(rng, dr, plan, pl, font_bold_path, text_col):
+def _draw_building_captions(rng, dr, plan, pl, font_bold_path, text_col, b0_min_y1=None):
     """Подписи под отдельными корпусами, если на листе 2-3 здания (класс 0)."""
     if plan.building_count <= 1:
         return
@@ -1458,7 +1460,8 @@ def _draw_building_captions(rng, dr, plan, pl, font_bold_path, text_col):
     f = fonts.load_font(font_bold_path, max(11, int(7.5 * SS)))
     for idx, bb in enumerate(plan.building_bboxes):
         cx = (pl.ox + 0.5 * (bb[0] + bb[2]) * pl.px_per_m) * SS
-        by = (pl.oy + bb[3] * pl.px_per_m) * SS + 8 * SS
+        y_bot = max(bb[3], b0_min_y1) if (idx == 0 and b0_min_y1 is not None) else bb[3]
+        by = (pl.oy + y_bot * pl.px_per_m) * SS + 8 * SS
         if by < pl.H * SS - 14:
             txt = chosen[idx % len(chosen)]
             tbb = dr.textbbox((0, 0), txt, font=f)
@@ -1648,7 +1651,8 @@ def render_sheet(rng, plan, pl, style_kind, lang="ru", v2=None):
     # 2. Координатные оси (CAD) и размерные цепочки (BTI / CAD / scan).
     if style_kind == "cad":
         axis_col = (145, 70, 70) if rng.random() < 0.35 else (90, 96, 108)
-        _draw_cad_grid_axes(dr, plan, pl, axis_col, font_path)
+        if not v2.get("_v5_multi"):
+            _draw_cad_grid_axes(dr, plan, pl, axis_col, font_path)
         _draw_dimension_chains(rng, dr, plan, pl, (70, 76, 86), font_path, mm_mode=True)
     elif style_kind == "bti" or (style_kind == "scan" and rng.random() < 0.6):
         _draw_dimension_chains(rng, dr, plan, pl, (55, 55, 58), font_path, mm_mode=(rng.random() < 0.5))
@@ -1661,7 +1665,7 @@ def render_sheet(rng, plan, pl, style_kind, lang="ru", v2=None):
         min(255, line_color[2] + 58),
     )
     _draw_stairs(dr, plan, pl, line_color, wobbly=(style_kind == "sketch"), rng=rng)
-    _draw_furniture(rng, dr, plan, pl, furn_line, accent_fill, density=furn_density)
+    _draw_furniture(rng, dr, plan, pl, furn_line, accent_fill, density=furn_density, skip_hall_ids=v2.get("_v5_pier_rooms"))
 
     # 4. Стены, окна, колонны и проемы/двери.
     _draw_walls(rng, dr, plan, pl, wall_mode, wall_fill, wall_outline, paper)
@@ -1748,7 +1752,7 @@ def render_sheet(rng, plan, pl, style_kind, lang="ru", v2=None):
 
     # Подписи корпусов (если на листе 2-3 здания и не v5-multi).
     if not v2.get("_v5_multi"):
-        _draw_building_captions(rng, dr, plan, pl, font_bold_path, text_color)
+        _draw_building_captions(rng, dr, plan, pl, font_bold_path, text_color, b0_min_y1=v2.get("_v5_colonnade_b0_y1"))
 
     # Сглаживающее уменьшение с 2x до точного размера листа (pl.W, pl.H).
     out = img.resize((pl.W, pl.H), Image.Resampling.LANCZOS)
