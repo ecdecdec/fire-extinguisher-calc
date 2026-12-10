@@ -1,5 +1,6 @@
 # Тесты генератора синтетических планов: классы, связность, IoU полигонов, размеры и воспроизводимость.
 
+import hashlib
 import json
 import os
 import tempfile
@@ -10,7 +11,7 @@ from PIL import Image
 import random
 from unittest import mock
 
-from tools.ai.synth import KINDS, gen, labels, layout, v2, v3
+from tools.ai.synth import KINDS, gen, labels, layout, v2, v3, v5
 
 
 VALID_CLASSES = {0, 1, 2, 3, 255}
@@ -426,6 +427,206 @@ class TestSynthGenerator(unittest.TestCase):
         """Тот же seed в v3 не получает тегов v4."""
         _, _, meta, _ = gen.generate_sample(5, set_version="v3")
         self.assertFalse([t for t in meta["tags"] if t.startswith("v4-")])
+
+    def test_v5_labels_and_invariants_across_kinds(self):
+        """Набор v5 на всех видах планов: только классы 0, 1, 2, 3, 255 и полные инварианты разметки."""
+        for idx, kind in enumerate(KINDS):
+            for rep in range(2):
+                seed = 70000 + idx * 50 + rep
+                force_photo = (rep == 1) if kind in ("evacuation", "bti", "colored") else None
+                rgb, lbl, meta, _ = gen.generate_sample(
+                    seed, kind=kind, force_photo=force_photo, set_version="v5",
+                )
+                uniq = set(int(v) for v in np.unique(lbl))
+                self.assertTrue(uniq.issubset(VALID_CLASSES), f"Недопустимые классы: {uniq}")
+                self._assert_sample_invariants(rgb, lbl, meta)
+
+    def test_v5_each_feature_forced_produces_tag_and_valid_labels(self):
+        """Каждый признак v5 можно включить принудительно, он дает свой тег и верную разметку."""
+        cases = [
+            ("colonnade", "bti", False, "v5-colonnade"),
+            ("colonnade", "scan", None, "v5-colonnade"),
+            ("window_ticks", "bti", False, "v5-window-ticks"),
+            ("window_ticks", "sketch", None, "v5-window-ticks"),
+            ("piers", "cad", None, "v5-piers"),
+            ("spaced_names", "bti", False, "v5-spaced-names"),
+            ("panel", "evacuation", False, "v5-panel"),
+            ("panel", "evacuation", True, "v5-panel"),
+            ("multi", "bti", False, "v5-multi"),
+            ("multi", "scan", None, "v5-multi"),
+        ]
+        for idx, (feat, kind, fp, tag) in enumerate(cases):
+            rgb, lbl, meta, _ = gen.generate_sample(
+                75000 + idx * 7, kind=kind, force_photo=fp, features={feat: True},
+            )
+            self.assertIn(tag, meta["tags"], f"Ожидался тег {tag} для {feat} ({kind})")
+            self._assert_sample_invariants(rgb, lbl, meta)
+            if feat == "panel":
+                # На панели большая часть кадра (вне плана) должна быть классом 0.
+                plan_frac = float((lbl != 0).sum()) / lbl.size
+                self.assertGreater(plan_frac, 0.08, f"Слишком мелкий план на панели: {plan_frac:.3f}")
+                self.assertLess(plan_frac, 0.50, f"Слишком крупный план на панели: {plan_frac:.3f}")
+
+    def test_v5_window_ticks_keep_wall_closed(self):
+        """Окна-засечки и разрывы наружных стен в разметке полностью остаются стеной (класс 1)."""
+        for seed in range(5):
+            rng = random.Random(76000 + seed)
+            plan = layout.generate_plan(rng, layout_family="bsp_rect", multi_building=False)
+            state = {}
+            ok = v5.apply_window_ticks(random.Random(seed + 1), plan, state)
+            self.assertTrue(ok)
+            self.assertTrue(plan.windows)
+            pl = labels.compute_sheet_placement(rng, plan, "bti", edge_touch=False)
+            lbl, _ = labels.render_labels(plan, pl)
+            for win in plan.windows:
+                mx = int(round(pl.ox + 0.5 * (win.p1[0] + win.p2[0]) * pl.px_per_m))
+                my = int(round(pl.oy + 0.5 * (win.p1[1] + win.p2[1]) * pl.px_per_m))
+                patch = lbl[max(0, my - 1):my + 2, max(0, mx - 1):mx + 2]
+                self.assertTrue(np.any(patch == 1), "Окно-засечка должно иметь класс 1 в разметке")
+                self.assertFalse(np.any(patch == 2), "Окно-засечка не должно быть проемом (класс 2)")
+
+    def test_v5_colonnade_floor_is_outside_and_columns_are_wall(self):
+        """Пол веранды v5-colonnade имеет класс 0, колонны имеют класс 1, лишних помещений нет."""
+        checked = 0
+        for seed in range(8):
+            rng = random.Random(77000 + seed)
+            plan = layout.generate_plan(rng, layout_family="bsp_rect", multi_building=False)
+            state = {}
+            if not v5.apply_colonnade(random.Random(seed + 11), plan, state):
+                continue
+            pl = labels.compute_sheet_placement(rng, plan, "bti", edge_touch=False)
+            lbl0, rids0 = labels.render_labels(plan, pl)
+            _, n_rooms_before = labels.connected_components_class3(lbl0, connectivity=8)
+
+            lbl = lbl0.copy()
+            rids = rids0.copy()
+            v5.apply_v5_labels(lbl, rids, plan, pl, state)
+            col_data = state.get("colonnade")
+            self.assertIsNotNone(col_data)
+
+            _, n_rooms_after = labels.connected_components_class3(lbl, connectivity=8)
+            self.assertEqual(n_rooms_before, n_rooms_after, "Веранда не должна создавать помещение")
+
+            # Колонны веранды отмечены классом 1.
+            self.assertGreater(len(col_data["px_columns"]), 0)
+            for px, py, _ in col_data["px_columns"]:
+                self.assertEqual(int(lbl[int(round(py)), int(round(px))]), 1)
+
+            # Пол веранды (за вычетом колонн и стен здания) имеет класс 0.
+            from PIL import ImageDraw as _ID
+            f_img = Image.new("L", (pl.W, pl.H), 0)
+            f_dr = _ID.Draw(f_img)
+            for fp in col_data["floor_polys"]:
+                pts = [(pl.ox + p[0] * pl.px_per_m, pl.oy + p[1] * pl.px_per_m) for p in fp]
+                f_dr.polygon(pts, fill=1)
+            floor_mask = (np.asarray(f_img, dtype=np.uint8) > 0) & (lbl0 == 0) & (~col_data["col_mask"])
+            self.assertGreater(int(floor_mask.sum()), 30)
+            self.assertTrue(np.all(lbl[floor_mask] == 0), "Пол веранды должен быть классом 0")
+            checked += 1
+        self.assertGreaterEqual(checked, 5)
+
+    def test_v5_piers_do_not_split_hall(self):
+        """Простенки и осевые колонны v5-piers имеют класс 1 и не делят зал на части."""
+        checked = 0
+        for seed in range(10):
+            rng = random.Random(78000 + seed)
+            fam = "big_rooms" if seed % 2 == 0 else "open_hall"
+            plan = layout.generate_plan(rng, layout_family=fam, multi_building=False)
+            state = {}
+            if not v5.apply_piers(random.Random(seed + 23), plan, state):
+                continue
+            pl = labels.compute_sheet_placement(rng, plan, "bti", edge_touch=False)
+            lbl, rids = labels.render_labels(plan, pl)
+            v5.apply_v5_labels(lbl, rids, plan, pl, state)
+            piers_list = state.get("piers") or []
+            if not piers_list:
+                continue
+            for hspec in piers_list:
+                rid = hspec["room_id"]
+                self.assertGreater(len(hspec.get("px_stubs", [])), 0)
+                rm = (rids == rid) & (lbl == 3)
+                c4, _ = labels._scanline_runs_components(rm, connectivity=4)
+                c8, _ = labels._scanline_runs_components(rm, connectivity=8)
+                self.assertEqual(len(c4), 1, f"Простенки разделили зал {rid} (4-связность) при seed={seed}")
+                self.assertEqual(len(c8), 1, f"Простенки разделили зал {rid} (8-связность) при seed={seed}")
+            checked += 1
+        self.assertGreaterEqual(checked, 6)
+
+        # Полный прогон generate_sample с принудительными простенками проверяет и IoU полигонов.
+        for seed in (78100, 78101, 78102):
+            rgb, lbl, meta, _ = gen.generate_sample(
+                seed, kind="bti", force_photo=False, layout_family="big_rooms", features={"piers": True},
+            )
+            self.assertIn("v5-piers", meta["tags"])
+            self._assert_sample_invariants(rgb, lbl, meta)
+
+    def test_v5_leaves_v1_to_v4_unchanged_and_writes_index_stats(self):
+        """Наборы v1-v4 не меняются при тех же seed, а v5 пишет статистику v5Features в index.json."""
+        expected_png = {
+            "v1": {5: "46d30e17b3b791ff", 12: "f11faffe395c9506", 101: "2863b572d834c593", 202: "2f28895a72efa052", 303: "8b5e38a58d2fbf0f"},
+            "v2": {5: "46d30e17b3b791ff", 12: "aeccb47be3c14b14", 101: "2863b572d834c593", 202: "2f28895a72efa052", 303: "8b5e38a58d2fbf0f"},
+            "v3": {5: "46d30e17b3b791ff", 12: "aeccb47be3c14b14", 101: "2863b572d834c593", 202: "2f28895a72efa052", 303: "8b5e38a58d2fbf0f"},
+            "v4": {5: "46d30e17b3b791ff", 12: "aeccb47be3c14b14", 101: "2863b572d834c593", 202: "2f28895a72efa052", 303: "8b5e38a58d2fbf0f"},
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            for sv, seed_hashes in expected_png.items():
+                sub = os.path.join(tmp, sv)
+                os.makedirs(sub)
+                for s, h_exp in seed_hashes.items():
+                    rgb, lbl, meta, jq = gen.generate_sample(s, set_version=sv)
+                    self.assertFalse(any(t.startswith("v5-") for t in meta["tags"]))
+                    gen.save_sample(sub, s, rgb, lbl, meta, jq)
+                    png_p = os.path.join(sub, f"{s:06d}.png")
+                    with open(png_p, "rb") as f:
+                        h_got = hashlib.sha256(f.read()).hexdigest()[:16]
+                    self.assertEqual(h_got, h_exp, f"Разметка {sv} изменилась при seed={s}")
+
+            # Если в v5 ни один признак v5 не сработал, пример полностью совпадает с v4 (независимый r5).
+            found_same = False
+            for s in range(1, 60):
+                rgb4, lbl4, meta4, jq4 = gen.generate_sample(s, set_version="v4")
+                rgb5, lbl5, meta5, jq5 = gen.generate_sample(s, set_version="v5")
+                if not any(t.startswith("v5-") for t in meta5["tags"]):
+                    found_same = True
+                    self.assertEqual(jq4, jq5)
+                    self.assertEqual(meta4, meta5)
+                    self.assertTrue(np.array_equal(lbl4, lbl5))
+                    self.assertTrue(np.array_equal(np.asarray(rgb4), np.asarray(rgb5)))
+                    break
+            self.assertTrue(found_same, "Не найден пример без признаков v5 для проверки независимости r5")
+
+            # Мини-набор v5 пишет v5Features и v5FeatureFractions в index.json.
+            summary = gen.generate_dataset(
+                out_root=tmp, set_name="mini-v5", train_count=12, val_count=4,
+                seed=888, workers=1, set_version="v5",
+            )
+            self.assertEqual(summary["setVersion"], "v5")
+            with open(os.path.join(tmp, "mini-v5", "train", "index.json"), encoding="utf-8") as f:
+                idx_data = json.load(f)
+            self.assertIn("v5Features", idx_data)
+            self.assertIn("v5FeatureFractions", idx_data)
+            self.assertIn("v5AnyFeatureFraction", idx_data)
+            self.assertIn("v5FeatureRates", idx_data["params"])
+
+    def test_v5_feature_picker_rates(self):
+        """Частоты выбора признаков v5 близки к заданным в FEATURE_RATES."""
+        n = 1000
+        bti_f = [v5.pick_features(random.Random(i), "bti", False) for i in range(n)]
+        ev_f = [v5.pick_features(random.Random(i), "evacuation", True) for i in range(n)]
+        self.assertGreater(sum(f["colonnade"] for f in bti_f) / n, 0.15)
+        self.assertLess(sum(f["colonnade"] for f in bti_f) / n, 0.27)
+        self.assertGreater(sum(f["window_ticks"] for f in bti_f) / n, 0.29)
+        self.assertLess(sum(f["window_ticks"] for f in bti_f) / n, 0.41)
+        self.assertGreater(sum(f["spaced_names"] for f in bti_f) / n, 0.19)
+        self.assertLess(sum(f["spaced_names"] for f in bti_f) / n, 0.31)
+        self.assertGreater(sum(f["multi"] for f in bti_f) / n, 0.06)
+        self.assertLess(sum(f["multi"] for f in bti_f) / n, 0.15)
+        self.assertGreater(sum(f["piers"] for f in bti_f) / n, 0.19)
+        self.assertLess(sum(f["piers"] for f in bti_f) / n, 0.31)
+        self.assertGreater(sum(f["panel"] for f in ev_f) / n, 0.08)
+        self.assertLess(sum(f["panel"] for f in ev_f) / n, 0.17)
+        self.assertGreater(sum(f["colonnade"] for f in ev_f) / n, 0.04)
+        self.assertLess(sum(f["colonnade"] for f in ev_f) / n, 0.13)
 
 
 if __name__ == "__main__":

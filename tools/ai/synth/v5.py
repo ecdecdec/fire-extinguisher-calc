@@ -939,37 +939,55 @@ def compute_panel_placement(r5, plan, will_photo=False):
     bh = max(1.0, by1 - by0)
     b_aspect = bw / bh
 
-    # Выбираем ориентацию панели: в основном горизонтальная (как настенный стенд).
-    landscape = (b_aspect < 1.45 and r5.random() < 0.80) or (r5.random() < 0.65)
-    if landscape:
+    # Подбираем форму панели и сторону под пропорции здания, чтобы план плотно заполнял свою карточку.
+    if b_aspect <= 1.15:
+        landscape = True
         W = 512
-        H = (r5.randint(300, 412) // 2) * 2
-        side = r5.choices(["left", "right", "top", "bottom"], weights=[48, 38, 7, 7])[0]
-    else:
+        H = (r5.randint(320, 408) // 2) * 2
+        side = "left" if r5.random() < 0.56 else "right"
+    elif b_aspect >= 1.55:
+        landscape = False
         H = 512
-        W = (r5.randint(316, 420) // 2) * 2
-        side = r5.choices(["top", "bottom", "left", "right"], weights=[45, 30, 15, 10])[0]
+        W = (r5.randint(340, 444) // 2) * 2
+        side = "top" if r5.random() < 0.62 else "bottom"
+    else:
+        if r5.random() < 0.65:
+            landscape = True
+            W = 512
+            H = (r5.randint(304, 376) // 2) * 2
+            side = "left" if r5.random() < 0.56 else "right"
+        else:
+            landscape = False
+            H = 512
+            W = (r5.randint(340, 440) // 2) * 2
+            side = "top" if r5.random() < 0.60 else "bottom"
 
-    theme = r5.choices(["dark_plaque", "white_board", "tinted_board"], weights=[42, 36, 22])[0]
-    pad = r5.randint(8, 14)
-    gap = r5.randint(8, 12)
-    has_bottom_legend = (side in ("left", "right")) and (r5.random() < 0.72)
-    leg_h = r5.randint(36, 52) if has_bottom_legend else 0
-
-    # Оцениваем долю площади здания в его bbox, чтобы фактическая площадь плана попала в 15-45% кадра.
-    rooms_area = sum(r.area_m2 for r in plan.rooms)
-    fill_ratio = max(0.45, min(1.0, rooms_area / max(1e-3, bw * bh)))
-    # После фото-обработки стенд занимает ~72-88% площади кадра, поэтому на листе даем чуть больше.
-    target_box_frac = r5.uniform(0.30, 0.44) if will_photo else r5.uniform(0.22, 0.40)
-    target_box_frac = min(0.48, max(0.20, target_box_frac / max(0.70, math.sqrt(fill_ratio))))
-
+    theme = r5.choices(["dark_plaque", "white_board", "tinted_board"], weights=[44, 34, 22])[0]
+    pad = r5.randint(7, 12)
+    gap = r5.randint(7, 10)
     inner_w = W - 2 * pad
     inner_h = H - 2 * pad
 
+    # Целевая доля площади самого прямоугольника плана (на листе чуть больше для photo-кадра).
+    rooms_area = sum(r.area_m2 for r in plan.rooms)
+    fill_ratio = max(0.50, min(1.0, rooms_area / max(1e-3, bw * bh)))
+    target_plan_frac = r5.uniform(0.32, 0.44) if will_photo else r5.uniform(0.24, 0.38)
+    target_box_area = min(0.47, target_plan_frac / max(0.75, math.sqrt(fill_ratio))) * W * H
+
+    in_pad = 8
     if side in ("left", "right"):
+        has_bottom_legend = r5.random() < 0.78
+        leg_h = r5.randint(44, 62) if has_bottom_legend else 0
         avail_h = inner_h - (leg_h + gap if has_bottom_legend else 0)
-        # Ширина карточки плана подбирается из целевой доли площади (обычно 34-48% ширины панели).
-        plan_card_w = int(round(max(inner_w * 0.34, min(inner_w * 0.48, (target_box_frac * W * H) / max(80.0, avail_h * 0.88)))))
+        # Выбираем ширину карточки плана так, чтобы пропорции карточки были близки к b_aspect.
+        ideal_w = math.sqrt(target_box_area * b_aspect) + 2 * in_pad
+        plan_card_w = int(round(max(inner_w * 0.38, min(inner_w * 0.52, ideal_w))))
+        # Если здание шире карточки, немного увеличиваем нижнюю легенду, подгоняя высоту карточки.
+        ideal_h = (plan_card_w - 2 * in_pad) / max(0.35, b_aspect) + 2 * in_pad
+        if has_bottom_legend and ideal_h < avail_h - 14 and ideal_h >= 120:
+            new_avail_h = int(round(max(120.0, min(avail_h, ideal_h * 1.12))))
+            leg_h = inner_h - new_avail_h - gap
+            avail_h = new_avail_h
         info_w = inner_w - plan_card_w - gap
         if side == "left":
             plan_card = (pad, pad, pad + plan_card_w, pad + avail_h)
@@ -980,7 +998,9 @@ def compute_panel_placement(r5, plan, will_photo=False):
             plan_card = (pad + info_w + gap, pad, W - pad, pad + avail_h)
             legend_box = (pad + info_w + gap, pad + avail_h + gap, W - pad, H - pad) if has_bottom_legend else None
     else:
-        plan_card_h = int(round(max(inner_h * 0.30, min(inner_h * 0.44, (target_box_frac * W * H) / max(80.0, inner_w * 0.86)))))
+        has_bottom_legend = False
+        ideal_h = math.sqrt(target_box_area / max(0.4, b_aspect)) + 2 * in_pad
+        plan_card_h = int(round(max(inner_h * 0.32, min(inner_h * 0.48, ideal_h))))
         if side == "top":
             plan_card = (pad, pad, W - pad, pad + plan_card_h)
             info_box = (pad, pad + plan_card_h + gap, W - pad, H - pad)
@@ -989,20 +1009,18 @@ def compute_panel_placement(r5, plan, will_photo=False):
             plan_card = (pad, H - pad - plan_card_h, W - pad, H - pad)
         legend_box = None
 
-    # Вписываем здание внутрь plan_card с отступом.
-    in_pad = 10
+    # Вписываем здание внутрь plan_card с минимальным отступом.
     ax0 = plan_card[0] + in_pad
     ay0 = plan_card[1] + in_pad
     ax1 = plan_card[2] - in_pad
     ay1 = plan_card[3] - in_pad
-    aw = max(48, ax1 - ax0)
-    ah = max(48, ay1 - ay0)
+    aw = max(56, ax1 - ax0)
+    ah = max(56, ay1 - ay0)
 
     fit_sc = min(aw / bw, ah / bh)
-    # Ограничиваем масштаб, чтобы здание не превышало ~44% кадра (или ~48% листа до фото).
-    max_area_px = (0.44 if will_photo else 0.40) * W * H
+    max_area_px = (0.48 if will_photo else 0.42) * W * H
     area_sc = math.sqrt(max_area_px / max(1.0, bw * bh * fill_ratio))
-    px_per_m = min(fit_sc * r5.uniform(0.88, 0.98), area_sc, 24.0)
+    px_per_m = min(fit_sc * r5.uniform(0.92, 0.99), area_sc, 24.0)
     px_per_m = max(px_per_m, min(fit_sc * 0.96, 4.2))
 
     draw_w = bw * px_per_m
