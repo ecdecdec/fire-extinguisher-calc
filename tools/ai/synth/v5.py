@@ -421,7 +421,7 @@ def apply_colonnade(r5, plan, state):
         return (bx1 + 0.05, a, bx1 + d + 1.4, b)
 
     # Отфильтровываем стороны, где веранда задела бы другой корпус.
-    ok_faces = {s: sp for s, sp in faces.items() if not _rect_intersects_any_room(_side_rect(s, sp, depth), plan, pad=0.2)}
+    ok_faces = {s: sp for s, sp in faces.items() if not _rect_intersects_any_room(_side_rect(s, sp, depth), plan, pad=0.0)}
     if not ok_faces:
         return False
 
