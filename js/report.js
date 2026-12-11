@@ -301,9 +301,28 @@
     };
   }
 
-  function schemeBlock(caption, sc, width) {
+  function schemeBlock(caption, sc, width, roomMap) {
     const pic = PL.svg(sc, width, 230);
+    if (roomMap && pic.rooms) {
+      pic.rooms.forEach(function (rm) { roomMap[rm.no] = rm.name; });
+    }
     return { width: width, stack: [{ svg: pic.svg, width: pic.width, height: pic.height, alignment: 'center' }, { text: caption, style: 'caption', alignment: 'center', margin: [0, 3, 0, 0] }] };
+  }
+
+  // Компактная расшифровка номеров помещений на схеме этажа: «3–6: Кладовая, 7: Венткамера».
+  function formatRoomLegend(roomMap) {
+    const nos = Object.keys(roomMap).map(Number).sort(function (a, b) { return a - b; });
+    if (!nos.length) return '';
+    const groups = [];
+    for (let i = 0; i < nos.length; i++) {
+      const no = nos[i], name = roomMap[no];
+      const prev = groups[groups.length - 1];
+      if (prev && prev.name === name && prev.to + 1 === no) prev.to = no;
+      else groups.push({ from: no, to: no, name: name });
+    }
+    return groups.map(function (g) {
+      return (g.from === g.to ? String(g.from) : (g.from + '–' + g.to)) + ': ' + g.name;
+    }).join(', ');
   }
 
   // «ОП 3, ОУ 1»; прочие отметки (пожарные краны, выходы…) — в условных обозначениях, не в подписи.
@@ -440,22 +459,32 @@
         const width = wide ? 500 : (both ? 240 : 400);
         const extra = sc.want.ext.filter(function (e) { return e.extra; }).length;
         const blocks = [];
+        const roomMap = {};
         if (both) {
           const capFact = kk
             ? kr.schemeFactCaption(countMarks(sc.fact, true))
             : ('а) фактическое размещение, отмечено при осмотре: ' + countMarks(sc.fact));
-          blocks.push(schemeBlock(capFact, sc.fact, width));
+          blocks.push(schemeBlock(capFact, sc.fact, width, roomMap));
         }
         const capWant = kk
           ? kr.schemeWantCaption(both, countMarks(sc.want, true), extra)
           : ((both ? 'б) ' : '') + 'размещение по расчёту: ' + countMarks(sc.want) + (extra ? ', из них по расстоянию ' + extra : ''));
-        blocks.push(schemeBlock(capWant, sc.want, width));
+        blocks.push(schemeBlock(capWant, sc.want, width, roomMap));
         if (sc.want.rects.some(function (r) { return r.approx; })) approx = true;
         if (sc.want.rects.some(function (r) { return r.poly; })) planned = true;
         const body = wide || !both
           ? { stack: blocks.map(function (x) { return { stack: x.stack, margin: [0, 0, 0, 8] }; }) }
           : { columns: blocks, columnGap: 14 };
-        content.push({ stack: [{ text: sc.name, bold: true, margin: [0, 6, 0, 4] }, body], unbreakable: true, margin: [0, 0, 0, 8] });
+        const floorStack = [{ text: sc.name, bold: true, margin: [0, 6, 0, 4] }, body];
+        const roomLegend = formatRoomLegend(roomMap);
+        if (roomLegend) {
+          floorStack.push({
+            text: kk ? kr.schemeRoomsLegend(roomLegend) : ('Помещения на схеме: ' + roomLegend + '.'),
+            style: 'caption',
+            margin: [0, 3, 0, 0]
+          });
+        }
+        content.push({ stack: floorStack, unbreakable: true, margin: [0, 0, 0, 8] });
       });
       // условные обозначения: знаки по ГОСТ 12.4.026-2015, буквы типа огнетушителя по ГОСТ 28130-89 (п. 1.2, 1.5)
       const kinds = PL.kindsOf([].concat.apply([], schemes.map(function (sc) { return [sc.fact, sc.want]; })));
