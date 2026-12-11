@@ -117,7 +117,6 @@ input:focus-visible, select:focus-visible, button:focus-visible, summary:focus-v
 .brand__icon { display: block; width: 24px; height: 24px; border-radius: 6px; flex: 0 0 auto; }
 .brand__name { font-size: 16px; line-height: 20px; font-weight: 600; color: var(--ink); }
 .tabs { display: none; }
-.short { display: none; }
 
 .menu { position: relative; }
 .menu__panel {
@@ -465,8 +464,6 @@ input.linkbox { font: 400 12px/20px var(--sans); }
   .brand__icon { width: 22px; height: 22px; border-radius: 5px; }
   .brand__name { font-size: 15px; }
   .top__in .btn--sm { padding: 0 10px; }
-  .full { display: none; }
-  .short { display: inline; }
   .top__norms { display: none; }
   .menu { position: static; }
   .menu__panel { left: 16px; right: 16px; top: calc(var(--top) - 4px); width: auto; max-width: none; }

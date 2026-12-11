@@ -340,7 +340,7 @@
           <button type="button" class="icon icon--danger" title="Удалить объект" aria-label="Удалить объект" data-test="object-del" @click="removeObject(o.id)" v-html="iconTrash"></button>
         </div>
         <div class="menu__foot">
-          <button type="button" class="link" data-test="menu-new" @click="newObject">Новый объект</button>
+          <button type="button" class="link" data-test="menu-new" @click="newObject">Новый расчёт</button>
           <button type="button" class="link" data-test="open-file" @click="openFilePicker">Открыть файл</button>
         </div>
         <div class="menu__foot">
@@ -362,7 +362,7 @@
       </div>
     </div>
     <button type="button" class="btn btn--sm btn--quiet top__norms" data-test="norms" @click="openLibrary()">Нормы</button>
-    <button type="button" class="btn btn--sm" data-test="new" @click="newObject"><span class="full">Новый расчёт</span><span class="short">Новый</span></button>
+    <button type="button" class="btn btn--sm" data-test="new" @click="newObject">Новый расчёт</button>
   </div>
   <nav class="tabs" aria-label="Разделы">
     <button type="button" :class="['tab', { 'tab--on': tab === 'input' }]" data-test="tab-input" @click="go('input')">Помещения<span class="tab__n" v-if="result.summary.rooms">{{ result.summary.rooms }}</span></button>
@@ -500,7 +500,7 @@
       <div class="plan">
         <div class="plan__head">
           <button type="button" class="btn btn--sm" data-test="plan-toggle" :aria-expanded="floor.plan.open" @click="floor.plan.open = !floor.plan.open">{{ floor.plan.open ? 'Скрыть схему' : 'Схема этажа' }}</button>
-          <button type="button" class="btn btn--sm" data-test="bp-open" @click="openBp(floor)">{{ floor.blueprint ? 'Заменить план этажа' : 'Загрузить план этажа' }}</button>
+          <button type="button" class="btn btn--sm" data-test="bp-open" @click="openBp(floor)">{{ floor.blueprint ? 'Заменить план этажа' : 'Найти помещения по плану' }}</button>
           <span class="plan__stat" data-test="plan-stat">{{ planStat(floor) }}</span>
         </div>
         <template v-if="floor.plan.open">
@@ -654,7 +654,7 @@
             <h3>{{ f.name }}</h3>
             <span class="floorres__meta">{{ floorSummary(f) }}</span>
             <span class="spacer"></span>
-            <button type="button" class="link" @click="toggleFloor(f)">{{ floorOpen(f) ? 'Скрыть расчёты' : 'Все расчёты' }}</button>
+            <button type="button" class="link" @click="toggleFloor(f)">{{ floorOpen(f) ? 'Скрыть расчёты' : 'Показать расчёты' }}</button>
           </div>
 
           <div class="unit" v-for="u in f.units" :key="u.id">
@@ -736,7 +736,7 @@
             <ul><li v-for="(a, i) in methodology" :key="i">{{ a }}</li></ul>
             <div>Нормативные источники</div>
             <ul><li v-for="s in sources" :key="s.id">{{ s.title }}</li></ul>
-            <p><button type="button" class="link" data-test="fold-norms" @click="openLibrary()">Тексты пунктов норм: справочник</button></p>
+            <p>Тексты пунктов: <button type="button" class="link" data-test="fold-norms" @click="openLibrary()">Нормы</button></p>
           </div>
         </details>
       </div>
@@ -808,7 +808,7 @@
         <p class="hint">Снимайте прямо, чтобы план был целиком в кадре.</p>
         <div class="bp__actions">
           <label class="btn btn--primary" v-if="touch">Сфотографировать план<input type="file" accept="image/*" capture="environment" class="sr" data-test="bp-camera" @change="pickBpFile"></label>
-          <label :class="['btn', { 'btn--primary': !touch }]">{{ touch ? 'Выбрать из галереи' : 'Выбрать фото или картинку' }}<input type="file" accept="image/*" class="sr" data-test="bp-file" @change="pickBpFile"></label>
+          <label :class="['btn', { 'btn--primary': !touch }]">Выбрать файл плана<input type="file" accept="image/*" class="sr" data-test="bp-file" @change="pickBpFile"></label>
           <button type="button" class="btn" data-test="bp-example" @click="loadBpExample">Пример: план школы</button>
         </div>
         <p class="bp__error" v-if="bp.error">{{ bp.error }}</p>
@@ -828,7 +828,7 @@
           <div class="bp__actions">
             <button type="button" class="btn btn--primary" data-test="bp-run" :disabled="!bpReady || bp.busy" @click="runBp">{{ bp.busy ? 'Поиск помещений…' : 'Найти помещения' }}</button>
             <button type="button" class="btn btn--quiet" v-if="bp.pts.length" @click="bp.pts = []">Сбросить точки</button>
-            <label class="btn btn--quiet" v-if="!bp.busy">Другое фото<input type="file" accept="image/*" class="sr" data-test="bp-file" @change="pickBpFile"></label>
+            <label class="btn btn--quiet" v-if="!bp.busy">Выбрать файл плана<input type="file" accept="image/*" class="sr" data-test="bp-file" @change="pickBpFile"></label>
           </div>
         </template>
         <template v-else>
@@ -926,7 +926,7 @@
 <footer class="bar">
   <div class="bar__in">
     <div class="bar__sum"><span class="bar__label">Требуется по нормам</span><b>{{ totalsLine }}</b></div>
-    <button type="button" class="btn btn--primary" v-if="tab === 'input'" @click="go('result')">К результату</button>
+    <button type="button" class="btn btn--primary" v-if="tab === 'input'" @click="go('result')">Открыть итог</button>
     <button type="button" class="btn btn--primary" v-else :disabled="!result.totals.length" @click="openPdf">Сохранить PDF</button>
   </div>
 </footer>
@@ -1042,13 +1042,20 @@
       // Подсказка над этажами видна всегда: имя объекта и введённые помещения её не убирают.
       // Кнопка открывает план последнего этажа, если он пуст, иначе добавляет этаж.
       planTip: function () {
-        const self = this, floors = this.floors, last = floors[floors.length - 1];
+        const floors = this.floors, last = floors[floors.length - 1];
         const withPlan = floors.filter(function (f) { return f.blueprint; }).map(function (f) { return f.name; });
+        const blankLast = !!(last && this.floorBlank(last));
         let text;
-        if (withPlan.length) text = 'По плану: ' + withPlan.join(', ') + '. Следующий этаж тоже можно загрузить по фото плана.';
-        else if (floors.every(function (f) { return self.floorBlank(f); })) text = 'Помещения этажа можно найти по фото плана эвакуации или техпаспорта.';
-        else text = 'Помещения этажа можно найти по фото плана эвакуации или техпаспорта.';
-        const label = last && this.floorBlank(last) ? 'Загрузить план' + (floors.length > 1 ? ': ' + last.name : '') : 'Добавить этаж по плану';
+        if (withPlan.length && blankLast) {
+          text = 'По плану: ' + withPlan.join(', ') + '; для «' + last.name + '» план ещё не загружен.';
+        } else if (withPlan.length) {
+          text = 'По плану: ' + withPlan.join(', ') + '.';
+        } else if (floors.length > 1 && blankLast) {
+          text = 'Помещения для «' + last.name + '» можно найти по фото плана.';
+        } else {
+          text = 'Помещения этажа можно найти по фото плана эвакуации или техпаспорта.';
+        }
+        const label = blankLast ? 'Найти помещения по плану' : 'Добавить этаж по плану';
         return { text: text, label: label };
       },
       bpFont: function () { return this.bp ? Math.max(12, Math.round(this.bp.w / 85)) : 12; },
