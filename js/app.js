@@ -16,7 +16,7 @@
   const N = window.FireNorms, E = window.FireEngine, P = window.FirePresets, R = window.FireReport;
   const PL = window.FirePlan, SH = window.FireShare, V = window.FireVision;
   const S = window.FireSigns, LIB = window.FireLibrary || [], PF = window.FirePlatform, ST = window.FireStore;
-  const UI_FONT = 'IBM Plex Sans, Segoe UI, Arial, sans-serif';
+  const UI_FONT = "system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif";
 
   // ?ns=имя: отдельное хранилище (им пользуется страница проверки интерфейса,
   // чтобы не трогать рабочие данные).
@@ -326,7 +326,7 @@
     <span class="net" v-if="offline && webApp" data-test="offline">без сети</span>
     <span class="spacer"></span>
     <div class="menu">
-      <button type="button" class="btn btn--sm btn--quiet" data-test="objects" :aria-expanded="menuOpen" @click.stop="menuOpen = !menuOpen">Объекты <span class="mono muted">{{ objects.length }}</span></button>
+      <button type="button" class="btn btn--sm btn--quiet" data-test="objects" :aria-expanded="menuOpen" @click.stop="menuOpen = !menuOpen">Объекты <span class="num muted">{{ objects.length }}</span></button>
       <div class="menu__panel" v-if="menuOpen" @click.stop>
         <div :class="['menu__item', { 'menu__item--on': o.id === current.id }]" v-for="o in objects" :key="o.id">
           <button type="button" class="menu__open" data-test="object" @click="openObject(o.id)">

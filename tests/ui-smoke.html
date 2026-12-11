@@ -84,7 +84,7 @@
     const totals = () => qa('.total').map(t => text(t.querySelector('.total__code')) + ':' + parseInt(text(t.querySelector('.total__n')), 10));
     const chipsOn = roomEl => Array.from(roomEl.querySelectorAll('.m-classes .chip--on')).map(text).join('');
     const title = () => q('[data-test=title]').value;
-    const objectsCount = () => parseInt(text(q('[data-test=objects] .mono')), 10);
+    const objectsCount = () => parseInt(text(q('[data-test=objects] .num')), 10);
     const toast = () => text(q('.toast'));
     const checkRows = () => qa('.pane--result .table tbody tr').map(tr =>
       Array.from(tr.cells).map(c => (c.querySelector('input') ? c.querySelector('input').value : text(c))));
@@ -595,9 +595,9 @@
           g.textAlign = 'center';
           g.textBaseline = 'middle';
           labels.forEach(l => {
-            g.font = '500 22px "IBM Plex Sans", Arial, sans-serif';
+            g.font = '500 22px "Segoe UI", Arial, sans-serif';
             g.fillText(l.name, X(l.cx), Y(l.cy) - 16);
-            g.font = '400 20px "IBM Plex Sans", Arial, sans-serif';
+            g.font = '400 20px "Segoe UI", Arial, sans-serif';
             g.fillText(l.area, X(l.cx), Y(l.cy) + 16);
           });
         }
