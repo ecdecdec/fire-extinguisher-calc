@@ -1,16 +1,39 @@
+# Обновления зависимостей раз в месяц, одним PR на минорные и патч-версии и одним на мажорные.
 version: 2
 updates:
   - package-ecosystem: npm
     directory: /
     schedule:
-      interval: weekly
-    open-pull-requests-limit: 5
+      interval: monthly
+    open-pull-requests-limit: 2
+    commit-message:
+      prefix: "Обновление (приложение 2.0)"
+    groups:
+      minor-patch:
+        update-types: [minor, patch]
+      major:
+        update-types: [major]
   - package-ecosystem: npm
     directory: /native
     schedule:
-      interval: weekly
-    open-pull-requests-limit: 5
+      interval: monthly
+    open-pull-requests-limit: 2
+    commit-message:
+      prefix: "Обновление (Android и Windows)"
+    groups:
+      minor-patch:
+        update-types: [minor, patch]
+      major:
+        update-types: [major]
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
+    open-pull-requests-limit: 2
+    commit-message:
+      prefix: "Обновление (CI)"
+    groups:
+      minor-patch:
+        update-types: [minor, patch]
+      major:
+        update-types: [major]
