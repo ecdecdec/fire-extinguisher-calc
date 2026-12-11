@@ -1,13 +1,13 @@
 <template>
   <div class="section-block">
     <div v-if="audit.findings.length" class="section-block" data-testid="result-violations">
-      <h3 class="section-heading">{{ t('result.violationsTitle') }}</h3>
+      <h3 class="section-heading">{{ t(titleKey) }}</h3>
       <ol class="violations-list">
         <li
-          v-for="(item, idx) in audit.findings"
+          v-for="(item, idx) in ordered"
           :key="idx"
           class="violation-card"
-          :class="item.level === 'bad' ? 'violation-card--bad' : 'violation-card--warn'"
+          :class="'violation-card--' + item.level"
         >
           <div class="violation-line">
             <span class="violation-line__label">{{ t('result.violationPlace') }}:</span>
@@ -24,7 +24,7 @@
           <div class="violation-line">
             <span class="violation-line__label">{{ t('result.violationNorm') }}:</span>
             <span>
-              {{ item.level === 'warn' ? item.ref + ', ' + t('result.checkOnSite') : item.ref }}
+              {{ item.level === 'warn' ? item.ref + ', ' + t('result.checkOnSite') : item.level === 'note' ? item.ref + ', ' + t('result.recommended') : item.ref }}
             </span>
           </div>
         </li>
@@ -43,15 +43,27 @@
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import type { AuditFinding, AuditResult } from '@/engine';
 
-defineProps<{
+const props = defineProps<{
   audit: AuditResult;
   warnings: string[];
 }>();
 
 const { t } = useI18n();
+
+// рекомендации (level 'note') нарушениями не являются: идут после нарушений, заголовок называет их отдельно
+const ordered = computed(() => {
+  const list = props.audit.findings;
+  return list.filter((f) => f.level !== 'note').concat(list.filter((f) => f.level === 'note'));
+});
+const titleKey = computed(() => {
+  const notes = props.audit.findings.filter((f) => f.level === 'note').length;
+  if (!notes) return 'result.violationsTitle';
+  return notes === props.audit.findings.length ? 'result.recommendationsTitle' : 'result.violationsAndRecommendationsTitle';
+});
 
 function placeText(item: AuditFinding): string {
   return item.place ? item.floor + ', ' + item.place : item.floor;
@@ -86,6 +98,10 @@ function placeText(item: AuditFinding): string {
 
 .violation-card--warn {
   border-left-color: var(--app-border);
+}
+
+.violation-card--note {
+  border-left-color: var(--app-border-subtle);
 }
 
 .violation-line {

@@ -527,7 +527,7 @@ export interface FloorScene {
 }
 
 export interface AuditFinding {
-  level: 'bad' | 'warn';
+  level: 'bad' | 'warn' | 'note';
   floorId: string;
   floor: string;
   text: string;

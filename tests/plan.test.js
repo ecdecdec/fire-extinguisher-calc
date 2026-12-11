@@ -114,7 +114,7 @@ test('расположение можно закрепить; новые пом�
 
 // ---------- схема: расстояние и нарушения ----------
 
-test('пример «бизнес-центр»: три нарушения на первом этаже, второй этаж в норме', () => {
+test('пример «бизнес-центр»: два нарушения и рекомендация на первом этаже, второй этаж в норме', () => {
   const x = check(P.EXAMPLES.business.build());
   assert.equal(x.result.floors[0].fromPlan, true);
   assert.equal(x.audit.status, 'bad');
@@ -124,7 +124,8 @@ test('пример «бизнес-центр»: три нарушения на �
   assert.ok(text.includes('Недостаточно порошковых огнетушителей (ОП): установлено 3 из 4 требуемых.'));
   assert.ok(text.includes('Недостаточно углекислотных огнетушителей (ОУ): установлено 0 из 1 требуемого.'));
   assert.ok(text.includes('«Серверная»: установлен порошковый огнетушитель'));
-  assert.ok(x.audit.findings.every(f => f.level === 'bad' && f.ref.startsWith('Прил. 3')));
+  assert.deepEqual(x.audit.findings.map(f => f.level), ['bad', 'bad', 'note']);
+  assert.ok(x.audit.findings.every(f => f.ref.startsWith('Прил. 3')));
   assert.equal(x.audit.floors[0].cover.bad, 0);
   assert.deepEqual(x.audit.floors[1].findings, []);
 });
@@ -161,13 +162,20 @@ test('п. 4 на схеме: в длинном коридоре с одним о
   assert.deepEqual(check(input).audit.findings, []);
 });
 
-test('порошковый в серверной — нарушение; где табл. 1 сама требует порошковый — нет', () => {
+test('порошковый в серверной: рекомендация по п. 9, не нарушение; где табл. 1 сама требует порошковый, записи нет', () => {
   const input = { kind: 'public', floors: [{ rooms: [room('s', 'Серверная', 20, { sensitive: true }), room('o', 'Офис', 100)],
     plan: { ext: [{ k: 's:0', u: 0.5, v: 0.5, t: 'ou' }, { k: 'o:0', u: 0.5, v: 0.5, t: 'op' }] } }] };
   assert.deepEqual(check(input).audit.findings, []);
   input.floors[0].plan.ext[0].t = 'op';
-  const bad = check(input).audit.findings.map(f => f.text).join('\n');
-  assert.ok(bad.includes('«Серверная»: установлен порошковый огнетушитель'));
+  const found = check(input).audit.findings.filter(f => f.kind === 'powder');
+  assert.equal(found.length, 1);
+  assert.ok(found[0].text.includes('«Серверная»: установлен порошковый огнетушитель'));
+  assert.deepEqual([found[0].level, found[0].ref, found[0].action], ['note', 'Прил. 3, п. 9', 'Рекомендуется заменить порошковый огнетушитель углекислотным (ОУ)']);
+  // количество в норме, есть только рекомендация: проверка не даёт «не соответствует»
+  input.floors[0].plan.ext.push({ k: 's:0', u: 0.2, v: 0.5, t: 'ou' });
+  const onlyNote = check(input).audit;
+  assert.deepEqual(onlyNote.findings.map(f => f.level), ['note']);
+  assert.equal(onlyNote.status, 'ok');
   // категория Б: класс A углекислотным не закрыть — порошковый в таком помещении положен
   const b = { kind: 'industrial', floors: [{ rooms: [room('p', 'Пультовая', 50, { category: 'CB', sensitive: true })],
     plan: { ext: [{ k: 'p:0', u: 0.3, v: 0.5, t: 'op' }, { k: 'p:0', u: 0.7, v: 0.5, t: 'ou' }] } }] };
