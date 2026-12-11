@@ -434,8 +434,8 @@ def compute_v6_placement(r6, rng, plan, base_style, will_photo, feats, v6_state,
     bh = max(1.0, by1 - by0)
     rooms_area = sum(r.area_m2 for r in plan.rooms)
     fill_ratio = max(0.45, min(1.0, rooms_area / max(1e-3, bw * bh)))
-    # Учитываем наружные стены (~6-10% к площади помещений) в оценке доли lbl != 0.
-    fill_eff = min(1.0, fill_ratio * 1.12 + 0.04)
+    # Учитываем наружные стены (~6-8% к площади помещений) в оценке доли lbl != 0.
+    fill_eff = min(1.0, fill_ratio * 1.06 + 0.02)
 
     # 1. Выбираем желаемые отступы участка/соседей вокруг здания (в метрах).
     if want_site or want_neigh or want_arrows:
@@ -489,8 +489,8 @@ def compute_v6_placement(r6, rng, plan, base_style, will_photo, feats, v6_state,
 
     if want_paper:
         # Для v6-paper оставляем минимум панелей, чтобы сам план занимал 30-60% кадра.
-        if base_style in ("evacuation", "bti", "cad", "scan"):
-            has_title = r6.random() < 0.45
+        if (not will_photo) and base_style in ("evacuation", "bti", "cad", "scan"):
+            has_title = r6.random() < 0.40
     else:
         if base_style == "evacuation":
             has_title = r6.random() < 0.85
@@ -517,9 +517,10 @@ def compute_v6_placement(r6, rng, plan, base_style, will_photo, feats, v6_state,
     h_est = tot_h_m * (1.22 if has_bottom else 1.08) * (1.12 if has_title else 1.0)
     sheet_aspect = (w_est / max(1e-3, h_est)) * r6.uniform(0.90, 1.14)
     if want_paper:
-        # Подгоняем форму листа ближе к пропорциям здания, чтобы легче уложить 30-60%.
+        # Подгоняем форму листа ближе к пропорциям здания, чтобы уложить долю 30-60% кадра.
         b_asp = bw / bh
-        sheet_aspect = max(0.62, min(1.72, b_asp * r6.uniform(0.85, 1.25)))
+        jit = r6.uniform(0.92, 1.09) if will_photo else r6.uniform(0.88, 1.16)
+        sheet_aspect = max(0.54, min(1.88, b_asp * jit))
     else:
         sheet_aspect = max(0.62, min(1.78, sheet_aspect))
 
@@ -566,15 +567,15 @@ def compute_v6_placement(r6, rng, plan, base_style, will_photo, feats, v6_state,
     fit_bldg = min(aw / bw, ah / bh)
     if want_paper:
         # Целевая доля площади самого здания (lbl != 0) в итоговом кадре: 30-60%.
-        # При photo (в panel_mode) кадр сжимается по площади примерно в 0.72 раза.
-        target_occ = r6.uniform(0.46, 0.62) if will_photo else r6.uniform(0.35, 0.53)
+        # При photo (в panel_mode) лист в рамке и перспективе сжимается по площади примерно в 0.65 раза.
+        target_occ = r6.uniform(0.58, 0.76) if will_photo else r6.uniform(0.38, 0.55)
         if want_site or want_neigh:
-            target_occ = min(target_occ, 0.50 if will_photo else 0.42)
+            target_occ = min(target_occ, 0.56 if will_photo else 0.44)
         sc_occ = math.sqrt((target_occ * W * H) / max(1.0, bw * bh * fill_eff))
         # Оставляем запас вокруг здания под тональную область и опциональные элементы.
-        margin_cap = 0.84 if (want_site or want_neigh) else 0.90
-        px_per_m = min(sc_occ, fit_bldg * margin_cap, 28.0)
-        min_ok = min(fit_bldg * 0.78, 4.6)
+        margin_cap = 0.85 if (want_site or want_neigh) else (0.95 if will_photo else 0.93)
+        px_per_m = min(sc_occ, fit_bldg * margin_cap, 30.0)
+        min_ok = min(fit_bldg * 0.82, 4.6)
         px_per_m = max(px_per_m, min_ok)
 
         draw_w = bw * px_per_m

@@ -12,7 +12,7 @@ import numpy as np
 from PIL import Image
 
 from . import VERSION, KINDS, DEFAULT_KIND_WEIGHTS, DEFAULT_PHOTO_RATE
-from . import layout, labels, styles, degrade, v2 as v2mod, v3 as v3mod, v4 as v4mod, v5 as v5mod
+from . import layout, labels, styles, degrade, v2 as v2mod, v3 as v3mod, v4 as v4mod, v5 as v5mod, v6 as v6mod
 
 try:
     from . import margins
@@ -98,10 +98,11 @@ def generate_sample(seed, kind=None, photo_rate=DEFAULT_PHOTO_RATE, kind_weights
             base_style = chosen_kind
             will_photo = False
 
-        # Признаки v2, v3 и v5 выбираются отдельными генераторами: v1-v4 остаются без изменений.
+        # Признаки v2, v3, v5 и v6 выбираются отдельными генераторами: v1-v5 остаются без изменений.
         r2 = random.Random((s_eff * 2654435761 + 40503) & 0xFFFFFFFF)
         r3 = random.Random((s_eff * 2246822519 + 3266489917) & 0xFFFFFFFF)
         r5 = random.Random((s_eff * 374761393 + 668265263) & 0xFFFFFFFF)
+        r6 = random.Random((s_eff * 1597334677 + 2246822507) & 0xFFFFFFFF)
         if features is None:
             if set_version == "v1":
                 feats = {}
@@ -110,10 +111,15 @@ def generate_sample(seed, kind=None, photo_rate=DEFAULT_PHOTO_RATE, kind_weights
             elif set_version in ("v3", "v4"):
                 feats = v2mod.pick_features(r2, chosen_kind, will_photo)
                 feats.update(v3mod.pick_features(r3, base_style, will_photo))
+            elif set_version == "v5":
+                feats = v2mod.pick_features(r2, chosen_kind, will_photo)
+                feats.update(v3mod.pick_features(r3, base_style, will_photo))
+                feats.update(v5mod.pick_features(r5, chosen_kind, will_photo))
             else:
                 feats = v2mod.pick_features(r2, chosen_kind, will_photo)
                 feats.update(v3mod.pick_features(r3, base_style, will_photo))
                 feats.update(v5mod.pick_features(r5, chosen_kind, will_photo))
+                feats.update(v6mod.pick_features(r6, chosen_kind, will_photo))
         else:
             feats = dict(features)
 
@@ -127,6 +133,18 @@ def generate_sample(seed, kind=None, photo_rate=DEFAULT_PHOTO_RATE, kind_weights
                 feats["margins"] = False
                 feats["colonnade"] = False
                 feats["multi"] = False
+                for _k in v6mod.V6_KEYS:
+                    feats[_k] = False
+
+        if features is None:
+            if feats.get("multi"):
+                feats["site"] = False
+                feats["neighbours"] = False
+                feats["outside_arrows"] = False
+            if feats.get("site") or feats.get("neighbours") or feats.get("outside_arrows") or feats.get("paper"):
+                feats["letterbox"] = False
+
+        v6_active = v6mod.has_v6_features(feats) and not feats.get("panel")
 
         fam = layout_family
         if fam is None and feats.get("big_rooms"):
@@ -179,9 +197,17 @@ def generate_sample(seed, kind=None, photo_rate=DEFAULT_PHOTO_RATE, kind_weights
         # Letterbox: лист рисуется меньше 512 и кладётся на холст; для кадров с перспективой кадр сжимается после.
         lb_sheet = bool(feats.get("letterbox")) and not will_photo and not feats.get("panel")
         long_side = r2.randint(340, 480) if lb_sheet else 512
+        v6_state = {}
         if feats.get("panel"):
             pl, panel_info = v5mod.compute_panel_placement(r5, plan, will_photo=will_photo)
             v5_state["panel"] = panel_info
+        elif v6_active:
+            pl = v6mod.compute_v6_placement(
+                r6, rng, plan, base_style, will_photo, feats, v6_state,
+                long_side=long_side,
+                has_colonnade=(v5_state.get("colonnade") is not None),
+                has_multi=(v5_state.get("multi") is not None),
+            )
         else:
             edge_touch_arg = False if (v5_state.get("colonnade") is not None or v5_state.get("multi") is not None) else None
             pl = labels.compute_sheet_placement(
@@ -189,7 +215,7 @@ def generate_sample(seed, kind=None, photo_rate=DEFAULT_PHOTO_RATE, kind_weights
             )
 
         smeta = {}
-        if v5_state:
+        if v5_state or v6_active:
             render_v2 = dict(feats)
             render_v2["_v5_style_meta"] = smeta
             if v5_state.get("panel") is not None:
@@ -221,6 +247,13 @@ def generate_sample(seed, kind=None, photo_rate=DEFAULT_PHOTO_RATE, kind_weights
         if v5_state:
             rgb, v5_tags = v5mod.render_v5_overlays(r5, rgb, lbl, rids, pl, plan, base_style, lang, v5_state, smeta=smeta)
             tags.extend(v5_tags)
+        v6_tags = []
+        if v6_active:
+            rgb, v6_tags = v6mod.render_v6_overlays(
+                r6, rgb, lbl, rids, pl, plan, base_style, lang, feats, v6_state,
+                smeta=smeta, v5_state=v5_state, will_photo=will_photo,
+            )
+            tags.extend(v6_tags)
         if feats.get("margins") and margins is not None and not v5_state.get("panel"):
             rgb, m_tags = margins.draw_margins(r3, rgb, lbl, pl, plan, base_style, lang)
             tags.extend(m_tags)
@@ -246,7 +279,11 @@ def generate_sample(seed, kind=None, photo_rate=DEFAULT_PHOTO_RATE, kind_weights
             )
             tags.extend(d_tags)
         elif will_photo:
-            if v5_state.get("panel") is not None:
+            use_panel_photo = (
+                v5_state.get("panel") is not None
+                or (v6_active and bool(feats.get("paper") or feats.get("site") or feats.get("neighbours")))
+            )
+            if use_panel_photo:
                 rgb, lbl, rids, eff_px_per_m, jpeg_q, d_tags = degrade.apply_photo_degradation(
                     rng, rgb, lbl, rids, pl.px_per_m, panel_mode=True,
                 )
@@ -274,7 +311,7 @@ def generate_sample(seed, kind=None, photo_rate=DEFAULT_PHOTO_RATE, kind_weights
                 rgb = _add_subtle_grain(rng, rgb, sigma=rng.uniform(0.8, 2.2))
             jpeg_q = rng.randint(76, 95)
 
-        if set_version == "v4" or (set_version == "v5" and not v5_tags):
+        if set_version == "v4" or (set_version == "v5" and not v5_tags) or (set_version == "v6" and not v5_tags and not v6_tags):
             r4 = random.Random((s_eff * 2891336453 + 1013904223) & 0xFFFFFFFF)
             rgb, lbl, v4_jq, v4_tags = v4mod.postprocess(r4, rgb, lbl, chosen_kind, will_photo)
             tags.extend(v4_tags)
@@ -335,8 +372,9 @@ def _worker_task(args):
     v2_tags = [t for t in meta["tags"] if t.startswith("v2-")]
     v3_tags = [t for t in meta["tags"] if t.startswith("v4-") or t.startswith("v3-") or t.startswith("margin-")]
     v5_tags = [t for t in meta["tags"] if t.startswith("v5-")]
+    v6_tags = [t for t in meta["tags"] if t.startswith("v6-")]
     has_thin_dashed = "thin-dashed" in meta["tags"]
-    return idx, meta["kind"], has_photo, len(meta["rooms"]), nbytes, v2_tags, v3_tags, v5_tags, has_thin_dashed
+    return idx, meta["kind"], has_photo, len(meta["rooms"]), nbytes, v2_tags, v3_tags, v5_tags, v6_tags, has_thin_dashed
 
 
 def _generate_split(split_name, out_dir, count, base_seed, split_offset, workers, photo_rate, set_name, set_version):
@@ -358,10 +396,12 @@ def _generate_split(split_name, out_dir, count, base_seed, split_offset, workers
     any_v3_feat = 0
     v5_feat_counts = collections.Counter()
     any_v5_feat = 0
+    v6_feat_counts = collections.Counter()
+    any_v6_feat = 0
     thin_dashed_count = 0
 
-    def _note(v2_tags, v3_tags, v5_tags, has_td):
-        nonlocal any_feat, any_v3_feat, any_v5_feat, thin_dashed_count
+    def _note(v2_tags, v3_tags, v5_tags, v6_tags, has_td):
+        nonlocal any_feat, any_v3_feat, any_v5_feat, any_v6_feat, thin_dashed_count
         if v2_tags:
             any_feat += 1
         for t in v2_tags:
@@ -374,13 +414,17 @@ def _generate_split(split_name, out_dir, count, base_seed, split_offset, workers
             any_v5_feat += 1
         for t in v5_tags:
             v5_feat_counts[t] += 1
+        if v6_tags:
+            any_v6_feat += 1
+        for t in v6_tags:
+            v6_feat_counts[t] += 1
         if has_td:
             thin_dashed_count += 1
 
     if workers <= 1 or count <= 4:
         for task in tasks:
-            _, k, has_p, nr, nb, vt, v3t, v5t, has_td = _worker_task(task)
-            _note(vt, v3t, v5t, has_td)
+            _, k, has_p, nr, nb, vt, v3t, v5t, v6t, has_td = _worker_task(task)
+            _note(vt, v3t, v5t, v6t, has_td)
             kind_counts[k] += 1
             if has_p:
                 photo_count += 1
@@ -390,8 +434,8 @@ def _generate_split(split_name, out_dir, count, base_seed, split_offset, workers
     else:
         chunk = max(1, min(24, count // (workers * 6) + 1))
         with multiprocessing.Pool(processes=workers) as pool:
-            for _, k, has_p, nr, nb, vt, v3t, v5t, has_td in pool.imap_unordered(_worker_task, tasks, chunksize=chunk):
-                _note(vt, v3t, v5t, has_td)
+            for _, k, has_p, nr, nb, vt, v3t, v5t, v6t, has_td in pool.imap_unordered(_worker_task, tasks, chunksize=chunk):
+                _note(vt, v3t, v5t, v6t, has_td)
                 kind_counts[k] += 1
                 if has_p:
                     photo_count += 1
@@ -425,6 +469,9 @@ def _generate_split(split_name, out_dir, count, base_seed, split_offset, workers
         "v5Features": {t: int(n) for t, n in sorted(v5_feat_counts.items())},
         "v5FeatureFractions": {t: round(n / max(1, count), 4) for t, n in sorted(v5_feat_counts.items())},
         "v5AnyFeatureFraction": round(any_v5_feat / max(1, count), 4),
+        "v6Features": {t: int(n) for t, n in sorted(v6_feat_counts.items())},
+        "v6FeatureFractions": {t: round(n / max(1, count), 4) for t, n in sorted(v6_feat_counts.items())},
+        "v6AnyFeatureFraction": round(any_v6_feat / max(1, count), 4),
         "thinDashedCount": int(thin_dashed_count),
         "thinDashedFraction": round(thin_dashed_count / max(1, count), 4),
         "generatorVersion": VERSION,
@@ -437,6 +484,7 @@ def _generate_split(split_name, out_dir, count, base_seed, split_offset, workers
             "featureRates": v2mod.FEATURE_RATES,
             "v3FeatureRates": v3mod.FEATURE_RATES,
             "v5FeatureRates": v5mod.FEATURE_RATES,
+            "v6FeatureRates": v6mod.FEATURE_RATES,
             "workers": workers,
         },
         "durationSec": round(dt, 2),
@@ -462,7 +510,7 @@ def generate_dataset(out_root, set_name="v3", train_count=6000, val_count=300,
                      seed=202601, workers=0, photo_rate=DEFAULT_PHOTO_RATE, set_version=None):
     """Генерирует полный набор (train и val) с файлами index.json."""
     if set_version is None:
-        set_version = set_name if set_name in ("v1", "v2", "v3", "v4", "v5") else "v3"
+        set_version = set_name if set_name in ("v1", "v2", "v3", "v4", "v5", "v6") else "v3"
     set_dir = os.path.join(out_root, set_name) if set_name else out_root
     if _is_inside_repo(set_dir):
         raise ValueError(f"Папка набора данных не должна находиться внутри репозитория: {set_dir}")
@@ -507,8 +555,8 @@ def generate_dataset(out_root, set_name="v3", train_count=6000, val_count=300,
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Генератор синтетических планов этажей с разметкой")
     parser.add_argument("--name", default=None, help="Имя набора (папка внутри ai-data; по умолчанию как --set)")
-    parser.add_argument("--set", dest="set_version", default=None, choices=("v1", "v2", "v3", "v4", "v5"),
-                        help="Версия набора признаков (v1, v2, v3, v4, v5)")
+    parser.add_argument("--set", dest="set_version", default=None, choices=("v1", "v2", "v3", "v4", "v5", "v6"),
+                        help="Версия набора признаков (v1, v2, v3, v4, v5, v6)")
     parser.add_argument("--out", default=default_data_root(), help="Базовая папка вне репозитория")
     parser.add_argument("--train", type=int, default=6000, help="Число примеров в train")
     parser.add_argument("--val", type=int, default=300, help="Число примеров в val")
@@ -520,7 +568,7 @@ def main(argv=None):
     set_version = args.set_version
     set_name = args.name
     if set_version is None:
-        set_version = set_name if set_name in ("v1", "v2", "v3", "v4", "v5") else "v3"
+        set_version = set_name if set_name in ("v1", "v2", "v3", "v4", "v5", "v6") else "v3"
     if set_name is None:
         set_name = set_version
 
