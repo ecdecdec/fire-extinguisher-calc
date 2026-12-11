@@ -147,14 +147,14 @@
         [hf.purposeArea, (kind ? kind + ': ' : '') + size]
       ]
       : [
-        ['Государственный орган, назначивший проверку', b.authority],
-        ['Акт о назначении проверки, номер и дата', actText(b)],
-        ['Наименование субъекта (объекта) контроля', subjectText(b)],
-        ['ИИН/БИН субъекта контроля', b.bin],
+        ['Государственный орган, назначивший проверку/профилактического контроля с посещением субъекта (объекта) контроля и надзора', b.authority],
+        ['Акт о назначении проверки/профилактического контроля с посещением субъекта (объекта) контроля и надзора (№, дата)', actText(b)],
+        ['Наименование субъекта (объекта) контроля и надзора', subjectText(b)],
+        ['(Индивидуальный идентификационный номер), бизнес-идентификационный номер субъекта (объекта) контроля и надзора', b.bin],
         ['Адрес места нахождения', b.address],
         ['Функциональное назначение, площадь', (kind ? kind + ': ' : '') + size]
       ];
-    return { table: { widths: [kk ? 248 : 215, '*'], body: rows.map(function (r) { return [r[0], r[1] || '']; }) }, layout: GRID, fontSize: kk ? 9.5 : 10, lineHeight: 1.05 };
+    return { table: { widths: [248, '*'], body: rows.map(function (r) { return [r[0], r[1] || '']; }) }, layout: GRID, fontSize: 9.5, lineHeight: 1.05 };
   }
 
   // Требуемое количество: типы по строкам, этажи по столбцам (до пяти этажей), итог.
@@ -273,10 +273,10 @@
     const sg = kk ? KK.report.signatures : null;
     return {
       table: {
-        widths: kk ? [112, 5, 70, 5, 46, 5, '*'] : [92, 6, 78, 6, 52, 6, '*'],
+        widths: [112, 5, 70, 5, 46, 5, '*'],
         body: [
-          [{ text: role, fontSize: kk ? 9.5 : 10, border: none, margin: [0, 6, 0, 0] }, gap, Object.assign(val(pos), { alignment: 'center' }), gap, val(''), gap, val(name)],
-          [cap('', 'left'), gap, cap(kk ? sg.position : '(должность)', 'center'), gap, cap(kk ? sg.sign : '(подпись)', 'center'), gap, cap(kk ? sg.fio : '(фамилия, имя, отчество при наличии)', 'left')]
+          [{ text: role, fontSize: 9.5, border: none, margin: [0, 6, 0, 0] }, gap, Object.assign(val(pos), { alignment: 'center' }), gap, val(''), gap, val(name)],
+          [cap('', 'left'), gap, cap(kk ? sg.position : 'должность', 'center'), gap, cap(kk ? sg.sign : 'подпись', 'center'), gap, cap(kk ? sg.fio : 'фамилия, имя, отчество (при наличии)', 'left')]
         ]
       },
       layout: {
@@ -403,8 +403,8 @@
     // подписи и QR-код одним блоком, чтобы не разрывались между страницами
     const sign = {
       stack: [
-        signature(kk ? kr.signatures.official : 'Должностное лицо', b.inspector, kk),
-        signature(kk ? kr.signatures.head : 'Руководитель субъекта контроля', '', kk),
+        signature(kk ? kr.signatures.official : 'Должностное (ые) лицо (а)', b.inspector, kk),
+        signature(kk ? kr.signatures.head : 'Руководитель субъекта контроля и надзора', '', kk),
         { text: kk ? kr.programNote(appName) : ('Расчёт выполнен в программе «' + appName + '» по исходным данным, введённым пользователем. Расчёт по помещениям и принятые допущения приведены в приложениях.'), style: 'note', margin: [0, 3, 0, 0] }
       ]
     };
