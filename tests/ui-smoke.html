@@ -112,8 +112,20 @@
       await deleteDb('firecalc.uitest');
       await open();
 
+      const visibleEmDash = () => {
+        const bodyText = (doc().body && doc().body.innerText) || '';
+        const m = /.{0,20}\u2014.{0,20}/.exec(bodyText);
+        if (m) return 'body: ' + m[0];
+        const badPh = qa('input, textarea').find(el => shown(el) && /\u2014/.test(el.placeholder || ''));
+        if (badPh) return 'placeholder: ' + badPh.placeholder;
+        return '';
+      };
+
       // --- запуск ---
       ok('ввод и результат видны одновременно', shown(inp()) && shown(res()));
+      ok('в шапке показаны значок и название flan', shown(q('[data-test=brand]')) && text(q('.brand__name')) === 'flan' && !!q('.brand__icon'));
+      ok('в сводке пустого этажа нет «пом.» и лишнего тире', !text(floors()[0].querySelector('.floor__meta')).includes('пом.') && !floors()[0].querySelector('.floor__need'), text(floors()[0].querySelector('.floor__meta')));
+      ok('в видимых текстах на главном экране нет длинного тире (U+2014)', !visibleEmDash(), visibleEmDash());
       eq('запуск: один объект, один этаж, одна строка', [objectsCount(), floors().length, rooms(floors()[0]).length], [1, 1, 1]);
       eq('запуск: итог пуст', bar(), 'нет данных');
       ok('без данных PDF недоступен, есть ссылки на примеры', q('[data-test=pdf]').disabled && qa('[data-test=example-empty]').length === 2);
@@ -312,6 +324,8 @@
         await sleep(60);
       }
       ok('в примере схема первого этажа раскрыта', qa('[data-test=plan-svg]').length === 1);
+      ok('в видимых текстах объекта и схемы нет длинного тире (U+2014)', !visibleEmDash(), visibleEmDash());
+      ok('в сводке этажа объекта нет «пом.»', !text(floors()[0].querySelector('.floor__meta')).includes('пом.'), text(floors()[0].querySelector('.floor__meta')));
       eq('на схеме семь помещений и три огнетушителя', [svg().querySelectorAll('.plan__room').length, marks()], [7, 3]);
       eq('помещения без размеров показаны пунктиром', svg().querySelectorAll('.plan__room--approx').length, 6);
       eq('три нарушения из примера', finds().length, 3);
@@ -833,6 +847,54 @@
       await feedFlanFile('future.flan', JSON.stringify({ format: 'flan-object', version: 99, objects: [{ building: { name: 'Будущий' }, floors: [] }] }));
       ok('файл более новой версии отклоняется с нужным сообщением', toast().includes('Файл не открыт: он повреждён или сохранён более новой версией приложения.') && objectsCount() === countStable, toast());
 
+      // --- режим пилота: включение, помещение, PDF, ручной расчёт и CSV ---
+      await click(q('[data-test=new]'));
+      await setValue(q('[data-test=title]'), 'Секретный объект пилота 777');
+      const pilotFold = qa('.pane--result details.fold').find(d => text(d.querySelector('summary')) === 'Параметры расчёта');
+      if (pilotFold && !pilotFold.open) await click(pilotFold.querySelector('summary'));
+      ok('режим пилота по умолчанию выключен', !!q('[data-test=opt-pilot]') && !q('[data-test=opt-pilot]').checked && !q('[data-test=pilot-manual]'));
+      await click(q('[data-test=opt-pilot]'));
+      ok('режим пилота включён', q('[data-test=opt-pilot]').checked);
+      await setValue(room(0, 0).querySelector('.f-area input'), '120');
+      await setValue(room(0, 0).querySelector('.f-area input'), '120', 'change');
+      ok('в режиме пилота показано поле «По ручному расчёту, шт.»', !!q('[data-test=pilot-manual]') && text(q('[data-test=pilot-box]')).includes('По ручному расчёту, шт.'));
+      // сохранение PDF с перехватом скачивания
+      await click(q('[data-test=pdf]'));
+      await setValue(q('[data-test=pdf-bin]'), '880101300456');
+      {
+        const win = W();
+        const origClick = win.HTMLAnchorElement.prototype.click;
+        const origDispatch = win.HTMLAnchorElement.prototype.dispatchEvent;
+        win.HTMLAnchorElement.prototype.click = function () {};
+        win.HTMLAnchorElement.prototype.dispatchEvent = function (ev) { if (ev && ev.type === 'click') return true; return origDispatch.call(this, ev); };
+        try {
+          await click(q('[data-test=pdf-go]'));
+          for (let i = 0; i < 400 && q('[data-test=pdf-go]'); i++) await sleep(50);
+          await sleep(100);
+        } finally {
+          win.HTMLAnchorElement.prototype.click = origClick;
+          win.HTMLAnchorElement.prototype.dispatchEvent = origDispatch;
+        }
+      }
+      ok('PDF сформирован и окно отчёта закрылось', !q('[data-test=pdf-go]') && toast().includes('PDF сохранён'), toast());
+      await setValue(q('[data-test=pilot-manual]'), '3');
+      await click(q('[data-test=objects]'));
+      await sleep(60);
+      ok('в меню объектов есть «Сохранить журнал пилота»', !!q('[data-test=pilot-csv]') && text(q('[data-test=pilot-csv]')) === 'Сохранить журнал пилота');
+      const pilotDl = await captureDownload(() => click(q('[data-test=pilot-csv]')));
+      ok('файл журнала пилота имеет имя flan-pilot-ДД.ММ.ГГГГ.csv', /^flan-pilot-\d\d\.\d\d\.\d{4}\.csv$/.test(pilotDl.name), pilotDl.name);
+      const pilotLines = (pilotDl.text || '').trim().split('\n');
+      eq('заголовок CSV журнала пилота содержит все 14 колонок', pilotLines[0],
+        'object_id,building_kind,floors,rooms,total_area_m2,required_portable,manual_count,diff,minutes_to_pdf,plan_used,rooms_found,rooms_applied,rooms_edited_after_plan,app_version');
+      const pilotRow = (pilotLines[1] || '').split(',');
+      ok('строка пилота содержит расчёт, ручной ввод, разницу и время до PDF',
+        pilotRow.length === 14 && pilotRow[1] === 'public' && pilotRow[4] === '120' && pilotRow[5] === '2' &&
+        pilotRow[6] === '3' && pilotRow[7] === '-1' && pilotRow[8] !== '' && Number(pilotRow[8]) >= 0,
+        pilotLines[1]);
+      ok('CSV журнала пилота не содержит названия объекта и БИН',
+        !pilotDl.text.includes('Секретный объект пилота 777') && !pilotDl.text.includes('880101300456'));
+      await click(q('[data-test=opt-pilot]'));
+
       // --- перенос из заполненного localStorage в IndexedDB и сохранение комнаты ---
       const MIG_NS = 'uitest_mig';
       const MIG_KEY = 'firecalc.store.v2.' + MIG_NS;
@@ -936,6 +998,9 @@
       // --- телефон ---
       frame.style.width = '390px';
       await open('&demo=business');
+      const topH = Math.round(q('.top__in').getBoundingClientRect().height);
+      ok('на телефоне шапка показывает flan в одну строку (48..56 px)', shown(q('[data-test=brand]')) && text(q('.brand__name')) === 'flan' && topH >= 48 && topH <= 56, String(topH));
+      ok('на телефоне вкладка называется «Итог» и показывает единицы', text(q('[data-test=tab-result]')).startsWith('Итог') && text(q('[data-test=tab-result]')).includes('шт.'), text(q('[data-test=tab-result]')));
       ok('на телефоне сначала виден только ввод', shown(inp()) && !shown(res()));
       ok('строки помещений свёрнуты', !shown(room(0, 0).querySelector('.room__main')) && shown(room(0, 0).querySelector('.room__summary')));
       const summary = roomEl => Array.from(roomEl.querySelector('.room__summary').children).map(text).join(' | ');
