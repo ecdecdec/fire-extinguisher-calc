@@ -13,7 +13,7 @@
  * VERSION ставит tools/build.js (npm run build) по содержимому файлов: любое изменение
  * файла из ASSETS даёт новую версию. Новый файл приложения добавьте в ASSETS.
  */
-const VERSION = '1.3.0-caf02c38c5';
+const VERSION = '1.3.0-9a1e920376';
 const CACHE = 'firecalc-' + VERSION;
 const INBOX = 'firecalc-inbox';
 const ASSETS = [
