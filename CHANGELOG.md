@@ -95,10 +95,10 @@
 - Работа без сети: приложение устанавливается как PWA и сохраняет все файлы на устройстве.
 - Приложения: APK для Android 7 и новее (Capacitor), установщик и переносной EXE для Windows 10 и 11 (Electron).
 
-[Не выпущено]: https://github.com/ecdecdec/fire-extinguisher-calc/compare/v1.3.0...HEAD
-[1.3.0]: https://github.com/ecdecdec/fire-extinguisher-calc/compare/v1.2.0...v1.3.0
-[1.2.0]: https://github.com/ecdecdec/fire-extinguisher-calc/compare/v1.1.1...v1.2.0
-[1.1.1]: https://github.com/ecdecdec/fire-extinguisher-calc/compare/v1.1.0...v1.1.1
-[1.1.0]: https://github.com/ecdecdec/fire-extinguisher-calc/compare/v1.0.1...v1.1.0
-[1.0.1]: https://github.com/ecdecdec/fire-extinguisher-calc/compare/v1.0.0...v1.0.1
-[1.0.0]: https://github.com/ecdecdec/fire-extinguisher-calc/releases/tag/v1.0.0
+[Не выпущено]: https://github.com/ecdecdec/flan/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/ecdecdec/flan/compare/v1.2.0...v1.3.0
+[1.2.0]: https://github.com/ecdecdec/flan/compare/v1.1.1...v1.2.0
+[1.1.1]: https://github.com/ecdecdec/flan/compare/v1.1.0...v1.1.1
+[1.1.0]: https://github.com/ecdecdec/flan/compare/v1.0.1...v1.1.0
+[1.0.1]: https://github.com/ecdecdec/flan/compare/v1.0.0...v1.0.1
+[1.0.0]: https://github.com/ecdecdec/flan/releases/tag/v1.0.0
