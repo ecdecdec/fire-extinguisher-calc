@@ -685,8 +685,9 @@
     return S.ORDER.filter(function (t) { return seen[t]; });
   }
 
-  // Проверка объекта: по каждому этажу — схема с отмеченными огнетушителями и
-  // нарушения. level: 'bad' — нарушение, 'warn' — проверить на месте.
+  // Проверка объекта: по каждому этажу схема с отмеченными огнетушителями,
+  // нарушения и рекомендации. level: 'bad' (нарушение), 'warn' (проверить на месте),
+  // 'note' (рекомендация, не является нарушением).
   function audit(input, result, options) {
     const lang = (options && options.lang) || (result && result.options && result.options.lang) || 'ru';
     const kk = isKk(lang);
@@ -706,9 +707,10 @@
       fa.marked = fa.ext.some(function (e) { return e.isExt; });
       fa.hasMarks = fa.ext.length > 0;
       fa.findings = [];
-      // f: level — 'bad' (нарушение) или 'warn' (проверить на месте); kind — 'deficit', 'powder', 'distance';
-      // what — что выявлено; place — где («Серверная», «Офисы» (2 из 4)), пусто для этажа в целом;
-      // text — то и другое одной фразой; action — что сделать; room — помещение, если нарушение в нём.
+      // f: level: 'bad' (нарушение), 'warn' (проверить на месте) или 'note' (рекомендация, не нарушение);
+      // kind: 'deficit', 'powder', 'distance';
+      // what: что выявлено; place: где («Серверная», «Офисы» (2 из 4)), пусто для этажа в целом;
+      // text: то и другое одной фразой; action: что сделать; room: помещение, если запись относится к нему.
       function add(level, what, ref, extra) {
         const place = (extra && extra.place) || '';
         const text = place ? place + ': ' + (capRe.test(what) ? what.charAt(0).toLowerCase() + what.slice(1) : what) : what;
@@ -763,15 +765,15 @@
       fa.ext.forEach(function (e) {
         if (e.t !== 'op' || !e.rect.sensitive || seen[e.rect.roomId]) return;
         const unit = fr.units.filter(function (u) { return u.rooms.some(function (r) { return r.id === e.rect.roomId; }); })[0];
-        // если по табл. 1 для этого помещения порошковый нужен (углекислотный не закрывает класс пожара) — не нарушение
+        // если по табл. 1 для этого помещения порошковый нужен (углекислотный не закрывает класс пожара), рекомендация не выводится
         if (unit && unit.lines.some(function (l) { return l.agent === 'powder'; })) return;
         seen[e.rect.roomId] = true;
-        add('bad',
+        add('note',
           kk ? KK.plan.powderSensitiveWhat : 'Установлен порошковый огнетушитель в помещении с электронным оборудованием.',
-          kk ? KK.REFS.app3p9st : 'Прил. 3, п. 9; СТ РК 1487-2006',
+          kk ? KK.REFS.app3p9 : 'Прил. 3, п. 9',
           {
             kind: 'powder', room: e.rect.name, place: '«' + e.rect.name + '»',
-            action: kk ? KK.plan.powderSensitiveAction : 'Заменить порошковый огнетушитель углекислотным (ОУ)'
+            action: kk ? KK.plan.powderSensitiveAction : 'Рекомендуется заменить порошковый огнетушитель углекислотным (ОУ)'
           });
       });
 

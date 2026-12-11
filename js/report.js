@@ -238,6 +238,7 @@
     }
     const place = findings.filter(function (f) { return f.level === 'bad' && f.kind !== 'deficit'; }).length;
     const warn = findings.filter(function (f) { return f.level === 'warn'; }).length;
+    const note = findings.filter(function (f) { return f.level === 'note'; }).length;
     const floors = result.floors.filter(function (f) { return f.units.length; }).length;
     const bad = !c.ok || place > 0;
     const details = [];
@@ -246,6 +247,7 @@
     if (place) details.push(kk ? KK.report.detailPlacement(place) : ('Нарушений размещения: ' + place + '.'));
     if (warn) details.push(kk ? KK.report.detailWarn(warn) : ('Требует проверки на месте: ' + warn + '.'));
     if (c.floorsChecked < floors) details.push(kk ? KK.report.detailUnchecked(floors - c.floorsChecked) : ('Не проверено этажей: ' + (floors - c.floorsChecked) + '.'));
+    if (note) details.push(kk ? KK.report.detailNote(note) : ('Рекомендуемых мер: ' + note + '.'));
     return {
       text: [
         kk
@@ -408,9 +410,17 @@
       checkTable(result, kk).forEach(function (x) { content.push(x); });
     }
 
-    if (findings.length) {
+    const violations = findings.filter(function (f) { return f.level === 'bad' || f.level === 'warn'; });
+    const recommendations = findings.filter(function (f) { return f.level === 'note'; });
+
+    if (violations.length) {
       content.push(next(kk ? kr.sections.findings : 'Выявленные нарушения и меры по их устранению'));
-      content.push(findingsTable(findings, kk));
+      content.push(findingsTable(violations, kk));
+    }
+
+    if (recommendations.length) {
+      content.push(next(kk ? kr.sections.recommendations : 'Рекомендуемые меры'));
+      content.push(findingsTable(recommendations, kk));
     }
 
     content.push(next(kk ? kr.sections.conclusion : 'Вывод'));
