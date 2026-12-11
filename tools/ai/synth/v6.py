@@ -891,7 +891,26 @@ def _draw_tree(r6, dr, cx, cy, rad, line_col, paper, tinted_green, ss=SS):
         dr.line([(cx2, cy2 - 2.0 * ss), (cx2, cy2 + 2.0 * ss)], fill=line_col, width=max(1, lw - 1))
 
 
-def _render_site(r6, rgb, lbl, pl, plan, base_style, lang, smeta, v5_state, v6_state):
+def _detect_pre_ink_mask(rgb_pil, lbl, smeta):
+    """Находит пиксели существующих надписей, размеров и осей в классе 0 до наложения v6."""
+    arr = np.asarray(rgb_pil, dtype=np.int16)
+    paper = np.array(smeta.get("paper", (252, 252, 250)), dtype=np.int16)
+    H, W = lbl.shape
+    out = (lbl == 0)
+    diff = np.abs(arr - paper[None, None, :]).max(axis=2)
+    ink = out & (diff > 30)
+    # Исключаем самую внешнюю рамку листа (6-10 px от края), чтобы не блокировать полосы у краёв.
+    edge = np.zeros((H, W), dtype=bool)
+    b = 9
+    edge[:b, :] = True
+    edge[-b:, :] = True
+    edge[:, :b] = True
+    edge[:, -b:] = True
+    return ink & (~edge)
+
+
+def _render_site(r6, rgb, lbl, pl, plan, base_style, lang, smeta, v5_state, v6_state,
+                 has_neighbours=False, pre_ink=None):
     """Рисует участок вокруг здания: ограду с воротами, двор, дорожки, газон/мощение, деревья, будку."""
     W, H = rgb.size
     sc = pl.px_per_m
@@ -911,29 +930,42 @@ def _render_site(r6, rgb, lbl, pl, plan, base_style, lang, smeta, v5_state, v6_s
     if max(av_l, av_r, av_t, av_b) < 8.0:
         return rgb, False
 
+    # Для БТИ и CAD стараемся вынести ограду за размерные цепочки (~24 px), если хватает места.
+    dim_min = 24.0 if base_style in ("bti", "cad") else 4.5
+    # Если также активны соседи/дорога, на самой широкой стороне оставляем внешний пояс за оградой.
+    av_list = [("l", av_l), ("r", av_r), ("t", av_t), ("b", av_b)]
+    widest_side = max(av_list, key=lambda t: t[1])[0]
+
     # Вычисляем отступы ограды (1-15 м, минимум 4.5 px от границ здания).
-    def _pick_off(av_px, m_hint=None):
+    def _pick_off(side_key, av_px, m_hint=None):
         if av_px < 6.0:
             return max(4.0, av_px - 1.0)
-        lo = min(av_px - 2.5, max(4.5, 1.0 * sc))
-        hi = min(av_px - 2.5, max(lo + 1.0, 15.0 * sc))
+        lo_base = dim_min if av_px >= dim_min + 6.0 else 4.5
+        lo = min(av_px - 2.5, max(lo_base, 1.0 * sc))
+        # Если рядом будут соседние постройки или дорога, оставляем за оградой 35-48% широкой полосы.
+        outer_res = 0.0
+        if has_neighbours and side_key == widest_side and av_px >= 64.0:
+            outer_res = max(26.0, av_px * r6.uniform(0.36, 0.48))
+        hi = min(av_px - 2.5 - outer_res, max(lo + 1.0, 15.0 * sc))
+        if hi < lo:
+            hi = min(av_px - 2.5, max(lo, av_px - 2.5))
         if m_hint is not None:
-            tgt = min(hi, max(lo, m_hint * sc * r6.uniform(0.75, 0.96)))
+            tgt = min(hi, max(lo, m_hint * sc * r6.uniform(0.70, 0.94)))
             return tgt
         return r6.uniform(lo, hi)
 
     pm = v6_state.get("placement_meta", {})
     m_hints = pm.get("site_margins_m")
     if m_hints:
-        off_l = _pick_off(av_l, m_hints[0])
-        off_r = _pick_off(av_r, m_hints[1])
-        off_t = _pick_off(av_t, m_hints[2])
-        off_b = _pick_off(av_b, m_hints[3])
+        off_l = _pick_off("l", av_l, m_hints[0])
+        off_r = _pick_off("r", av_r, m_hints[1])
+        off_t = _pick_off("t", av_t, m_hints[2])
+        off_b = _pick_off("b", av_b, m_hints[3])
     else:
-        off_l = _pick_off(av_l)
-        off_r = _pick_off(av_r)
-        off_t = _pick_off(av_t)
-        off_b = _pick_off(av_b)
+        off_l = _pick_off("l", av_l)
+        off_r = _pick_off("r", av_r)
+        off_t = _pick_off("t", av_t)
+        off_b = _pick_off("b", av_b)
 
     fx0 = max(cx0 + 1.5, px0 - off_l)
     fx1 = min(cx1 - 1.5, px1 + off_r)
@@ -1044,12 +1076,18 @@ def _render_site(r6, rgb, lbl, pl, plan, base_style, lang, smeta, v5_state, v6_s
     ov = Image.new("RGBA", (W * SS, H * SS), (0, 0, 0, 0))
     dr = ImageDraw.Draw(ov)
 
-    # Маска свободного места строго внутри двора (вне здания с запасом 4 px).
+    # Маска свободного места строго внутри двора (вне здания с запасом 4 px и вне существующих надписей).
     yard_im = Image.new("L", (W, H), 0)
     ImageDraw.Draw(yard_im).polygon(poly, fill=1)
-    yard_mask = (np.asarray(yard_im, dtype=np.uint8) > 0) & (~_dilate_mask(lbl != 0, 4)) & (~z_mask) & (~col_excl)
+    yard_interior = (np.asarray(yard_im, dtype=np.uint8) > 0)
+    yard_mask = yard_interior & (~_dilate_mask(lbl != 0, 4)) & (~z_mask) & (~col_excl)
+    if pre_ink is not None and np.any(pre_ink):
+        yard_mask = yard_mask & (~_dilate_mask(pre_ink, 2))
     yard_free = yard_mask.copy()
     occupied_boxes = []
+    occ_mask = np.zeros((H, W), dtype=bool)
+    fence_line_im = Image.new("L", (W, H), 0)
+    fence_line_dr = ImageDraw.Draw(fence_line_im)
 
     # 1. Внутреннее наполнение участка (мощение, газон, дорожки, деревья, флагшток, скамейки, будка).
     if not empty_yard:
@@ -1103,6 +1141,9 @@ def _render_site(r6, rgb, lbl, pl, plan, base_style, lang, smeta, v5_state, v6_s
                             dr.line([(tx, ty), (tx - 2.2 * SS, ty - 3.6 * SS)], fill=g_col, width=1)
                             dr.line([(tx, ty), (tx, ty - 4.2 * SS)], fill=g_col, width=1)
                             dr.line([(tx, ty), (tx + 2.2 * SS, ty - 3.6 * SS)], fill=g_col, width=1)
+                    occ_mask[max(0, int(ry0) - 2):min(H, int(ry1) + 3),
+                             max(0, int(rx0) - 2):min(W, int(rx1) + 3)] = True
+                    occupied_boxes.append((rx0, ry0, rx1, ry1))
 
         # 1b. Дорожки (пара тонких параллельных линий) от входов к воротам.
         anchors = _exit_anchors(plan, pl, lbl)
@@ -1153,10 +1194,12 @@ def _render_site(r6, rgb, lbl, pl, plan, base_style, lang, smeta, v5_state, v6_s
                     dr.polygon(q, fill=pave_walk)
                     dr.line([(p_a[0] + wnx, p_a[1] + wny), (p_b[0] + wnx, p_b[1] + wny)], fill=detail_rgba, width=lw_thin)
                     dr.line([(p_a[0] - wnx, p_a[1] - wny), (p_b[0] - wnx, p_b[1] - wny)], fill=detail_rgba, width=lw_thin)
-                    # Помечаем дорожку занятой, чтобы деревья не встали прямо на ней.
+                    # Помечаем дорожку занятой, чтобы деревья и парковка не встали прямо на ней.
                     w_im = Image.new("L", (W, H), 0)
                     ImageDraw.Draw(w_im).line([chosen_path[k], chosen_path[k + 1]], fill=1, width=max(4, int(round(walk_w + 4))))
-                    yard_free[np.asarray(w_im, dtype=np.uint8) > 0] = False
+                    wm_b = np.asarray(w_im, dtype=np.uint8) > 0
+                    yard_free[wm_b] = False
+                    occ_mask |= wm_b
 
         # 1c. Малая будка / КПП у ворот (~30%).
         if r6.random() < 0.32:
@@ -1184,6 +1227,8 @@ def _render_site(r6, rgb, lbl, pl, plan, base_style, lang, smeta, v5_state, v6_s
                                 lbl_b, fill=_rgba(text_col, 225), font=f_b)
                     yard_free[max(0, int(by - 3)):min(H, int(by + bh_b + 4)),
                               max(0, int(bx - 3)):min(W, int(bx + bw_b + 4))] = False
+                    occ_mask[max(0, int(by - 3)):min(H, int(by + bh_b + 4)),
+                             max(0, int(bx - 3)):min(W, int(bx + bw_b + 4))] = True
                     occupied_boxes.append((bx, by, bx + bw_b, by + bh_b))
                     break
 
@@ -1203,6 +1248,8 @@ def _render_site(r6, rgb, lbl, pl, plan, base_style, lang, smeta, v5_state, v6_s
                     _draw_tree(r6, dr, tx, ty, rad, detail_rgba, paper, tinted_g)
                     yard_free[max(0, int(ty - rad - 2)):min(H, int(ty + rad + 3)),
                               max(0, int(tx - rad - 2)):min(W, int(tx + rad + 3))] = False
+                    occ_mask[max(0, int(ty - rad - 2)):min(H, int(ty + rad + 3)),
+                             max(0, int(tx - rad - 2)):min(W, int(tx + rad + 3))] = True
                     ii_y = _build_ii(yard_free)
                     occupied_boxes.append((tx - rad, ty - rad, tx + rad, ty + rad))
                     placed_t += 1
@@ -1245,13 +1292,14 @@ def _render_site(r6, rgb, lbl, pl, plan, base_style, lang, smeta, v5_state, v6_s
                             fill=fence_rgba, width=max(1, lw_thin - 1))
                     break
 
-    # 2. Рисуем саму ограду (с разрывами ворот).
+    # 2. Рисуем саму ограду (с разрывами ворот) и фиксируем маску линии ограды.
     skip_edge = r6.randrange(n_edges) if open_to_edge else -1
     for i in range(n_edges):
         if i == skip_edge:
             continue
         p1 = poly[i]
         p2 = poly[(i + 1) % n_edges]
+        fence_line_dr.line([p1, p2], fill=1, width=9)
         sub_segs = _clip_segment_against_gaps(p1, p2, edge_gaps[i])
         for sa, sb in sub_segs:
             _draw_styled_seg(dr, (sa[0] * SS, sa[1] * SS), (sb[0] * SS, sb[1] * SS),
@@ -1296,6 +1344,7 @@ def _render_site(r6, rgb, lbl, pl, plan, base_style, lang, smeta, v5_state, v6_s
                     out_rays.append((ra, rb))
             if out_rays:
                 ra, rb = r6.choice(out_rays)
+                fence_line_dr.line([ra, rb], fill=1, width=9)
                 _draw_styled_seg(dr, (ra[0] * SS, ra[1] * SS), (rb[0] * SS, rb[1] * SS),
                                  fence_style, fence_rgba, lw_fence, r6=r6, wobbly=wobbly)
 
@@ -1308,6 +1357,9 @@ def _render_site(r6, rgb, lbl, pl, plan, base_style, lang, smeta, v5_state, v6_s
         "style": fence_style,
         "empty_yard": empty_yard,
         "occupied": occupied_boxes,
+        "occupied_mask": occ_mask,
+        "fence_line_mask": np.asarray(fence_line_im, dtype=np.uint8) > 0,
+        "yard_interior": yard_interior,
     }
     return rgb_out, True
 
@@ -1362,7 +1414,7 @@ def _make_neighbour_poly(r6, x0, y0, bw, bh, allow_l=True, allow_rot=True):
     return pts
 
 
-def _render_neighbours(r6, rgb, lbl, pl, plan, base_style, lang, smeta, v5_state, v6_state):
+def _render_neighbours(r6, rgb, lbl, pl, plan, base_style, lang, smeta, v5_state, v6_state, pre_ink=None):
     """Рисует соседние/вспомогательные постройки, дорогу с зеброй и парковочные места (класс 0)."""
     W, H = rgb.size
     sc = pl.px_per_m
@@ -1381,9 +1433,19 @@ def _render_neighbours(r6, rgb, lbl, pl, plan, base_style, lang, smeta, v5_state
     free[:, :int(cx0)] = False
     free[:, int(cx1):] = False
 
-    # Не рисуем соседние здания поверх уже поставленных будок и деревьев участка.
+    # Не рисуем поверх существующих надписей, размеров и осей.
+    if pre_ink is not None and np.any(pre_ink):
+        free &= ~_dilate_mask(pre_ink, 2)
+
+    # Не пересекаем линию ограды и элементы внутри двора (дорожки, будка, мощение, деревья).
     site_info = v6_state.get("site")
     if site_info:
+        flm = site_info.get("fence_line_mask")
+        if flm is not None and flm.shape == free.shape:
+            free &= ~flm
+        om = site_info.get("occupied_mask")
+        if om is not None and om.shape == free.shape:
+            free &= ~om
         for (ox0, oy0, ox1, oy1) in site_info.get("occupied", ()):
             free[max(0, int(oy0) - 2):min(H, int(oy1) + 3),
                  max(0, int(ox0) - 2):min(W, int(ox1) + 3)] = False
@@ -1653,20 +1715,34 @@ def _render_neighbours(r6, rgb, lbl, pl, plan, base_style, lang, smeta, v5_state
 
     # Гарантированный запасной малый контур, если место оказалось очень тесным.
     if not drawn_any:
-        ys, xs = np.nonzero(free)
-        if len(xs) > 150:
-            for bw, bh in ((22, 16), (16, 14), (14, 12)):
-                for _ in range(40):
-                    k = r6.randrange(len(xs))
-                    bx, by = float(xs[k]), float(ys[k])
-                    if _rect_all_true(ii_f, W, H, bx, by, bx + bw, by + bh):
-                        dr.rectangle((bx * SS, by * SS, (bx + bw) * SS, (by + bh) * SS),
-                                     fill=_rgba((218, 220, 222), 210), outline=n_line_col, width=lw_n)
-                        drawn_buildings += 1
-                        drawn_any = True
+        fallback_masks = [free]
+        if pre_ink is not None and np.any(pre_ink):
+            relaxed = (~forbidden).copy()
+            relaxed[:int(cy0), :] = False
+            relaxed[int(cy1):, :] = False
+            relaxed[:, :int(cx0)] = False
+            relaxed[:, int(cx1):] = False
+            if site_info and site_info.get("fence_line_mask") is not None:
+                relaxed &= ~site_info["fence_line_mask"]
+            fallback_masks.append(relaxed)
+        for f_mask in fallback_masks:
+            ii_fb = _build_ii(f_mask)
+            ys, xs = np.nonzero(f_mask)
+            if len(xs) > 150:
+                for bw, bh in ((22, 16), (16, 14), (14, 12)):
+                    for _ in range(40):
+                        k = r6.randrange(len(xs))
+                        bx, by = float(xs[k]), float(ys[k])
+                        if _rect_all_true(ii_fb, W, H, bx, by, bx + bw, by + bh):
+                            dr.rectangle((bx * SS, by * SS, (bx + bw) * SS, (by + bh) * SS),
+                                         fill=_rgba((218, 220, 222), 210), outline=n_line_col, width=lw_n)
+                            drawn_buildings += 1
+                            drawn_any = True
+                            break
+                    if drawn_any:
                         break
-                if drawn_any:
-                    break
+            if drawn_any:
+                break
 
     if not drawn_any:
         return rgb, False
@@ -1731,9 +1807,9 @@ def _render_eaves(r6, rgb, lbl, pl, plan, base_style, smeta, v5_state, v6_state)
     dr_e = ImageDraw.Draw(ov_eaves)
 
     eaves_style = "dashed" if r6.random() < 0.68 else "solid"
-    g_e = r6.randint(60, 128)
-    e_col = _rgba(line_col if r6.random() < 0.35 else (g_e, g_e, g_e), r6.randint(195, 240))
-    lw_e = max(1, int(round(r6.uniform(0.75, 1.15) * SS)))
+    g_e = r6.randint(42, 102)
+    e_col = _rgba(line_col if r6.random() < 0.45 else (g_e, g_e, g_e), r6.randint(215, 248))
+    lw_e = max(1, int(round(r6.uniform(0.85, 1.25) * SS)))
     full_perim = r6.random() < 0.56
 
     drew_eaves = False
@@ -1776,8 +1852,8 @@ def _render_eaves(r6, rgb, lbl, pl, plan, base_style, smeta, v5_state, v6_state)
     dr_s = ImageDraw.Draw(ov_steps)
 
     anchors = _exit_anchors(plan, pl, lbl)
-    if not anchors:
-        anchors = _outer_wall_anchors(r6, plan, pl, lbl, count=2)
+    if len(anchors) < 2:
+        anchors = anchors + _outer_wall_anchors(r6, plan, pl, lbl, count=2)
     r6.shuffle(anchors)
 
     step_col = _rgba(line_col if r6.random() < 0.65 else (56, 56, 60), 235)
@@ -1992,7 +2068,7 @@ def _draw_assembly_point(r6, dr, cx, cy, rad, green_col, text_col, paper, lang, 
     dr.text((tx - bb[0], ty - bb[1]), cap, fill=green_col if r6.random() < 0.6 else _rgba(text_col, 235), font=fc_f)
 
 
-def _render_outside_arrows(r6, rgb, lbl, pl, plan, base_style, lang, smeta, v5_state, v6_state):
+def _render_outside_arrows(r6, rgb, lbl, pl, plan, base_style, lang, smeta, v5_state, v6_state, pre_ink=None):
     """Рисует зелёные пути эвакуации и стрелки снаружи здания к месту сбора (строго класс 0)."""
     W, H = rgb.size
     sc = pl.px_per_m
@@ -2000,6 +2076,15 @@ def _render_outside_arrows(r6, rgb, lbl, pl, plan, base_style, lang, smeta, v5_s
     z_mask = _zones_mask(W, H, pl.zones, pad=3)
     col_excl = _colonnade_exclude_mask(W, H, pl, v5_state)
     forbidden = near_bldg | z_mask | col_excl
+
+    # Мягкая маска препятствий: избегаем прокладки маршрута прямо сквозь соседние здания, парковки и будки.
+    soft_forbidden = forbidden.copy()
+    for src_key in ("site", "neighbours"):
+        info = v6_state.get(src_key)
+        if info:
+            for (ox0, oy0, ox1, oy1) in info.get("occupied", ()):
+                soft_forbidden[max(0, int(oy0) - 2):min(H, int(oy1) + 3),
+                               max(0, int(ox0) - 2):min(W, int(ox1) + 3)] = True
 
     cx0, cy0, cx1, cy1 = _clear_bounds(pl, pad=5)
     paper = smeta.get("paper", (252, 252, 250))
@@ -2018,11 +2103,16 @@ def _render_outside_arrows(r6, rgb, lbl, pl, plan, base_style, lang, smeta, v5_s
     free_ap[:, :int(cx0) + 10] = False
     free_ap[:, max(0, int(cx1) - 10):] = False
 
-    # Стараемся не накладывать место сбора на соседние здания и будки.
+    # Стараемся не накладывать место сбора на соседние здания, будки и существующие надписи.
     ap_avoid = free_ap.copy()
+    if pre_ink is not None and np.any(pre_ink):
+        ap_avoid &= ~_dilate_mask(pre_ink, 2)
     for src_key in ("site", "neighbours"):
         info = v6_state.get(src_key)
         if info:
+            flm = info.get("fence_line_mask")
+            if flm is not None and flm.shape == ap_avoid.shape:
+                ap_avoid &= ~flm
             for (ox0, oy0, ox1, oy1) in info.get("occupied", ()):
                 ap_avoid[max(0, int(oy0) - 4):min(H, int(oy1) + 5),
                          max(0, int(ox0) - 4):min(W, int(ox1) + 5)] = False
@@ -2109,20 +2199,23 @@ def _render_outside_arrows(r6, rgb, lbl, pl, plan, base_style, lang, smeta, v5_s
                 cand_paths.append([(sx, sy), (sx, ly), (ap_x, ly), (ap_x, ap_y)])
 
             chosen = None
-            for pth in cand_paths:
-                # Убираем повторяющиеся короткие сегменты.
-                clean = [pth[0]]
-                for pt in pth[1:]:
-                    if math.hypot(pt[0] - clean[-1][0], pt[1] - clean[-1][1]) >= 4.0:
-                        clean.append(pt)
-                if len(clean) < 2:
-                    continue
-                end_t = _trim_end(clean[-2], clean[-1], ap_rad + 2.5)
-                if end_t is None:
-                    continue
-                clean[-1] = end_t
-                if all(_segment_clear(forbidden, clean[k], clean[k + 1], step=1.5) for k in range(len(clean) - 1)):
-                    chosen = clean
+            for obs_mask in (soft_forbidden, forbidden):
+                for pth in cand_paths:
+                    # Убираем повторяющиеся короткие сегменты.
+                    clean = [pth[0]]
+                    for pt in pth[1:]:
+                        if math.hypot(pt[0] - clean[-1][0], pt[1] - clean[-1][1]) >= 4.0:
+                            clean.append(pt)
+                    if len(clean) < 2:
+                        continue
+                    end_t = _trim_end(clean[-2], clean[-1], ap_rad + 2.5)
+                    if end_t is None:
+                        continue
+                    clean[-1] = end_t
+                    if all(_segment_clear(obs_mask, clean[k], clean[k + 1], step=1.5) for k in range(len(clean) - 1)):
+                        chosen = clean
+                        break
+                if chosen is not None:
                     break
 
             if chosen is None:
@@ -2174,7 +2267,7 @@ def _render_outside_arrows(r6, rgb, lbl, pl, plan, base_style, lang, smeta, v5_s
                 continue
             if not (cx0 + 3 <= p2[0] <= cx1 - 3 and cy0 + 3 <= p2[1] <= cy1 - 3):
                 continue
-            if not _segment_clear(forbidden, p1, p2, step=1.5):
+            if not _segment_clear(soft_forbidden, p1, p2, step=1.5):
                 continue
             # Ориентируем стрелку ближе к месту сбора, если оно есть.
             if ap_pos is not None:
@@ -2208,18 +2301,27 @@ def render_v6_overlays(r6, rgb, lbl, rids, pl, plan, base_style, lang, feats, v6
     smeta = smeta or {}
     tags = []
 
+    # Фиксируем существующие надписи и размерные линии до тонировки фона v6-paper.
+    pre_ink = _detect_pre_ink_mask(rgb, lbl, smeta)
+
     if feats.get("paper"):
         rgb, ok = _render_paper_bg(r6, rgb, lbl, pl, base_style, smeta, will_photo, v6_state)
         if ok:
             tags.append("v6-paper")
 
     if feats.get("site"):
-        rgb, ok = _render_site(r6, rgb, lbl, pl, plan, base_style, lang, smeta, v5_state, v6_state)
+        rgb, ok = _render_site(
+            r6, rgb, lbl, pl, plan, base_style, lang, smeta, v5_state, v6_state,
+            has_neighbours=bool(feats.get("neighbours")), pre_ink=pre_ink,
+        )
         if ok:
             tags.append("v6-site")
 
     if feats.get("neighbours"):
-        rgb, ok = _render_neighbours(r6, rgb, lbl, pl, plan, base_style, lang, smeta, v5_state, v6_state)
+        rgb, ok = _render_neighbours(
+            r6, rgb, lbl, pl, plan, base_style, lang, smeta, v5_state, v6_state,
+            pre_ink=pre_ink,
+        )
         if ok:
             tags.append("v6-neighbours")
 
@@ -2229,7 +2331,10 @@ def render_v6_overlays(r6, rgb, lbl, rids, pl, plan, base_style, lang, feats, v6
             tags.append("v6-eaves")
 
     if feats.get("outside_arrows"):
-        rgb, ok = _render_outside_arrows(r6, rgb, lbl, pl, plan, base_style, lang, smeta, v5_state, v6_state)
+        rgb, ok = _render_outside_arrows(
+            r6, rgb, lbl, pl, plan, base_style, lang, smeta, v5_state, v6_state,
+            pre_ink=pre_ink,
+        )
         if ok:
             tags.append("v6-outside-arrows")
 
