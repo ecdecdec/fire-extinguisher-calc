@@ -221,7 +221,7 @@ test('отчёт проверки: нарушения и меры, схемы «
   const strings = docStrings(dd);
   const text = strings.join('\n');
   ['4. Выявленные нарушения и меры по их устранению', 'Установить ещё 1 порошковый огнетушитель (ОП-5)', 'Установить ещё 1 углекислотный огнетушитель (ОУ-3)',
-    '1 этаж, «Серверная»', 'Заменить порошковый огнетушитель углекислотным (ОУ)', 'Прил. 3, п. 9; СТ РК 1487-2006', 'Нарушений размещения: 1.',
+    '5. Рекомендуемые меры', '1 этаж, «Серверная»', 'Рекомендуется заменить порошковый огнетушитель углекислотным (ОУ)', 'Рекомендуемых мер: 1.',
     'Приложение 1', 'Схемы размещения огнетушителей', 'а) фактическое размещение, отмечено при осмотре: ОП 3, ОУ 0', 'б) размещение по расчёту: ОП 4, ОУ 1',
     'Условные обозначения', 'Приложение 2', 'Расчёт по помещениям', 'Приложение 3', 'Электронная версия расчёта'
   ].forEach(x => assert.ok(text.includes(x), 'есть «' + x + '»'));
@@ -233,7 +233,8 @@ test('отчёт проверки: нарушения и меры, схемы «
   [10, 100, 450, 1000].forEach(n => { const side = R.qrSide('https://x.kz/#o=' + 'a'.repeat(n)); assert.ok(side >= 49 && side <= 115, n + ': ' + side); });
   assert.equal(strings.filter(x => x.startsWith('<svg ')).length, 5); // два этажа по две схемы и условные обозначения
   assert.deepEqual(missingGlyphs(strings), []);
-  // количество в норме, а нарушение по размещению есть — вывод всё равно «не соответствует»
+  assert.ok(!text.includes('п. 9; СТ РК 1487-2006') && !text.includes('Нарушений размещения'), 'порошковый в серверной не считается нарушением');
+  // количество в норме, есть только рекомендация по п. 9: вывод «соответствует», рекомендация отдельным разделом
   const placed = { kind: 'public', floors: [{ rooms: [
     Object.assign(P.blankRoom('server'), { id: 's', name: 'Серверная', area: 20 }),
     Object.assign(P.blankRoom('office'), { id: 'o', name: 'Офис', area: 100 })
@@ -241,7 +242,16 @@ test('отчёт проверки: нарушения и меры, схемы «
   const r2 = E.calculate(placed);
   assert.equal(r2.check.ok, true);
   const t2 = docStrings(R.buildDoc(r2, { generatedAt: fixedDate, audit: PL.audit(placed, r2) })).join('\n');
-  assert.ok(t2.includes('не соответствует') && t2.includes('Нарушений размещения: 1.'), t2.slice(0, 400));
+  assert.ok(t2.includes('соответствует') && !t2.includes('не соответствует'), t2.slice(0, 400));
+  assert.ok(t2.includes('Рекомендуемые меры') && t2.includes('Рекомендуемых мер: 1.') && !t2.includes('Выявленные нарушения'));
+  // количество в норме, а огнетушители дальше 20 м: вывод «не соответствует»
+  const far = { kind: 'public', floors: [{ rooms: [
+    Object.assign(P.blankRoom('office'), { id: 'o', name: 'Офис', area: 400, length: 40, width: 10 })
+  ], plan: { ext: [{ k: 'o:0', u: 0.02, v: 0.3, t: 'op' }, { k: 'o:0', u: 0.02, v: 0.7, t: 'op' }] } }] };
+  const r3 = E.calculate(far);
+  assert.equal(r3.check.ok, true);
+  const t3 = docStrings(R.buildDoc(r3, { generatedAt: fixedDate, audit: PL.audit(far, r3) })).join('\n');
+  assert.ok(t3.includes('не соответствует') && t3.includes('Нарушений размещения: 1.'), t3.slice(0, 400));
 });
 
 test('шапка проверочного листа, вывод по п. 51, подписи и нижний колонтитул с версией и редакцией норм', () => {
@@ -427,6 +437,19 @@ test('казахский отчёт для каждого примера: офи
     assert.ok(okText.includes('Талаптарға сәйкес') && !okText.includes('Талаптарға сәйкес емес'), key + ' (ok): соответствует');
     assert.ok(!okText.includes('елеулі'), key + ' (ok): нет степени елеулі');
   });
+});
+
+test('казахский отчёт: порошковый в серверной идёт в «Ұсынылатын шаралар», вывод «Талаптарға сәйкес»', () => {
+  const input = { kind: 'public', floors: [{ rooms: [
+    Object.assign(P.blankRoom('server'), { id: 's', name: 'Серверная', area: 20 }),
+    Object.assign(P.blankRoom('office'), { id: 'o', name: 'Офис', area: 100 })
+  ], plan: { ext: [{ k: 's:0', u: 0.5, v: 0.5, t: 'op' }, { k: 's:0', u: 0.2, v: 0.5, t: 'ou' }, { k: 'o:0', u: 0.5, v: 0.5, t: 'op' }] } }] };
+  const result = E.calculate(input, { lang: 'kk' });
+  const audit = PL.audit(input, result, { lang: 'kk' });
+  const text = docStrings(R.buildDoc(result, { lang: 'kk', generatedAt: fixedDate, audit: audit })).join('\n');
+  ['Ұсынылатын шаралар', 'Ұсынылатын шаралар: 1.', 'Ұнтақты өрт сөндіргішті көмірқышқыл өрт сөндіргішке (ОУ) ауыстыру ұсынылады', '3-қосымша, 9-т.'].forEach(x => assert.ok(text.includes(x), 'есть «' + x + '»'));
+  assert.ok(text.includes('Талаптарға сәйкес') && !text.includes('Талаптарға сәйкес емес'));
+  assert.ok(!text.includes('Анықталған бұзушылықтар') && !text.includes('елеулі'));
 });
 
 test('казахские ключи и тексты полные: нет undefined и пустых строк на примерах и 40 случайных объектах', () => {

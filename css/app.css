@@ -344,6 +344,7 @@ td.fact--plan { color: var(--ink); font-weight: 500; }
 .find { display: grid; gap: 0; margin: 0; padding: 8px 0 8px 12px; border-bottom: 1px solid var(--hair); border-left: 2px solid var(--red); font-size: 13px; }
 .find + .find { margin-top: 0; }
 .find--warn { border-left-color: var(--ink-3); color: var(--ink-2); }
+.find--note { border-left-color: var(--hair); color: var(--ink-2); }
 .block > .hint { margin-top: 8px; }
 
 .floorres__head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; padding-bottom: 8px; border-bottom: 1px solid var(--hair); }
