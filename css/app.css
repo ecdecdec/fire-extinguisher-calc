@@ -302,13 +302,17 @@ select.norm__cat { flex: 0 0 64px; width: 64px; padding: 0 0 0 8px; }
 .bp__or { padding-bottom: 10px; color: var(--ink-3); font-size: 13px; }
 .bp__actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .bp__list { display: grid; gap: 2px; max-height: 46vh; overflow-y: auto; }
-.bp__item { display: grid; grid-template-columns: 16px 22px minmax(0, 1fr) minmax(0, 1.25fr) auto; gap: 8px; align-items: center; padding: 4px 6px; border-radius: 6px; }
-.bp__item input[type="checkbox"] { width: 16px; height: 16px; margin: 0; accent-color: var(--ink); }
+.bp__item { display: grid; grid-template-columns: 16px 22px minmax(0, 1fr) minmax(0, 1.25fr) auto; gap: 4px 8px; align-items: start; padding: 4px 6px; border-radius: 6px; }
+.bp__item input[type="checkbox"] { width: 16px; height: 16px; margin: 8px 0 0; accent-color: var(--ink); }
 .bp__item--sel { background: #fbecea; }
 .bp__item--off { opacity: .5; }
-.bp__no { font: 500 12px/16px var(--mono); color: var(--ink-3); text-align: right; }
+.bp__no { font: 500 12px/32px var(--mono); color: var(--ink-3); text-align: right; }
 .bp__item input.bp__name, .bp__item select { height: 32px; font-size: 13px; padding: 0 8px; }
+.bp__purpose { display: flex; flex-direction: column; min-width: 0; gap: 2px; }
+.bp__area-wrap { display: flex; flex-direction: column; align-items: flex-end; padding-top: 8px; }
 .bp__area { font: 400 12px/16px var(--mono); color: var(--ink-2); white-space: nowrap; }
+.bp__src { display: block; font-size: 11px; line-height: 16px; color: var(--ink-3); white-space: nowrap; }
+.bp__note { grid-column: 3 / -1; font-size: 12px; line-height: 16px; color: var(--ink-2); }
 .bp__error { color: var(--red); font-size: 13px; }
 .section-foot { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 24px; padding-top: 24px; border-top: 1px solid var(--hair); }
 
@@ -522,8 +526,9 @@ input.linkbox { font: 400 12px/20px var(--mono); }
   .bp__item { grid-template-columns: 20px 22px minmax(0, 1fr) auto; padding: 6px 4px; }
   .bp__item input[type="checkbox"], .bp__no { grid-row: 1; }
   .bp__item input.bp__name { grid-column: 3; grid-row: 1; }
-  .bp__area { grid-column: 4; grid-row: 1; }
-  .bp__item select { grid-column: 3 / -1; grid-row: 2; }
+  .bp__area-wrap { grid-column: 4; grid-row: 1; }
+  .bp__purpose { grid-column: 3 / -1; grid-row: 2; }
+  .bp__note { grid-column: 3 / -1; }
   .bp__row { flex-wrap: wrap; }
   .bp__row .field { flex: 1 1 140px; }
 
