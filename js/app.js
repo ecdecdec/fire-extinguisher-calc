@@ -696,6 +696,7 @@
             <button type="button" class="btn" data-test="bp-apply-next" :disabled="!bpOn.length" @click="applyBpNext">Применить и добавить этаж</button>
           </div>
           <p class="bp__error" data-test="bp-warn" v-if="bp.scale > 0 && bp.scale < 3">На 1 м плана меньше 3 точек: стены и двери сливаются, помещения могут не найтись. Проверьте масштаб (длина в метрах, площадь в м²) или снимите план крупнее, по частям.</p>
+          <p class="bp__error" data-test="bp-area-check" v-if="bpAreaCheck">{{ bpAreaCheck }}</p>
         </template>
         <p class="bp__error" v-if="bp.error">{{ bp.error }}</p>
       </div>
@@ -880,8 +881,23 @@
         const bp = this.bp, len = toNum(bp.lenM), n = bp.pts.length;
         if (n === 1) return 'Теперь нажмите на второй конец отрезка.';
         if (len > 0 && n < 2) return 'Нажмите на плане на начало и конец отрезка длиной ' + E.fmt(len) + ' м: на стену или линейку, длина которой известна.';
+        if (n === 2 && len > 0) return 'Если известна площадь этажа по техпаспорту, впишите и её: найденная площадь будет сверена с ней.';
         if (n === 2 && !(len > 0) && !(toNum(bp.areaM2) > 0)) return 'Впишите длину отмеченного отрезка в метрах.';
         return 'Нажмите на плане на начало и конец стены или линейки, длина которой известна, и впишите её длину в метрах. Или впишите общую площадь этажа.';
+      },
+      // Сверка найденной площади с площадью этажа по техпаспорту (когда масштаб задан отрезком).
+      bpAreaCheck: function () {
+        const bp = this.bp;
+        if (!bp || !bp.rooms || !(bp.areaCheck > 0)) return '';
+        const chk = V.checkFloorArea(this.bpArea, bp.areaCheck);
+        if (!chk || (!chk.low && !chk.high)) return '';
+        const found = E.fmt(this.bpArea) + '\u00a0м²';
+        const floor = E.fmt(bp.areaCheck) + '\u00a0м²';
+        const pct = Math.round(chk.ratio * 100);
+        if (chk.low) {
+          return 'Найдено ' + found + ' из ' + floor + ' площади этажа (' + pct + ' %): часть помещений не найдена или найдена меньше настоящей. Добавьте недостающие помещения на этаже вручную или проверьте длину отрезка.';
+        }
+        return 'Найдено ' + found + ' при площади этажа ' + floor + ' (' + pct + ' %): проверьте длину отрезка и снимите галочки с лишних областей.';
       },
       // Похоже на другие единицы: длина в миллиметрах или сантиметрах, площадь в см².
       bpUnits: function () {
@@ -1576,7 +1592,7 @@
       // ----- план этажа по картинке -----
       openBp: function (floor) {
         const self = this;
-        this.bp = { floorId: floor.id, img: '', imgKey: '', w: 0, h: 0, pts: [], lenM: '', areaM2: '', busy: false, rooms: null, sel: null, error: '', scale: 0, areaFit: 0, ms: 0 };
+        this.bp = { floorId: floor.id, img: '', imgKey: '', w: 0, h: 0, pts: [], lenM: '', areaM2: '', busy: false, rooms: null, sel: null, error: '', scale: 0, areaFit: 0, areaCheck: 0, ms: 0 };
         this._bpPixels = null;
         // план уже загружен — открывается с ним, масштаб прежний
         const old = PL.blueprintOf(floor);
@@ -1632,7 +1648,7 @@
         if (!bp) return;
         this._bpPixels = pic.rgba;
         bp.img = pic.img; bp.imgKey = key || ''; bp.w = pic.w; bp.h = pic.h;
-        bp.pts = []; bp.rooms = null; bp.sel = null; bp.error = '';
+        bp.pts = []; bp.rooms = null; bp.sel = null; bp.error = ''; bp.areaCheck = 0;
       },
       pickBpFile: function (ev) {
         const file = ev.target.files && ev.target.files[0], self = this;
@@ -1679,23 +1695,27 @@
         if (!bp || !px || !this.bpReady) return;
         bp.busy = true;
         bp.error = '';
+        bp.areaCheck = 0;
+        const areaM2 = toNum(bp.areaM2);
         const byLength = bp.pts.length === 2 && toNum(bp.lenM) > 0 ? V.scaleFromLength(bp.pts[0], bp.pts[1], toNum(bp.lenM)) : 0;
         const scaled = byLength
           ? Promise.resolve(byLength)
-          : runVision(px, bp.w, bp.h, { areaM2: toNum(bp.areaM2) }).then(function (out) { return V.scaleFromArea(out.rooms, toNum(bp.areaM2)); });
+          : runVision(px, bp.w, bp.h, { areaM2: areaM2 }).then(function (out) { return V.scaleFromArea(out.rooms, areaM2); });
         scaled.then(function (scale) {
           if (!(scale > 0)) throw new Error('Помещения не найдены. Проверьте, что план целиком в кадре и стены видны');
           return runVision(px, bp.w, bp.h, { scale: scale }).then(function (out) {
             // по площади: второй проход с масштабом находит помещения чуть иначе, чем первый,
             // поэтому масштаб уточняется, чтобы сумма площадей совпала с введённой
-            return { scale: byLength ? scale : (V.scaleFromArea(out.rooms, toNum(bp.areaM2)) || scale), out: out };
+            return { scale: byLength ? scale : (V.scaleFromArea(out.rooms, areaM2) || scale), out: out };
           });
         }).then(function (res) {
           if (!self.bp || self.bp !== bp) return;
           bp.busy = false;
           bp.scale = res.scale;
-          // масштаб по площади этажа: при снятии галочки площади пересчитываются (bpToggle)
-          bp.areaFit = byLength ? 0 : toNum(bp.areaM2);
+          // масштаб по площади этажа: при снятии галочки площади пересчитываются (bpToggle);
+          // если масштаб задан отрезком, введённая площадь этажа используется для сверки
+          bp.areaFit = byLength ? 0 : areaM2;
+          bp.areaCheck = byLength ? areaM2 : 0;
           bp.ms = res.out.ms;
           if (!res.out.rooms.length) {
             bp.error = res.scale < 3

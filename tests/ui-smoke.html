@@ -442,6 +442,7 @@
       await click(q('[data-test=bp-example]'));
       for (let i = 0; i < 100 && qa('.bp__pt').length < 2; i++) await sleep(50);
       eq('пример плана: линейка 10 м уже отмечена', [qa('.bp__pt').length, q('[data-test=bp-len]').value], [2, '10']);
+      ok('подсказка при отрезке предлагает вписать площадь для сверки', text(q('[data-test=bp-hint]')).includes('площадь этажа по техпаспорту'), text(q('[data-test=bp-hint]')));
       // длину можно вписать и до того, как отмечены точки: поле не заблокировано, подсказка говорит, что делать
       await click(qa('.bp__actions .btn--quiet').find(b => text(b) === 'Сбросить точки'));
       ok('после сброса точек поле длины открыто для ввода', !q('[data-test=bp-len]').disabled && qa('.bp__pt').length === 0);
@@ -459,6 +460,9 @@
       await click(q('[data-test=bp-run]'));
       for (let i = 0; i < 200 && !q('[data-test=bp-found]'); i++) await sleep(50);
       ok('найдено 16 помещений', text(q('[data-test=bp-found]')).startsWith('Найдено помещений: 16'), text(q('[data-test=bp-found]')) || text(q('.bp__error')));
+      const parseFoundM2 = () => parseFloat(text(q('[data-test=bp-found]')).split(', ')[1].replace(',', '.'));
+      const schoolFoundM2 = parseFoundM2();
+      ok('без введённой площади сверка не показывается', !q('[data-test=bp-area-check]'), text(q('[data-test=bp-area-check]')));
       eq('на плане 16 контуров', qa('.bp__room').length, 16);
       ok('коридор узнан сам', qa('.bp__item select').some(s => s.value === 'corridor'));
       const bpRow = n => q('[data-bp-item="' + n + '"]');
@@ -499,6 +503,7 @@
       for (let i = 0; i < 300 && !q('[data-test=bp-found]'); i++) await sleep(50);
       const foundArea = () => text(q('[data-test=bp-found]')).split(', ')[1].trim();
       eq('по площади этажа: сумма найденного равна введённой', foundArea(), '900 м²');
+      ok('по площади этажа без отрезка сверка не показывается', !q('[data-test=bp-area-check]'), text(q('[data-test=bp-area-check]')));
       await click(bpRow(16).querySelector('input[type=checkbox]'));
       eq('лишнее снято: сумма остальных по-прежнему 900 м²', [text(q('[data-test=bp-found]')).startsWith('Найдено помещений: 15'), foundArea()], [true, '900 м²']);
       // «Назад» и «Закрыть» не теряют найденное: шаг назад и закрытие отменяются
@@ -511,6 +516,48 @@
       ok('Esc: шаг назад к масштабу, окно открыто', !!q('[data-test=bp-dialog]') && !q('[data-test=bp-found]') && !!q('[data-test=bp-run]'));
       await click(q('[data-test=undo]'));
       ok('отмена возвращает найденное', !!q('[data-test=bp-found]'));
+      await click(q('[data-test=bp-close]'));
+      await sleep(50);
+
+      // сверка найденной площади с площадью этажа при масштабе по отрезку
+      const fmtM2 = n => W().FireEngine.fmt(n);
+      await click(q('[data-test=bp-tip-open]'));
+      await click(q('[data-test=bp-example]'));
+      for (let i = 0; i < 100 && qa('.bp__pt').length < 2; i++) await sleep(50);
+      const twiceArea = Math.round(schoolFoundM2 * 2 * 10) / 10;
+      await setValue(q('[data-test=bp-area]'), String(twiceArea));
+      await click(q('[data-test=bp-run]'));
+      for (let i = 0; i < 200 && !q('[data-test=bp-found]'); i++) await sleep(50);
+      const lowMsg = text(q('[data-test=bp-area-check]'));
+      ok('сверка площади (занижена): показана строка с обеими площадями и применение не заблокировано',
+        lowMsg.includes('Найдено ' + fmtM2(schoolFoundM2) + ' м² из ' + fmtM2(twiceArea) + ' м²') &&
+        lowMsg.includes('(' + Math.round(schoolFoundM2 / twiceArea * 100) + ' %)') &&
+        !q('[data-test=bp-apply]').disabled, lowMsg);
+      ok('сверка площади содержит неразрывный пробел перед м²',
+        /\u00a0м²/.test(q('[data-test=bp-area-check]').textContent));
+      const halfArea = Math.round(schoolFoundM2 / 2 * 10) / 10;
+      await click(q('[data-test=bp-back]'));
+      await setValue(q('[data-test=bp-area]'), String(halfArea));
+      await click(q('[data-test=bp-run]'));
+      for (let i = 0; i < 200 && !q('[data-test=bp-found]'); i++) await sleep(50);
+      const highMsg = text(q('[data-test=bp-area-check]'));
+      ok('сверка площади (завышена): показана строка с обеими площадями',
+        highMsg.includes('Найдено ' + fmtM2(schoolFoundM2) + ' м² при площади этажа ' + fmtM2(halfArea) + ' м²') &&
+        highMsg.includes('(' + Math.round(schoolFoundM2 / halfArea * 100) + ' %)'), highMsg);
+      await click(q('[data-test=bp-back]'));
+      await setValue(q('[data-test=bp-area]'), String(schoolFoundM2));
+      await click(q('[data-test=bp-run]'));
+      for (let i = 0; i < 200 && !q('[data-test=bp-found]'); i++) await sleep(50);
+      ok('сверка площади: при совпадении с площадью этажа предупреждения нет', !q('[data-test=bp-area-check]'), text(q('[data-test=bp-area-check]')));
+      const areaCbs = qa('.bp__item input[type=checkbox]');
+      for (let i = 0; i < areaCbs.length - 1 && parseFoundM2() >= schoolFoundM2 * 0.9; i++) {
+        await click(areaCbs[i]);
+      }
+      const afterUncheck = text(q('[data-test=bp-area-check]'));
+      ok('сверка площади: после снятия галочек ниже 90 % появляется предупреждение',
+        parseFoundM2() < schoolFoundM2 * 0.9 &&
+        afterUncheck.includes('Найдено ' + fmtM2(parseFoundM2()) + ' м² из ' + fmtM2(schoolFoundM2) + ' м²'),
+        [parseFoundM2(), afterUncheck]);
       await click(q('[data-test=bp-close]'));
       await sleep(50);
 
