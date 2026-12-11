@@ -70,6 +70,260 @@
     return [x0, y0, x1, y1];
   }
 
+  function collectGlyphs(parts, minH, maxH0, ox, oy) {
+    const glyphs = [];
+    for (let k = 1; k <= parts.count; k++) {
+      const f = parts.info[k], gw = f.x1 - f.x0 + 1, gh = f.y1 - f.y0 + 1;
+      if (f.n < 3 || gh > maxH0 * 1.6 || gw > maxH0 * 1.6) continue;
+      const tallThin = gh > 6 * gw + 2 && gh > minH * 2;
+      const wideThin = gw > 6 * gh + 2 && gw > minH * 2;
+      if (tallThin && wideThin) continue;
+      const x0 = f.x0 + ox, y0 = f.y0 + oy, x1 = f.x1 + 1 + ox, y1 = f.y1 + 1 + oy;
+      glyphs.push({
+        x0: x0, y0: y0, x1: x1, y1: y1,
+        cx: (x0 + x1) / 2, cy: (y0 + y1) / 2,
+        gw: gw, gh: gh, tallThin: tallThin, wideThin: wideThin
+      });
+    }
+    return glyphs;
+  }
+
+  // Местная маска для одного помещения: срабатывает на цветных заливках (где общий порог заливает фон)
+  // и на блёклых фото (где общий порог не видит надпись).
+  function localRoomGlyphs(rgba, w, h, room, bb, minH, maxH0) {
+    const bx0 = Math.max(0, Math.floor(bb[0]));
+    const by0 = Math.max(0, Math.floor(bb[1]));
+    const bx1 = Math.min(w, Math.ceil(bb[2]));
+    const by1 = Math.min(h, Math.ceil(bb[3]));
+    const rw = bx1 - bx0, rh = by1 - by0;
+    if (rw < 6 || rh < 6) return [];
+    const poly = room.poly, n = poly.length;
+    const hist = new Int32Array(256);
+    const rows = new Array(rh);
+    const xs = [];
+    let total = 0;
+    for (let ry = 0; ry < rh; ry++) {
+      const y = by0 + ry, yc = y + 0.5;
+      xs.length = 0;
+      for (let i = 0, j = n - 1; i < n; j = i++) {
+        const ay = poly[i][1], by = poly[j][1];
+        if ((ay > yc) !== (by > yc)) {
+          xs.push(poly[i][0] + (yc - ay) * (poly[j][0] - poly[i][0]) / (by - ay));
+        }
+      }
+      if (xs.length < 2) continue;
+      xs.sort(function (a, b) { return a - b; });
+      const spans = [];
+      for (let k = 0; k + 1 < xs.length; k += 2) {
+        const sx0 = Math.max(bx0, Math.ceil(xs[k] - 0.5));
+        const sx1 = Math.min(bx1, Math.ceil(xs[k + 1] - 0.5));
+        if (sx1 <= sx0) continue;
+        spans.push(sx0, sx1);
+        const rowOff = y * w;
+        for (let x = sx0; x < sx1; x++) {
+          const o = (rowOff + x) * 4;
+          const lum = (rgba[o] * 299 + rgba[o + 1] * 587 + rgba[o + 2] * 114 + 500) / 1000 | 0;
+          hist[lum < 0 ? 0 : lum > 255 ? 255 : lum] += 1;
+          total += 1;
+        }
+      }
+      if (spans.length) rows[ry] = spans;
+    }
+    if (total < 16) return [];
+    let acc = 0, bg = 255, pDark = 0, gotDark = false;
+    const tDark = Math.max(4, Math.min(24, Math.floor(total * 0.003)));
+    const tBg = Math.floor(total * 0.60);
+    for (let v = 0; v < 256; v++) {
+      acc += hist[v];
+      if (!gotDark && acc >= tDark) { pDark = v; gotDark = true; }
+      if (acc >= tBg) { bg = v; break; }
+    }
+    if (bg - pDark < 18) return [];
+    const delta = Math.max(24, Math.round((bg - pDark) * 0.38));
+    const thr = bg - delta;
+    const mask = new Uint8Array(rw * rh);
+    let inkCnt = 0;
+    for (let ry = 0; ry < rh; ry++) {
+      const spans = rows[ry];
+      if (!spans) continue;
+      const y = by0 + ry, rowOff = y * w, dstOff = ry * rw;
+      for (let k = 0; k < spans.length; k += 2) {
+        for (let x = spans[k]; x < spans[k + 1]; x++) {
+          const o = (rowOff + x) * 4;
+          const r = rgba[o], g = rgba[o + 1], b = rgba[o + 2];
+          if (g > r + 20 && g > b + 20 && g > 65) continue;
+          const lum = (r * 299 + g * 587 + b * 114) / 1000;
+          if (lum < thr) { mask[dstOff + (x - bx0)] = 1; inkCnt += 1; }
+        }
+      }
+    }
+    if (inkCnt < 6) return [];
+    const parts = V._components(mask, rw, rh, true);
+    return collectGlyphs(parts, minH, maxH0, bx0, by0);
+  }
+
+  // Быстрая оценка доли «чернил» в помещении по выборочным точкам: если > 30 %, значит фон цветной и залит общим порогом.
+  function roomInkShare(mask, w, h, room, bb) {
+    const x0 = Math.max(0, Math.floor(bb[0])), y0 = Math.max(0, Math.floor(bb[1]));
+    const x1 = Math.min(w - 1, Math.ceil(bb[2])), y1 = Math.min(h - 1, Math.ceil(bb[3]));
+    const step = Math.max(2, Math.floor(Math.min(x1 - x0, y1 - y0) / 18));
+    let tot = 0, ink = 0;
+    for (let y = y0 + 1; y < y1; y += step) {
+      for (let x = x0 + 1; x < x1; x += step) {
+        if (!inPoly(room.poly, x + 0.5, y + 0.5)) continue;
+        tot += 1;
+        if (mask[y * w + x]) ink += 1;
+      }
+    }
+    return tot > 0 ? ink / tot : 0;
+  }
+
+  function groupRoomGlyphs(inRoom, room, bb, maxH, minH, perRoom, w, h) {
+    const rw = bb[2] - bb[0], rh = bb[3] - bb[1];
+    const mine = inRoom.filter(function (g) {
+      return !g.tallThin && g.gh <= maxH && g.gw <= maxH * 1.6;
+    }).sort(function (a, b) { return a.x0 - b.x0; });
+    // сборка горизонтальных строк: знак присоединяется к строке по близости и высоте
+    const lines = [];
+    mine.forEach(function (g) {
+      const gh = g.gh;
+      let best = null, bestGap = 1e9;
+      lines.forEach(function (L) {
+        const lh = L.y1 - L.y0, gap = g.x0 - L.x1;
+        const ov = Math.min(g.y1, L.y1) - Math.max(g.y0, L.y0);
+        const strongY = ov >= 0.65 * Math.min(gh, lh);
+        const maxGap = (strongY ? 1.45 : 1.15) * Math.max(lh, gh);
+        if (gap > maxGap || gap < -0.5 * lh) return;
+        const small = gh < 0.55 * lh;
+        // запятая, точка и «й» стоят у границ строки
+        const ok = small ? (g.cy > L.y0 - 0.25 * lh && g.cy < L.y1 + 0.35 * lh) : ov >= 0.5 * Math.min(gh, lh);
+        if (ok && gap < bestGap) { best = L; bestGap = gap; }
+      });
+      if (best) {
+        best.x1 = Math.max(best.x1, g.x1);
+        best.y0 = Math.min(best.y0, g.y0); best.y1 = Math.max(best.y1, g.y1);
+        best.n += 1;
+        best.items.push(g);
+        if (gh >= 0.55 * (best.y1 - best.y0)) best.big += 1;
+      } else lines.push({ x0: g.x0, y0: g.y0, x1: g.x1, y1: g.y1, n: 1, big: 1, items: [g] });
+    });
+    const good = lines.filter(function (L) { return L.n >= 2 && L.big >= 2 && L.y1 - L.y0 >= minH; });
+    // вертикальные строки (текст, повёрнутый на 90/270 градусов): ищем среди знаков,
+    // не вошедших в явные горизонтальные строки, чтобы не делать лишних вызовов tesseract
+    const usedH = [];
+    good.forEach(function (L) {
+      if ((L.x1 - L.x0) >= (L.y1 - L.y0) * 1.15) {
+        for (let i = 0; i < L.items.length; i++) usedH.push(L.items[i]);
+      }
+    });
+    const tallRoom = rh > rw * 1.25;
+    const vMine = inRoom.filter(function (g) {
+      return !g.wideThin && g.gw <= maxH && g.gh <= maxH * 1.6 && usedH.indexOf(g) < 0;
+    }).sort(function (a, b) { return a.y0 - b.y0; });
+    const goodV = [];
+    if (vMine.length >= (tallRoom ? 2 : 3)) {
+      const vLines = [];
+      vMine.forEach(function (g) {
+        const gw = g.gw;
+        let best = null, bestGap = 1e9;
+        vLines.forEach(function (L) {
+          const lw = L.x1 - L.x0, gap = g.y0 - L.y1;
+          // узкий вертикальный зазор, чтобы не прилипали номер сверху и площадь снизу
+          if (gap > 0.70 * Math.max(lw, gw) || gap < -0.5 * lw) return;
+          const ov = Math.min(g.x1, L.x1) - Math.max(g.x0, L.x0);
+          const gSmall = gw < 0.55 * lw;
+          const lSmall = lw < 0.55 * gw && L.n <= 2;
+          const ok = gSmall
+            ? (g.cx > L.x0 - 0.35 * lw && g.cx < L.x1 + 0.35 * lw)
+            : (lSmall
+              ? (L.cx > g.x0 - 0.35 * gw && L.cx < g.x1 + 0.35 * gw)
+              : ov >= 0.45 * Math.min(gw, lw));
+          if (ok && gap < bestGap) { best = L; bestGap = gap; }
+        });
+        if (best) {
+          best.y1 = Math.max(best.y1, g.y1);
+          best.x0 = Math.min(best.x0, g.x0); best.x1 = Math.max(best.x1, g.x1);
+          best.cx = (best.x0 + best.x1) / 2;
+          best.n += 1;
+          best.items.push(g);
+        } else {
+          vLines.push({ x0: g.x0, y0: g.y0, x1: g.x1, y1: g.y1, cx: g.cx, n: 1, items: [g] });
+        }
+      });
+      vLines.forEach(function (L) {
+        const lw = L.x1 - L.x0, lh = L.y1 - L.y0;
+        if (lw < minH) return;
+        let big = 0;
+        for (let i = 0; i < L.items.length; i++) {
+          if (L.items[i].gw >= 0.50 * lw) big += 1;
+        }
+        const minN = tallRoom ? 2 : 3;
+        const minBig = tallRoom ? 2 : 3;
+        const minAspect = tallRoom ? 1.45 : 1.75;
+        if (L.n >= minN && big >= minBig && lh >= lw * minAspect) {
+          L.big = big;
+          L.vertical = true;
+          goodV.push(L);
+        }
+      });
+    }
+    // убираем слабые горизонтальные пары, целиком попавшие внутрь сильной вертикальной строки
+    const usedV = [];
+    goodV.forEach(function (L) {
+      for (let i = 0; i < L.items.length; i++) usedV.push(L.items[i]);
+    });
+    const keepH = good.filter(function (L) {
+      if ((L.x1 - L.x0) >= (L.y1 - L.y0) * 1.15) return true;
+      let hit = 0;
+      for (let i = 0; i < L.items.length; i++) if (usedV.indexOf(L.items[i]) >= 0) hit += 1;
+      return hit < L.items.length;
+    });
+    goodV.sort(function (a, b) { return b.n - a.n; });
+    const vTake = goodV.slice(0, Math.min(2, perRoom));
+    const hLimit = Math.max(0, perRoom - vTake.length);
+    let hTake = keepH;
+    if (keepH.length > hLimit) {
+      // в зашумлённом помещении с лишними значками сначала берём строки, похожие на слова (больше знаков)
+      hTake = keepH.slice().sort(function (a, b) {
+        const sa = (a.big >= 3 ? 100 : 0) + Math.min(a.n, 18) * 5;
+        const sb = (b.big >= 3 ? 100 : 0) + Math.min(b.n, 18) * 5;
+        return (sb - sa) || (a.y0 - b.y0);
+      }).slice(0, hLimit);
+    }
+    hTake.sort(function (a, b) { return a.y0 - b.y0; });
+    const chosen = hTake.concat(vTake);
+    const out = [];
+    chosen.forEach(function (L, idx) {
+      const lh = L.vertical ? (L.x1 - L.x0) : (L.y1 - L.y0);
+      const p = Math.max(2, Math.round(0.4 * lh));
+      let pL = p, pR = p, pT = p, pB = p;
+      // ограничиваем поля к соседней строке, чтобы в вырезку не попадали штрихи соседней строки
+      for (let j = 0; j < chosen.length; j++) {
+        if (j === idx) continue;
+        const O = chosen[j];
+        const ovX = Math.min(L.x1, O.x1) - Math.max(L.x0, O.x0);
+        const ovY = Math.min(L.y1, O.y1) - Math.max(L.y0, O.y0);
+        if (ovX > 0) {
+          if (O.y1 <= L.y0) pT = Math.min(pT, Math.max(1, Math.floor((L.y0 - O.y1) * 0.5)));
+          if (O.y0 >= L.y1) pB = Math.min(pB, Math.max(1, Math.floor((O.y0 - L.y1) * 0.5)));
+        }
+        if (ovY > 0) {
+          if (O.x1 <= L.x0) pL = Math.min(pL, Math.max(1, Math.floor((L.x0 - O.x1) * 0.5)));
+          if (O.x0 >= L.x1) pR = Math.min(pR, Math.max(1, Math.floor((O.x0 - L.x1) * 0.5)));
+        }
+      }
+      const item = {
+        roomId: room.id,
+        box: [Math.max(0, L.x0 - pL), Math.max(0, L.y0 - pT), Math.min(w, L.x1 + pR), Math.min(h, L.y1 + pB)],
+        ink: [L.x0, L.y0, L.x1, L.y1],
+        h: lh, glyphs: L.n
+      };
+      if (L.vertical) item.vertical = true;
+      out.push(item);
+    });
+    return out;
+  }
+
   function findTextBoxes(rgba, w, h, rooms, opts) {
     const o = opts || {};
     const mask = o.mask || V._inkMask(rgba, w, h);
@@ -78,54 +332,27 @@
     const maxH0 = Math.max(minH + 2, (o.maxHeightShare || 0.05) * Math.max(w, h));
     const perRoom = o.maxPerRoom || 6;
     const out = [];
-    // мелкие связные области: возможные знаки
-    const glyphs = [];
-    for (let k = 1; k <= parts.count; k++) {
-      const f = parts.info[k], gw = f.x1 - f.x0 + 1, gh = f.y1 - f.y0 + 1;
-      if (f.n < 3 || gh > maxH0 || gw > maxH0 * 1.6) continue;
-      if (gh > 6 * gw + 2 && gh > minH * 2) continue;
-      glyphs.push({ x0: f.x0, y0: f.y0, x1: f.x1 + 1, y1: f.y1 + 1, cx: (f.x0 + f.x1 + 1) / 2, cy: (f.y0 + f.y1 + 1) / 2 });
-    }
+    const glyphs = collectGlyphs(parts, minH, maxH0, 0, 0);
     rooms.forEach(function (room) {
       if (!room.poly || room.poly.length < 3) return;
       const bb = polyBox(room.poly);
       const roomShort = Math.min(bb[2] - bb[0], bb[3] - bb[1]);
       const maxH = Math.min(maxH0, roomShort * 0.3);
-      const mine = glyphs.filter(function (g) {
-        return g.cx >= bb[0] && g.cx <= bb[2] && g.cy >= bb[1] && g.cy <= bb[3] &&
-          g.y1 - g.y0 <= maxH && inPoly(room.poly, g.cx, g.cy);
-      }).sort(function (a, b) { return a.x0 - b.x0; });
-      // сборка строк: знак присоединяется к строке, с которой совпадает по высоте и стоит рядом
-      const lines = [];
-      mine.forEach(function (g) {
-        const gh = g.y1 - g.y0;
-        let best = null, bestGap = 1e9;
-        lines.forEach(function (L) {
-          const lh = L.y1 - L.y0, gap = g.x0 - L.x1;
-          if (gap > 1.1 * Math.max(lh, gh) || gap < -0.5 * lh) return;
-          const ov = Math.min(g.y1, L.y1) - Math.max(g.y0, L.y0);
-          const small = gh < 0.55 * lh;
-          // запятая, точка и «й» стоят у границ строки
-          const ok = small ? (g.cy > L.y0 - 0.25 * lh && g.cy < L.y1 + 0.35 * lh) : ov >= 0.5 * Math.min(gh, lh);
-          if (ok && gap < bestGap) { best = L; bestGap = gap; }
+      let boxes = [];
+      const flooded = !o.mask && roomInkShare(mask, w, h, room, bb) > 0.30;
+      if (!flooded) {
+        const inRoom = glyphs.filter(function (g) {
+          return g.cx >= bb[0] && g.cx <= bb[2] && g.cy >= bb[1] && g.cy <= bb[3] && inPoly(room.poly, g.cx, g.cy);
         });
-        if (best) {
-          best.x1 = Math.max(best.x1, g.x1);
-          best.y0 = Math.min(best.y0, g.y0); best.y1 = Math.max(best.y1, g.y1);
-          best.n += 1;
-          if (gh >= 0.55 * (best.y1 - best.y0)) best.big += 1;
-        } else lines.push({ x0: g.x0, y0: g.y0, x1: g.x1, y1: g.y1, n: 1, big: 1 });
-      });
-      const good = lines.filter(function (L) { return L.n >= 2 && L.big >= 2 && L.y1 - L.y0 >= minH; });
-      good.sort(function (a, b) { return a.y0 - b.y0; });
-      good.slice(0, perRoom).forEach(function (L) {
-        const lh = L.y1 - L.y0, p = Math.max(2, Math.round(0.4 * lh));
-        out.push({
-          roomId: room.id,
-          box: [Math.max(0, L.x0 - p), Math.max(0, L.y0 - p), Math.min(w, L.x1 + p), Math.min(h, L.y1 + p)],
-          h: lh, glyphs: L.n
-        });
-      });
+        boxes = groupRoomGlyphs(inRoom, room, bb, maxH, minH, perRoom, w, h);
+      }
+      if (!o.mask && (flooded || !boxes.length)) {
+        const locGlyphs = localRoomGlyphs(rgba, w, h, room, bb, minH, maxH0);
+        if (locGlyphs.length) {
+          boxes = groupRoomGlyphs(locGlyphs, room, bb, maxH, minH, perRoom, w, h);
+        }
+      }
+      for (let i = 0; i < boxes.length; i++) out.push(boxes[i]);
     });
     return out;
   }
@@ -133,6 +360,9 @@
   // ---------- 2. разбор строки ----------
 
   const UNIT_RE = '(м\\s*[2²]|м\\s*\\^\\s*2|кв\\.?\\s*м|m\\s*[2²]|sq\\.?\\s*m|sqm|qm|а[тгм]|[дгц]м|q\\.?\\s*m|sq\\.?\\s*ft|sqft|ft\\s*[2²]|кв\\.?\\s*ф)';
+  // Единица измерения площади с частыми заменами верхнего индекса «²» при OCR (?, *, :, °).
+  const UNIT_STRIP_RE = '(?:м\\s*[2²?*:°^]|м\\s*\\^\\s*2|кв\\.?\\s*м|m\\s*[2²]|sq\\.?\\s*m|sqm|qm|sq\\.?\\s*ft|sqft|ft\\s*[2²]|кв\\.?\\s*ф|м(?=$|[\\s,;)]))';
+  const UNIT_ONLY_RE = /^(?:кв\.?\s*м|м|m|qm|sqm|sq\.?\s*m|sq\.?\s*ft|sqft|ft)$/i;
 
   // Буквы, которые распознаватель путает с цифрами внутри числа.
   function fixDigits(s) {
@@ -167,12 +397,24 @@
     return { area: Math.round(area * 100) / 100, unit: unit, value: value, hasUnit: hasUnit };
   }
 
-  // Название: слово из букв (не меньше трёх), без цифр и знаков.
-  function cleanName(text) {
-    const s = String(text || '').replace(/[\n\r]+/g, ' ').replace(/[^A-Za-zА-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІі\s.\-]/g, ' ').replace(/\s+/g, ' ').trim();
-    const letters = s.replace(/[^A-Za-zА-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІі]/g, '');
-    if (letters.length < 3) return '';
-    return s.replace(/^[.\-\s]+|[.\-\s]+$/g, '');
+  // Вырезает запись площади из строки, где название и площадь стоят вместе («Тамб. 28,4 м²», «ЛК 5-25,4»).
+  function stripAreaFromText(text) {
+    let s = String(text || '').replace(/\s+/g, ' ').replace(/[‚،]/g, ',').trim();
+    const decRe = new RegExp('(?:^|\\s)(?:[Ss5]\\s*[=\\-]\\s*)?[0-9OОlI|]{1,4}\\s?[.,]\\s?[0-9OОlI|]{1,2}(?:\\s*' + UNIT_STRIP_RE + ')?', 'gi');
+    const unitNumRe = new RegExp('(?:^|\\s)(?:[Ss5]\\s*[=\\-]\\s*)?[0-9OОlI|]{1,4}\\s*' + UNIT_RE, 'gi');
+    s = s.replace(decRe, ' ').replace(unitNumRe, ' ');
+    return s.replace(/\s+/g, ' ').trim();
+  }
+
+  // Название: слово из букв (не меньше трёх, либо 2-буквенное сокращение с «/»/«.» или известное), без цифр.
+  function cleanName(text, allowTwo) {
+    const s = String(text || '').replace(/[\n\r]+/g, ' ').replace(/[^A-Za-zА-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІі\s.\-\/]/g, ' ').replace(/\s+/g, ' ').trim();
+    const out = s.replace(/^[.\-\/\s]+|[.\-\/\s]+$/g, '').replace(/\s*\/\s*/g, '/');
+    if (!out || UNIT_ONLY_RE.test(out)) return '';
+    const letters = out.replace(/[^A-Za-zА-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІі]/g, '');
+    if (letters.length < 2) return '';
+    if (letters.length === 2 && !allowTwo && !/[/.]/.test(out)) return '';
+    return out;
   }
 
   // ---------- 3. рабочий поток tesseract ----------
@@ -256,24 +498,49 @@
   }
 
   // Область картинки в серый PGM: увеличение до крупных знаков, растяжение контраста, белые поля.
-  function cropPgm(rgba, w, h, box, glyphH, target, thr) {
+  // rot: 0 без поворота, 90 по часовой (для текста снизу вверх), 270 против часовой (для текста сверху вниз).
+  function cropPgm(rgba, w, h, box, glyphH, target, thr, rot) {
     const bx0 = Math.floor(box[0]), by0 = Math.floor(box[1]);
-    const bw = Math.max(1, Math.ceil(box[2]) - bx0), bh = Math.max(1, Math.ceil(box[3]) - by0);
+    const bw0 = Math.max(1, Math.ceil(box[2]) - bx0), bh0 = Math.max(1, Math.ceil(box[3]) - by0);
+    const lum0 = new Float32Array(bw0 * bh0);
+    const hist = new Int32Array(256);
+    for (let y = 0; y < bh0; y++) {
+      const sy = Math.min(h - 1, by0 + y);
+      for (let x = 0; x < bw0; x++) {
+        const o = (sy * w + Math.min(w - 1, bx0 + x)) * 4;
+        const l = (rgba[o] * 299 + rgba[o + 1] * 587 + rgba[o + 2] * 114) / 1000;
+        lum0[y * bw0 + x] = l;
+        const li = l < 0 ? 0 : l > 255 ? 255 : (l + 0.5) | 0;
+        hist[li] += 1;
+      }
+    }
+    // растягиваем контраст по 3-му и 85-му процентилям, чтобы одиночный блик не затемнял фон цветных комнат
+    const nPx = bw0 * bh0;
+    const tLo = Math.max(1, Math.floor(nPx * 0.02));
+    const tHi = Math.max(tLo + 1, Math.floor(nPx * 0.85));
+    let acc = 0, lo = 0, hi = 255, gotLo = false;
+    for (let v = 0; v < 256; v++) {
+      acc += hist[v];
+      if (!gotLo && acc >= tLo) { lo = v; gotLo = true; }
+      if (acc >= tHi) { hi = v; break; }
+    }
+    let lum = lum0, bw = bw0, bh = bh0;
+    if (rot === 90 || rot === 270) {
+      bw = bh0; bh = bw0;
+      lum = new Float32Array(bw * bh);
+      if (rot === 90) {
+        for (let y = 0; y < bh; y++) {
+          for (let x = 0; x < bw; x++) lum[y * bw + x] = lum0[(bh0 - 1 - x) * bw0 + y];
+        }
+      } else {
+        for (let y = 0; y < bh; y++) {
+          for (let x = 0; x < bw; x++) lum[y * bw + x] = lum0[x * bw0 + (bw0 - 1 - y)];
+        }
+      }
+    }
     const f = Math.max(0.5, Math.min(6, (target || 28) / Math.max(4, glyphH)));
     const tw = Math.max(8, Math.round(bw * f)), th = Math.max(8, Math.round(bh * f)), pad = 14;
     const W = tw + 2 * pad, H = th + 2 * pad;
-    const lum = new Float32Array(bw * bh);
-    let lo = 255, hi = 0;
-    for (let y = 0; y < bh; y++) {
-      const sy = Math.min(h - 1, by0 + y);
-      for (let x = 0; x < bw; x++) {
-        const o = (sy * w + Math.min(w - 1, bx0 + x)) * 4;
-        const l = (rgba[o] * 299 + rgba[o + 1] * 587 + rgba[o + 2] * 114) / 1000;
-        lum[y * bw + x] = l;
-        if (l < lo) lo = l;
-        if (l > hi) hi = l;
-      }
-    }
     const span = Math.max(30, hi - lo);
     const hdr = 'P5\n' + W + ' ' + H + '\n255\n';
     const bytes = new Uint8Array(hdr.length + W * H);
@@ -304,20 +571,106 @@
   // Набор вариантов подготовки картинки: (высота знака в точках, порог жирности).
   const VARIANTS = [[28, 0], [24, 200], [36, 190], [28, 190], [36, 200], [24, 190], [20, 190], [28, 200], [36, 0], [24, 0], [20, 0], [20, 200]];
 
-  // Одна строка читается в нескольких видах; побеждает площадь, за которую набралось больше уверенности.
-  // Три первых вида дали одну и ту же площадь с высокой уверенностью: хватит.
+  function normVoteKey(text) {
+    return String(text || '').toLowerCase().replace(/\s+/g, ' ').replace(/^[.\-\s]+|[.\-\s]+$/g, '');
+  }
+
+  // Три первых вида дали одну и ту же площадь или одно и то же слово с высокой уверенностью: хватит.
   function agree(c) {
     const a = c.map(function (x) { return parseArea(x.text); });
-    return a[0] && a[1] && a[2] && a[0].area === a[1].area && a[1].area === a[2].area && c[0].conf >= 85 && c[1].conf >= 85 && c[2].conf >= 85;
+    if (a[0] && a[1] && a[2] && a[0].area === a[1].area && a[1].area === a[2].area && c[0].conf >= 85 && c[1].conf >= 85 && c[2].conf >= 85) {
+      return true;
+    }
+    if (!a[0] && !a[1] && !a[2]) {
+      const k0 = normVoteKey(c[0].text), k1 = normVoteKey(c[1].text), k2 = normVoteKey(c[2].text);
+      const l0 = k0.replace(/[^a-zа-яёәғқңөұүһі]/g, '').length;
+      if (l0 >= 2 && k0 === k1 && k1 === k2 && c[0].conf >= 82 && c[1].conf >= 82 && c[2].conf >= 82) return true;
+    }
+    return false;
+  }
+
+  // Четыре первых вида не дали ни площади, ни осмысленного текста: скорее всего значок или штрих.
+  function isGarbage(c) {
+    for (let i = 0; i < c.length; i++) {
+      if (parseArea(c[i].text)) return false;
+      const alnum = c[i].text.replace(/[^A-Za-zА-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІі0-9]/g, '').length;
+      if (alnum >= 2 && c[i].conf >= 35) return false;
+    }
+    return true;
+  }
+
+  const VERT_PROBE = [[28, 0], [28, 190]];
+  const VERT_EXTRA = [[24, 200], [36, 190]];
+
+  function textScore(c) {
+    if (!c || !c.text) return -1;
+    const letters = c.text.replace(/[^A-Za-zА-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІі]/g, '').length;
+    const digits = c.text.replace(/[^0-9]/g, '').length;
+    const good = letters + digits;
+    if (!good) return c.conf * 0.2;
+    return c.conf + (letters >= 3 ? 45 : (letters >= 2 ? 30 : 0)) + (good === c.text.replace(/[\s.,/-]/g, '').length ? 15 : 0);
+  }
+
+  function readVerticalBox(wk, rgba, w, h, b) {
+    const byRot = { 90: [], 270: [] };
+    let chain = Promise.resolve();
+    [90, 270].forEach(function (rot) {
+      VERT_PROBE.forEach(function (v) {
+        chain = chain.then(function () {
+          return wk.recognize(cropPgm(rgba, w, h, b.box, b.h, v[0], v[1], rot)).then(function (res) {
+            const d = res.data || {};
+            byRot[rot].push({ text: String(d.text || '').trim(), conf: Math.round(d.confidence || 0), rot: rot });
+          });
+        });
+      });
+    });
+    return chain.then(function () {
+      function rotRank(list) {
+        let best = null, bestS = -1;
+        list.forEach(function (c) {
+          const s = textScore(c);
+          if (s > bestS) { bestS = s; best = c; }
+        });
+        const same = list.length >= 2 && list[0].text && list[0].text.toLowerCase() === list[1].text.toLowerCase();
+        return { best: best, score: bestS + (same ? 20 : 0), same: same };
+      }
+      const r90 = rotRank(byRot[90]);
+      const r270 = rotRank(byRot[270]);
+      const winRot = r270.score > r90.score ? 270 : 90;
+      const win = winRot === 270 ? r270 : r90;
+      if (win.same && win.best && win.best.conf >= 80) {
+        return { text: win.best.text, conf: win.best.conf, box: b.box.slice(), h: b.h, vertical: true, angle: winRot };
+      }
+      const cands = byRot[winRot].slice();
+      let extra = Promise.resolve();
+      VERT_EXTRA.forEach(function (v) {
+        extra = extra.then(function () {
+          return wk.recognize(cropPgm(rgba, w, h, b.box, b.h, v[0], v[1], winRot)).then(function (res) {
+            const d = res.data || {};
+            cands.push({ text: String(d.text || '').trim(), conf: Math.round(d.confidence || 0), rot: winRot });
+          });
+        });
+      });
+      return extra.then(function () {
+        let pick = null, bestS = -1;
+        cands.forEach(function (c) {
+          const s = textScore(c);
+          if (s > bestS) { bestS = s; pick = c; }
+        });
+        return pick && pick.text ? { text: pick.text, conf: pick.conf, box: b.box.slice(), h: b.h, vertical: true, angle: winRot } : null;
+      });
+    });
   }
 
   function readBox(wk, rgba, w, h, b) {
+    if (b.vertical) return readVerticalBox(wk, rgba, w, h, b);
     const cands = [];
     let stopped = false;
     let chain = Promise.resolve();
     VARIANTS.forEach(function (v, k) {
       chain = chain.then(function () {
         if (k === 3 && agree(cands)) stopped = true;
+        if (k === 4 && !stopped && isGarbage(cands)) stopped = true;
         if (stopped) return null;
         return wk.recognize(cropPgm(rgba, w, h, b.box, b.h, v[0], v[1])).then(function (res) {
           const d = res.data || {};
@@ -338,9 +691,117 @@
       let win = null;
       Object.keys(votes).forEach(function (k) { if (!win || votes[k].sum > win.sum) win = votes[k]; });
       let pick = win ? win.best : null;
-      if (!pick) cands.forEach(function (c) { if (c.text && (!pick || c.conf > pick.conf)) pick = c; });
-      return pick ? { text: pick.text, conf: pick.conf, box: b.box.slice() } : null;
+      if (!pick) {
+        let bestS = -1;
+        cands.forEach(function (c) {
+          if (!c.text) return;
+          const bad = c.text.replace(/[A-Za-zА-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІі0-9\s.,/-]/g, '').length;
+          const s = c.conf - bad * 12;
+          if (s > bestS) { bestS = s; pick = c; }
+        });
+      }
+      return pick ? { text: pick.text, conf: pick.conf, box: b.box.slice(), ink: b.ink ? b.ink.slice() : null, h: b.h } : null;
     });
+  }
+
+  // Проверяет, нет ли сплошной тёмной горизонтальной линии (перегородки) в зазоре между строками.
+  function hasHorizontalWallBetween(rgba, w, h, topInk, botInk) {
+    const x0 = Math.max(0, Math.floor(Math.max(topInk[0], botInk[0])));
+    const x1 = Math.min(w - 1, Math.ceil(Math.min(topInk[2], botInk[2])));
+    const span = x1 - x0;
+    if (span < 6) return false;
+    const yStart = Math.max(0, Math.floor(topInk[3] + 1));
+    const yEnd = Math.min(h - 1, Math.ceil(botInk[1] - 1));
+    if (yEnd < yStart) return false;
+    // оцениваем местный фон в зазоре по 85-му процентилю яркости (работает и на тёмных фото)
+    const vals = [];
+    for (let y = yStart; y <= yEnd; y++) {
+      for (let x = x0; x <= x1; x++) {
+        const o = (y * w + x) * 4;
+        vals.push((rgba[o] * 299 + rgba[o + 1] * 587 + rgba[o + 2] * 114) / 1000);
+      }
+    }
+    if (!vals.length) return false;
+    vals.sort(function (a, b) { return a - b; });
+    const bg = vals[Math.min(vals.length - 1, Math.floor(vals.length * 0.85))];
+    const thr = bg - 42;
+    for (let y = yStart; y <= yEnd; y++) {
+      let dark = 0;
+      for (let x = x0; x <= x1; x++) {
+        const o = (y * w + x) * 4;
+        const lum = (rgba[o] * 299 + rgba[o + 1] * 587 + rgba[o + 2] * 114) / 1000;
+        if (lum < thr) dark += 1;
+      }
+      if (dark / (span + 1) >= 0.80) return true;
+    }
+    return false;
+  }
+
+  function pickRoomName(rgba, w, h, texts, guess) {
+    const items = [];
+    texts.forEach(function (t) {
+      const a = parseArea(t.text);
+      const raw = a ? stripAreaFromText(t.text) : t.text;
+      let nm = cleanName(raw, false);
+      if (!nm && guess) {
+        const s2 = cleanName(raw, true);
+        if (s2 && guess(s2)) nm = s2;
+      }
+      if (!nm) return;
+      const th = t.h || (t.box ? (t.vertical ? (t.box[2] - t.box[0]) : (t.box[3] - t.box[1])) : 12);
+      const ink = t.ink || (t.box ? t.box : null);
+      items.push({ nm: nm, conf: t.conf, box: t.box, ink: ink, h: th, vertical: !!t.vertical, hasArea: !!a });
+    });
+    if (!items.length) return '';
+
+    // Склеиваем соседние горизонтальные строки одного многострочного названия.
+    const hor = items.filter(function (x) { return !x.vertical && x.ink; }).sort(function (a, b) {
+      return a.ink[1] - b.ink[1];
+    });
+    const used = new Uint8Array(hor.length);
+    const groups = [];
+    for (let i = 0; i < hor.length; i++) {
+      if (used[i]) continue;
+      used[i] = 1;
+      const grp = [hor[i]];
+      let last = hor[i];
+      for (let j = i + 1; j < hor.length; j++) {
+        if (used[j]) continue;
+        const cur = hor[j];
+        if (last.hasArea || cur.hasArea) continue;
+        if (/[./]/.test(last.nm) || /[./]/.test(cur.nm)) continue;
+        // строка с заглавной буквой и выносными элементами бывает до 2,2 раз выше строчной («Обеденный» / «зал»)
+        const maxH = Math.max(last.h, cur.h), minH = Math.min(last.h, cur.h);
+        if (maxH > 2.25 * minH) continue;
+        const rawGapY = cur.ink[1] - last.ink[3];
+        const cyLast = (last.ink[1] + last.ink[3]) * 0.5;
+        const cyCur = (cur.ink[1] + cur.ink[3]) * 0.5;
+        if (cyCur - cyLast < 0.7 * minH) continue;
+        if (rawGapY > 1.35 * maxH || rawGapY < -0.35 * minH) continue;
+        const ovX = Math.min(last.ink[2], cur.ink[2]) - Math.max(last.ink[0], cur.ink[0]);
+        const minW = Math.min(last.ink[2] - last.ink[0], cur.ink[2] - cur.ink[0]);
+        if (ovX < 0.25 * minW) continue;
+        if (hasHorizontalWallBetween(rgba, w, h, last.ink, cur.ink)) continue;
+        used[j] = 1;
+        grp.push(cur);
+        last = cur;
+        if (grp.length >= 3) break;
+      }
+      const joined = grp.map(function (x) { return x.nm; }).join(' ');
+      let confSum = 0;
+      for (let k = 0; k < grp.length; k++) confSum += grp[k].conf;
+      const avgConf = confSum / grp.length;
+      groups.push({ nm: joined, score: avgConf + (grp.length > 1 ? 8 : 0) });
+    }
+    items.forEach(function (x) {
+      if (x.vertical || !x.box) groups.push({ nm: x.nm, score: x.conf });
+    });
+
+    let best = null, bestScore = -1;
+    groups.forEach(function (g) {
+      if (g.score > bestScore) { bestScore = g.score; best = g.nm; }
+    });
+    return best || '';
   }
 
   function readLabels(rgba, w, h, rooms, opts) {
@@ -362,17 +823,16 @@
     }).then(function () {
       return rooms.map(function (r) {
         const lab = byRoom[r.id];
-        let bestArea = null, bestScore = -1, bestName = null, bestNameConf = -1;
+        let bestArea = null, bestScore = -1;
         lab.texts.forEach(function (t) {
           const a = parseArea(t.text);
           if (a) {
             const score = t.conf + (a.hasUnit ? 30 : 0);
             if (score > bestScore) { bestScore = score; bestArea = a; }
           }
-          const nm = cleanName(t.text);
-          if (nm && !a && t.conf > bestNameConf) { bestNameConf = t.conf; bestName = nm; }
         });
         if (bestArea) { lab.area = bestArea.area; lab.unit = bestArea.unit; }
+        const bestName = pickRoomName(rgba, w, h, lab.texts, guess);
         if (bestName) {
           lab.name = bestName;
           lab.purpose = guess ? guess(bestName) : null;

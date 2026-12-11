@@ -1,0 +1,40 @@
+{
+  "image": "inbox/19-alexander-nevsky-cathedral-yekaterinburg-24.jpg",
+  "w": 1920,
+  "h": 1440,
+  "labels": [
+    {
+      "text": "ЦЕНТРАЛЬНЫЙ АЛТАРЬ",
+      "kind": "name",
+      "angle": 0,
+      "box": [
+        212,
+        183,
+        280,
+        208
+      ]
+    },
+    {
+      "text": "АЛТАРЬ СЕВЕРНОГО ПРИДЕЛА",
+      "kind": "name",
+      "angle": 0,
+      "box": [
+        107,
+        293,
+        161,
+        331
+      ]
+    },
+    {
+      "text": "АЛТАРЬ ЮЖНОГО ПРИДЕЛА",
+      "kind": "name",
+      "angle": 0,
+      "box": [
+        339,
+        288,
+        381,
+        326
+      ]
+    }
+  ]
+}
