@@ -196,6 +196,47 @@ test('масштаб по общей площади этажа и по длин�
   assert.equal(V.scaleFromLength([0, 0], [0, 0], 5), 0);
 });
 
+test('checkFloorArea: отклонения, границы 0,9 и 1,1, нули и пустые значения', function () {
+  const low = V.checkFloorArea(385, 500);
+  assert.ok(Math.abs(low.ratio - 0.77) < 1e-9);
+  assert.equal(low.low, true);
+  assert.equal(low.high, false);
+
+  const ok = V.checkFloorArea(475, 500);
+  assert.ok(Math.abs(ok.ratio - 0.95) < 1e-9);
+  assert.equal(ok.low, false);
+  assert.equal(ok.high, false);
+
+  const high = V.checkFloorArea(580, 500);
+  assert.ok(Math.abs(high.ratio - 1.16) < 1e-9);
+  assert.equal(high.low, false);
+  assert.equal(high.high, true);
+
+  // Точные границы 0,9 и 1,1 предупреждения не дают
+  const atMin = V.checkFloorArea(90, 100);
+  assert.equal(atMin.ratio, 0.9);
+  assert.equal(atMin.low, false);
+  assert.equal(atMin.high, false);
+
+  const atMax = V.checkFloorArea(110, 100);
+  assert.equal(atMax.ratio, 1.1);
+  assert.equal(atMax.low, false);
+  assert.equal(atMax.high, false);
+
+  // Нули, отрицательные и отсутствующие значения дают null
+  assert.equal(V.checkFloorArea(0, 500), null);
+  assert.equal(V.checkFloorArea(500, 0), null);
+  assert.equal(V.checkFloorArea(0, 0), null);
+  assert.equal(V.checkFloorArea(-50, 500), null);
+  assert.equal(V.checkFloorArea(500, -50), null);
+  assert.equal(V.checkFloorArea(undefined, 500), null);
+  assert.equal(V.checkFloorArea(500, undefined), null);
+  assert.equal(V.checkFloorArea(null, 500), null);
+  assert.equal(V.checkFloorArea(500, null), null);
+  assert.equal(V.checkFloorArea(NaN, 500), null);
+  assert.equal(V.checkFloorArea(500, Infinity), null);
+});
+
 test('площади помещений округлены так, что их сумма равна общей площади', () => {
   const r1 = x => Math.round(x * 10) / 10;
   // каждое по отдельности: 3 × 33,33 = 99,9 вместо 100; с наибольшими остатками — 100

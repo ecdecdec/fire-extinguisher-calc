@@ -1276,6 +1276,22 @@
     return px > 0 && areaM2 > 0 ? Math.sqrt(px / areaM2) : 0;
   }
 
+  // Пороги сверки найденной площади с площадью этажа по техпаспорту: найденные помещения
+  // не включают стены (как и площадь этажа в техпаспорте), ошибка площади на синтетических
+  // планах стенда составляет от 2 до 3 %, поэтому допуск 10 % оставляет запас на погрешность
+  // чертежа и ловит пропущенные помещения (например, 77 % на плане мечети).
+  const AREA_RATIO_MIN = 0.9;
+  const AREA_RATIO_MAX = 1.1;
+
+  // Сверка найденной площади помещений с площадью этажа по техпаспорту.
+  function checkFloorArea(foundM2, floorM2) {
+    if (typeof foundM2 !== 'number' || typeof floorM2 !== 'number' || !isFinite(foundM2) || !isFinite(floorM2) || foundM2 <= 0 || floorM2 <= 0) {
+      return null;
+    }
+    const ratio = foundM2 / floorM2;
+    return { ratio: ratio, low: ratio < AREA_RATIO_MIN, high: ratio > AREA_RATIO_MAX };
+  }
+
   // Площади помещений в м² с точностью 0,1, сумма которых равна округлённой общей площади
   // (метод наибольших остатков). При округлении каждой площади отдельно сумма по списку
   // расходится с общей площадью на 0,1–0,5 м², и итог этажа не совпадает с введённым.
@@ -1475,7 +1491,7 @@
   }
 
   return {
-    DEFAULTS: DEFAULTS, findRooms: findRooms, scaleFromArea: scaleFromArea, scaleFromLength: scaleFromLength,
+    DEFAULTS: DEFAULTS, findRooms: findRooms, scaleFromArea: scaleFromArea, checkFloorArea: checkFloorArea, scaleFromLength: scaleFromLength,
     roundAreas: roundAreas, looksLikeCorridor: looksLikeCorridor, stripRouteInk: stripRouteInk, findRoomsAi: findRoomsAi,
     SMALL_SIDE: SMALL_SIDE, _upscale2: upscale2,
     // для тестов
