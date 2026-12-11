@@ -70,6 +70,260 @@
     return [x0, y0, x1, y1];
   }
 
+  function collectGlyphs(parts, minH, maxH0, ox, oy) {
+    const glyphs = [];
+    for (let k = 1; k <= parts.count; k++) {
+      const f = parts.info[k], gw = f.x1 - f.x0 + 1, gh = f.y1 - f.y0 + 1;
+      if (f.n < 3 || gh > maxH0 * 1.6 || gw > maxH0 * 1.6) continue;
+      const tallThin = gh > 6 * gw + 2 && gh > minH * 2;
+      const wideThin = gw > 6 * gh + 2 && gw > minH * 2;
+      if (tallThin && wideThin) continue;
+      const x0 = f.x0 + ox, y0 = f.y0 + oy, x1 = f.x1 + 1 + ox, y1 = f.y1 + 1 + oy;
+      glyphs.push({
+        x0: x0, y0: y0, x1: x1, y1: y1,
+        cx: (x0 + x1) / 2, cy: (y0 + y1) / 2,
+        gw: gw, gh: gh, tallThin: tallThin, wideThin: wideThin
+      });
+    }
+    return glyphs;
+  }
+
+  // Местная маска для одного помещения: срабатывает на цветных заливках (где общий порог заливает фон)
+  // и на блёклых фото (где общий порог не видит надпись).
+  function localRoomGlyphs(rgba, w, h, room, bb, minH, maxH0) {
+    const bx0 = Math.max(0, Math.floor(bb[0]));
+    const by0 = Math.max(0, Math.floor(bb[1]));
+    const bx1 = Math.min(w, Math.ceil(bb[2]));
+    const by1 = Math.min(h, Math.ceil(bb[3]));
+    const rw = bx1 - bx0, rh = by1 - by0;
+    if (rw < 6 || rh < 6) return [];
+    const poly = room.poly, n = poly.length;
+    const hist = new Int32Array(256);
+    const rows = new Array(rh);
+    const xs = [];
+    let total = 0;
+    for (let ry = 0; ry < rh; ry++) {
+      const y = by0 + ry, yc = y + 0.5;
+      xs.length = 0;
+      for (let i = 0, j = n - 1; i < n; j = i++) {
+        const ay = poly[i][1], by = poly[j][1];
+        if ((ay > yc) !== (by > yc)) {
+          xs.push(poly[i][0] + (yc - ay) * (poly[j][0] - poly[i][0]) / (by - ay));
+        }
+      }
+      if (xs.length < 2) continue;
+      xs.sort(function (a, b) { return a - b; });
+      const spans = [];
+      for (let k = 0; k + 1 < xs.length; k += 2) {
+        const sx0 = Math.max(bx0, Math.ceil(xs[k] - 0.5));
+        const sx1 = Math.min(bx1, Math.ceil(xs[k + 1] - 0.5));
+        if (sx1 <= sx0) continue;
+        spans.push(sx0, sx1);
+        const rowOff = y * w;
+        for (let x = sx0; x < sx1; x++) {
+          const o = (rowOff + x) * 4;
+          const lum = (rgba[o] * 299 + rgba[o + 1] * 587 + rgba[o + 2] * 114 + 500) / 1000 | 0;
+          hist[lum < 0 ? 0 : lum > 255 ? 255 : lum] += 1;
+          total += 1;
+        }
+      }
+      if (spans.length) rows[ry] = spans;
+    }
+    if (total < 16) return [];
+    let acc = 0, bg = 255, pDark = 0, gotDark = false;
+    const tDark = Math.max(4, Math.min(24, Math.floor(total * 0.003)));
+    const tBg = Math.floor(total * 0.60);
+    for (let v = 0; v < 256; v++) {
+      acc += hist[v];
+      if (!gotDark && acc >= tDark) { pDark = v; gotDark = true; }
+      if (acc >= tBg) { bg = v; break; }
+    }
+    if (bg - pDark < 18) return [];
+    const delta = Math.max(24, Math.round((bg - pDark) * 0.38));
+    const thr = bg - delta;
+    const mask = new Uint8Array(rw * rh);
+    let inkCnt = 0;
+    for (let ry = 0; ry < rh; ry++) {
+      const spans = rows[ry];
+      if (!spans) continue;
+      const y = by0 + ry, rowOff = y * w, dstOff = ry * rw;
+      for (let k = 0; k < spans.length; k += 2) {
+        for (let x = spans[k]; x < spans[k + 1]; x++) {
+          const o = (rowOff + x) * 4;
+          const r = rgba[o], g = rgba[o + 1], b = rgba[o + 2];
+          if (g > r + 20 && g > b + 20 && g > 65) continue;
+          const lum = (r * 299 + g * 587 + b * 114) / 1000;
+          if (lum < thr) { mask[dstOff + (x - bx0)] = 1; inkCnt += 1; }
+        }
+      }
+    }
+    if (inkCnt < 6) return [];
+    const parts = V._components(mask, rw, rh, true);
+    return collectGlyphs(parts, minH, maxH0, bx0, by0);
+  }
+
+  // Быстрая оценка доли «чернил» в помещении по выборочным точкам: если > 30 %, значит фон цветной и залит общим порогом.
+  function roomInkShare(mask, w, h, room, bb) {
+    const x0 = Math.max(0, Math.floor(bb[0])), y0 = Math.max(0, Math.floor(bb[1]));
+    const x1 = Math.min(w - 1, Math.ceil(bb[2])), y1 = Math.min(h - 1, Math.ceil(bb[3]));
+    const step = Math.max(2, Math.floor(Math.min(x1 - x0, y1 - y0) / 18));
+    let tot = 0, ink = 0;
+    for (let y = y0 + 1; y < y1; y += step) {
+      for (let x = x0 + 1; x < x1; x += step) {
+        if (!inPoly(room.poly, x + 0.5, y + 0.5)) continue;
+        tot += 1;
+        if (mask[y * w + x]) ink += 1;
+      }
+    }
+    return tot > 0 ? ink / tot : 0;
+  }
+
+  function groupRoomGlyphs(inRoom, room, bb, maxH, minH, perRoom, w, h) {
+    const rw = bb[2] - bb[0], rh = bb[3] - bb[1];
+    const mine = inRoom.filter(function (g) {
+      return !g.tallThin && g.gh <= maxH && g.gw <= maxH * 1.6;
+    }).sort(function (a, b) { return a.x0 - b.x0; });
+    // сборка горизонтальных строк: знак присоединяется к строке по близости и высоте
+    const lines = [];
+    mine.forEach(function (g) {
+      const gh = g.gh;
+      let best = null, bestGap = 1e9;
+      lines.forEach(function (L) {
+        const lh = L.y1 - L.y0, gap = g.x0 - L.x1;
+        const ov = Math.min(g.y1, L.y1) - Math.max(g.y0, L.y0);
+        const strongY = ov >= 0.65 * Math.min(gh, lh);
+        const maxGap = (strongY ? 1.45 : 1.15) * Math.max(lh, gh);
+        if (gap > maxGap || gap < -0.5 * lh) return;
+        const small = gh < 0.55 * lh;
+        // запятая, точка и «й» стоят у границ строки
+        const ok = small ? (g.cy > L.y0 - 0.25 * lh && g.cy < L.y1 + 0.35 * lh) : ov >= 0.5 * Math.min(gh, lh);
+        if (ok && gap < bestGap) { best = L; bestGap = gap; }
+      });
+      if (best) {
+        best.x1 = Math.max(best.x1, g.x1);
+        best.y0 = Math.min(best.y0, g.y0); best.y1 = Math.max(best.y1, g.y1);
+        best.n += 1;
+        best.items.push(g);
+        if (gh >= 0.55 * (best.y1 - best.y0)) best.big += 1;
+      } else lines.push({ x0: g.x0, y0: g.y0, x1: g.x1, y1: g.y1, n: 1, big: 1, items: [g] });
+    });
+    const good = lines.filter(function (L) { return L.n >= 2 && L.big >= 2 && L.y1 - L.y0 >= minH; });
+    // вертикальные строки (текст, повёрнутый на 90/270 градусов): ищем среди знаков,
+    // не вошедших в явные горизонтальные строки, чтобы не делать лишних вызовов tesseract
+    const usedH = [];
+    good.forEach(function (L) {
+      if ((L.x1 - L.x0) >= (L.y1 - L.y0) * 1.15) {
+        for (let i = 0; i < L.items.length; i++) usedH.push(L.items[i]);
+      }
+    });
+    const tallRoom = rh > rw * 1.25;
+    const vMine = inRoom.filter(function (g) {
+      return !g.wideThin && g.gw <= maxH && g.gh <= maxH * 1.6 && usedH.indexOf(g) < 0;
+    }).sort(function (a, b) { return a.y0 - b.y0; });
+    const goodV = [];
+    if (vMine.length >= (tallRoom ? 2 : 3)) {
+      const vLines = [];
+      vMine.forEach(function (g) {
+        const gw = g.gw;
+        let best = null, bestGap = 1e9;
+        vLines.forEach(function (L) {
+          const lw = L.x1 - L.x0, gap = g.y0 - L.y1;
+          // узкий вертикальный зазор, чтобы не прилипали номер сверху и площадь снизу
+          if (gap > 0.70 * Math.max(lw, gw) || gap < -0.5 * lw) return;
+          const ov = Math.min(g.x1, L.x1) - Math.max(g.x0, L.x0);
+          const gSmall = gw < 0.55 * lw;
+          const lSmall = lw < 0.55 * gw && L.n <= 2;
+          const ok = gSmall
+            ? (g.cx > L.x0 - 0.35 * lw && g.cx < L.x1 + 0.35 * lw)
+            : (lSmall
+              ? (L.cx > g.x0 - 0.35 * gw && L.cx < g.x1 + 0.35 * gw)
+              : ov >= 0.45 * Math.min(gw, lw));
+          if (ok && gap < bestGap) { best = L; bestGap = gap; }
+        });
+        if (best) {
+          best.y1 = Math.max(best.y1, g.y1);
+          best.x0 = Math.min(best.x0, g.x0); best.x1 = Math.max(best.x1, g.x1);
+          best.cx = (best.x0 + best.x1) / 2;
+          best.n += 1;
+          best.items.push(g);
+        } else {
+          vLines.push({ x0: g.x0, y0: g.y0, x1: g.x1, y1: g.y1, cx: g.cx, n: 1, items: [g] });
+        }
+      });
+      vLines.forEach(function (L) {
+        const lw = L.x1 - L.x0, lh = L.y1 - L.y0;
+        if (lw < minH) return;
+        let big = 0;
+        for (let i = 0; i < L.items.length; i++) {
+          if (L.items[i].gw >= 0.50 * lw) big += 1;
+        }
+        const minN = tallRoom ? 2 : 3;
+        const minBig = tallRoom ? 2 : 3;
+        const minAspect = tallRoom ? 1.45 : 1.75;
+        if (L.n >= minN && big >= minBig && lh >= lw * minAspect) {
+          L.big = big;
+          L.vertical = true;
+          goodV.push(L);
+        }
+      });
+    }
+    // убираем слабые горизонтальные пары, целиком попавшие внутрь сильной вертикальной строки
+    const usedV = [];
+    goodV.forEach(function (L) {
+      for (let i = 0; i < L.items.length; i++) usedV.push(L.items[i]);
+    });
+    const keepH = good.filter(function (L) {
+      if ((L.x1 - L.x0) >= (L.y1 - L.y0) * 1.15) return true;
+      let hit = 0;
+      for (let i = 0; i < L.items.length; i++) if (usedV.indexOf(L.items[i]) >= 0) hit += 1;
+      return hit < L.items.length;
+    });
+    goodV.sort(function (a, b) { return b.n - a.n; });
+    const vTake = goodV.slice(0, Math.min(2, perRoom));
+    const hLimit = Math.max(0, perRoom - vTake.length);
+    let hTake = keepH;
+    if (keepH.length > hLimit) {
+      // в зашумлённом помещении с лишними значками сначала берём строки, похожие на слова (больше знаков)
+      hTake = keepH.slice().sort(function (a, b) {
+        const sa = (a.big >= 3 ? 100 : 0) + Math.min(a.n, 18) * 5;
+        const sb = (b.big >= 3 ? 100 : 0) + Math.min(b.n, 18) * 5;
+        return (sb - sa) || (a.y0 - b.y0);
+      }).slice(0, hLimit);
+    }
+    hTake.sort(function (a, b) { return a.y0 - b.y0; });
+    const chosen = hTake.concat(vTake);
+    const out = [];
+    chosen.forEach(function (L, idx) {
+      const lh = L.vertical ? (L.x1 - L.x0) : (L.y1 - L.y0);
+      const p = Math.max(2, Math.round(0.4 * lh));
+      let pL = p, pR = p, pT = p, pB = p;
+      // ограничиваем поля к соседней строке, чтобы в вырезку не попадали штрихи соседней строки
+      for (let j = 0; j < chosen.length; j++) {
+        if (j === idx) continue;
+        const O = chosen[j];
+        const ovX = Math.min(L.x1, O.x1) - Math.max(L.x0, O.x0);
+        const ovY = Math.min(L.y1, O.y1) - Math.max(L.y0, O.y0);
+        if (ovX > 0) {
+          if (O.y1 <= L.y0) pT = Math.min(pT, Math.max(1, Math.floor((L.y0 - O.y1) * 0.5)));
+          if (O.y0 >= L.y1) pB = Math.min(pB, Math.max(1, Math.floor((O.y0 - L.y1) * 0.5)));
+        }
+        if (ovY > 0) {
+          if (O.x1 <= L.x0) pL = Math.min(pL, Math.max(1, Math.floor((L.x0 - O.x1) * 0.5)));
+          if (O.x0 >= L.x1) pR = Math.min(pR, Math.max(1, Math.floor((O.x0 - L.x1) * 0.5)));
+        }
+      }
+      const item = {
+        roomId: room.id,
+        box: [Math.max(0, L.x0 - pL), Math.max(0, L.y0 - pT), Math.min(w, L.x1 + pR), Math.min(h, L.y1 + pB)],
+        ink: [L.x0, L.y0, L.x1, L.y1],
+        h: lh, glyphs: L.n
+      };
+      if (L.vertical) item.vertical = true;
+      out.push(item);
+    });
+    return out;
+  }
+
   function findTextBoxes(rgba, w, h, rooms, opts) {
     const o = opts || {};
     const mask = o.mask || V._inkMask(rgba, w, h);
@@ -78,160 +332,27 @@
     const maxH0 = Math.max(minH + 2, (o.maxHeightShare || 0.05) * Math.max(w, h));
     const perRoom = o.maxPerRoom || 6;
     const out = [];
-    // мелкие связные области: возможные знаки
-    const glyphs = [];
-    for (let k = 1; k <= parts.count; k++) {
-      const f = parts.info[k], gw = f.x1 - f.x0 + 1, gh = f.y1 - f.y0 + 1;
-      if (f.n < 3 || gh > maxH0 * 1.6 || gw > maxH0 * 1.6) continue;
-      const tallThin = gh > 6 * gw + 2 && gh > minH * 2;
-      const wideThin = gw > 6 * gh + 2 && gw > minH * 2;
-      if (tallThin && wideThin) continue;
-      glyphs.push({
-        x0: f.x0, y0: f.y0, x1: f.x1 + 1, y1: f.y1 + 1,
-        cx: (f.x0 + f.x1 + 1) / 2, cy: (f.y0 + f.y1 + 1) / 2,
-        gw: gw, gh: gh, tallThin: tallThin, wideThin: wideThin
-      });
-    }
+    const glyphs = collectGlyphs(parts, minH, maxH0, 0, 0);
     rooms.forEach(function (room) {
       if (!room.poly || room.poly.length < 3) return;
       const bb = polyBox(room.poly);
-      const rw = bb[2] - bb[0], rh = bb[3] - bb[1];
-      const roomShort = Math.min(rw, rh);
+      const roomShort = Math.min(bb[2] - bb[0], bb[3] - bb[1]);
       const maxH = Math.min(maxH0, roomShort * 0.3);
-      const inRoom = glyphs.filter(function (g) {
-        return g.cx >= bb[0] && g.cx <= bb[2] && g.cy >= bb[1] && g.cy <= bb[3] && inPoly(room.poly, g.cx, g.cy);
-      });
-      const mine = inRoom.filter(function (g) {
-        return !g.tallThin && g.gh <= maxH && g.gw <= maxH * 1.6;
-      }).sort(function (a, b) { return a.x0 - b.x0; });
-      // сборка горизонтальных строк: знак присоединяется к строке по близости и высоте
-      const lines = [];
-      mine.forEach(function (g) {
-        const gh = g.gh;
-        let best = null, bestGap = 1e9;
-        lines.forEach(function (L) {
-          const lh = L.y1 - L.y0, gap = g.x0 - L.x1;
-          const ov = Math.min(g.y1, L.y1) - Math.max(g.y0, L.y0);
-          const strongY = ov >= 0.65 * Math.min(gh, lh);
-          const maxGap = (strongY ? 1.45 : 1.15) * Math.max(lh, gh);
-          if (gap > maxGap || gap < -0.5 * lh) return;
-          const small = gh < 0.55 * lh;
-          // запятая, точка и «й» стоят у границ строки
-          const ok = small ? (g.cy > L.y0 - 0.25 * lh && g.cy < L.y1 + 0.35 * lh) : ov >= 0.5 * Math.min(gh, lh);
-          if (ok && gap < bestGap) { best = L; bestGap = gap; }
+      let boxes = [];
+      const flooded = !o.mask && roomInkShare(mask, w, h, room, bb) > 0.30;
+      if (!flooded) {
+        const inRoom = glyphs.filter(function (g) {
+          return g.cx >= bb[0] && g.cx <= bb[2] && g.cy >= bb[1] && g.cy <= bb[3] && inPoly(room.poly, g.cx, g.cy);
         });
-        if (best) {
-          best.x1 = Math.max(best.x1, g.x1);
-          best.y0 = Math.min(best.y0, g.y0); best.y1 = Math.max(best.y1, g.y1);
-          best.n += 1;
-          best.items.push(g);
-          if (gh >= 0.55 * (best.y1 - best.y0)) best.big += 1;
-        } else lines.push({ x0: g.x0, y0: g.y0, x1: g.x1, y1: g.y1, n: 1, big: 1, items: [g] });
-      });
-      const good = lines.filter(function (L) { return L.n >= 2 && L.big >= 2 && L.y1 - L.y0 >= minH; });
-      // вертикальные строки (текст, повёрнутый на 90/270 градусов): ищем среди знаков,
-      // не вошедших в явные горизонтальные строки, чтобы не делать лишних вызовов tesseract
-      const usedH = [];
-      good.forEach(function (L) {
-        if ((L.x1 - L.x0) >= (L.y1 - L.y0) * 1.15) {
-          for (let i = 0; i < L.items.length; i++) usedH.push(L.items[i]);
-        }
-      });
-      const tallRoom = rh > rw * 1.25;
-      const vMine = inRoom.filter(function (g) {
-        return !g.wideThin && g.gw <= maxH && g.gh <= maxH * 1.6 && usedH.indexOf(g) < 0;
-      }).sort(function (a, b) { return a.y0 - b.y0; });
-      const goodV = [];
-      if (vMine.length >= (tallRoom ? 2 : 3)) {
-        const vLines = [];
-        vMine.forEach(function (g) {
-          const gw = g.gw;
-          let best = null, bestGap = 1e9;
-          vLines.forEach(function (L) {
-            const lw = L.x1 - L.x0, gap = g.y0 - L.y1;
-            // узкий вертикальный зазор, чтобы не прилипали номер сверху и площадь снизу
-            if (gap > 0.70 * Math.max(lw, gw) || gap < -0.5 * lw) return;
-            const ov = Math.min(g.x1, L.x1) - Math.max(g.x0, L.x0);
-            const gSmall = gw < 0.55 * lw;
-            const lSmall = lw < 0.55 * gw && L.n <= 2;
-            const ok = gSmall
-              ? (g.cx > L.x0 - 0.35 * lw && g.cx < L.x1 + 0.35 * lw)
-              : (lSmall
-                ? (L.cx > g.x0 - 0.35 * gw && L.cx < g.x1 + 0.35 * gw)
-                : ov >= 0.45 * Math.min(gw, lw));
-            if (ok && gap < bestGap) { best = L; bestGap = gap; }
-          });
-          if (best) {
-            best.y1 = Math.max(best.y1, g.y1);
-            best.x0 = Math.min(best.x0, g.x0); best.x1 = Math.max(best.x1, g.x1);
-            best.cx = (best.x0 + best.x1) / 2;
-            best.n += 1;
-            best.items.push(g);
-          } else {
-            vLines.push({ x0: g.x0, y0: g.y0, x1: g.x1, y1: g.y1, cx: g.cx, n: 1, items: [g] });
-          }
-        });
-        vLines.forEach(function (L) {
-          const lw = L.x1 - L.x0, lh = L.y1 - L.y0;
-          if (lw < minH) return;
-          let big = 0;
-          for (let i = 0; i < L.items.length; i++) {
-            if (L.items[i].gw >= 0.50 * lw) big += 1;
-          }
-          const minN = tallRoom ? 2 : 3;
-          const minBig = tallRoom ? 2 : 3;
-          const minAspect = tallRoom ? 1.45 : 1.75;
-          if (L.n >= minN && big >= minBig && lh >= lw * minAspect) {
-            L.big = big;
-            L.vertical = true;
-            goodV.push(L);
-          }
-        });
+        boxes = groupRoomGlyphs(inRoom, room, bb, maxH, minH, perRoom, w, h);
       }
-      // убираем слабые горизонтальные пары, целиком попавшие внутрь сильной вертикальной строки
-      const usedV = [];
-      goodV.forEach(function (L) {
-        for (let i = 0; i < L.items.length; i++) usedV.push(L.items[i]);
-      });
-      const keepH = good.filter(function (L) {
-        if ((L.x1 - L.x0) >= (L.y1 - L.y0) * 1.15) return true;
-        let hit = 0;
-        for (let i = 0; i < L.items.length; i++) if (usedV.indexOf(L.items[i]) >= 0) hit += 1;
-        return hit < L.items.length;
-      });
-      keepH.sort(function (a, b) { return a.y0 - b.y0; });
-      goodV.sort(function (a, b) { return b.n - a.n; });
-      const vTake = goodV.slice(0, Math.min(2, perRoom));
-      const hTake = keepH.slice(0, Math.max(0, perRoom - vTake.length));
-      const chosen = hTake.concat(vTake);
-      chosen.forEach(function (L, idx) {
-        const lh = L.vertical ? (L.x1 - L.x0) : (L.y1 - L.y0);
-        const p = Math.max(2, Math.round(0.4 * lh));
-        let pL = p, pR = p, pT = p, pB = p;
-        // ограничиваем поля к соседней строке, чтобы в вырезку не попадали штрихи соседней строки
-        for (let j = 0; j < chosen.length; j++) {
-          if (j === idx) continue;
-          const O = chosen[j];
-          const ovX = Math.min(L.x1, O.x1) - Math.max(L.x0, O.x0);
-          const ovY = Math.min(L.y1, O.y1) - Math.max(L.y0, O.y0);
-          if (ovX > 0) {
-            if (O.y1 <= L.y0) pT = Math.min(pT, Math.max(1, Math.floor((L.y0 - O.y1) * 0.5)));
-            if (O.y0 >= L.y1) pB = Math.min(pB, Math.max(1, Math.floor((O.y0 - L.y1) * 0.5)));
-          }
-          if (ovY > 0) {
-            if (O.x1 <= L.x0) pL = Math.min(pL, Math.max(1, Math.floor((L.x0 - O.x1) * 0.5)));
-            if (O.x0 >= L.x1) pR = Math.min(pR, Math.max(1, Math.floor((O.x0 - L.x1) * 0.5)));
-          }
+      if (!o.mask && (flooded || !boxes.length)) {
+        const locGlyphs = localRoomGlyphs(rgba, w, h, room, bb, minH, maxH0);
+        if (locGlyphs.length) {
+          boxes = groupRoomGlyphs(locGlyphs, room, bb, maxH, minH, perRoom, w, h);
         }
-        const item = {
-          roomId: room.id,
-          box: [Math.max(0, L.x0 - pL), Math.max(0, L.y0 - pT), Math.min(w, L.x1 + pR), Math.min(h, L.y1 + pB)],
-          ink: [L.x0, L.y0, L.x1, L.y1],
-          h: lh, glyphs: L.n
-        };
-        if (L.vertical) item.vertical = true;
-        out.push(item);
-      });
+      }
+      for (let i = 0; i < boxes.length; i++) out.push(boxes[i]);
     });
     return out;
   }
@@ -382,16 +503,26 @@
     const bx0 = Math.floor(box[0]), by0 = Math.floor(box[1]);
     const bw0 = Math.max(1, Math.ceil(box[2]) - bx0), bh0 = Math.max(1, Math.ceil(box[3]) - by0);
     const lum0 = new Float32Array(bw0 * bh0);
-    let lo = 255, hi = 0;
+    const hist = new Int32Array(256);
     for (let y = 0; y < bh0; y++) {
       const sy = Math.min(h - 1, by0 + y);
       for (let x = 0; x < bw0; x++) {
         const o = (sy * w + Math.min(w - 1, bx0 + x)) * 4;
         const l = (rgba[o] * 299 + rgba[o + 1] * 587 + rgba[o + 2] * 114) / 1000;
         lum0[y * bw0 + x] = l;
-        if (l < lo) lo = l;
-        if (l > hi) hi = l;
+        const li = l < 0 ? 0 : l > 255 ? 255 : (l + 0.5) | 0;
+        hist[li] += 1;
       }
+    }
+    // растягиваем контраст по 3-му и 85-му процентилям, чтобы одиночный блик не затемнял фон цветных комнат
+    const nPx = bw0 * bh0;
+    const tLo = Math.max(1, Math.floor(nPx * 0.02));
+    const tHi = Math.max(tLo + 1, Math.floor(nPx * 0.85));
+    let acc = 0, lo = 0, hi = 255, gotLo = false;
+    for (let v = 0; v < 256; v++) {
+      acc += hist[v];
+      if (!gotLo && acc >= tLo) { lo = v; gotLo = true; }
+      if (acc >= tHi) { hi = v; break; }
     }
     let lum = lum0, bw = bw0, bh = bh0;
     if (rot === 90 || rot === 270) {
