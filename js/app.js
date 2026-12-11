@@ -799,12 +799,19 @@
               <input type="checkbox" v-model="r.on" :aria-label="'Учитывать помещение ' + r.id" @change="bpToggle">
               <span class="bp__no">{{ r.id }}</span>
               <input type="text" class="bp__name" v-model.trim="r.name" :placeholder="shortName(r.purpose)" :aria-label="'Имя помещения ' + r.id" @change="bpName(r)" @focus="bp.sel = r.id">
-              <select v-model="r.purpose" :aria-label="'Назначение помещения ' + r.id" @change="r.purposeSet = true" @focus="bp.sel = r.id">
-                <optgroup v-for="g in areaPurposeGroups" :key="g.group" :label="g.group">
-                  <option v-for="p in g.items" :key="p.id" :value="p.id">{{ p.label }}</option>
-                </optgroup>
-              </select>
-              <span class="bp__area">{{ fmt(r.area) }} м²</span>
+              <div class="bp__purpose">
+                <select v-model="r.purpose" :aria-label="'Назначение помещения ' + r.id" @change="bpPurpose(r)" @focus="bp.sel = r.id">
+                  <optgroup v-for="g in areaPurposeGroups" :key="g.group" :label="g.group">
+                    <option v-for="p in g.items" :key="p.id" :value="p.id">{{ p.label }}</option>
+                  </optgroup>
+                </select>
+                <span class="bp__src" data-test="bp-src" v-if="r.purposeFrom === 'label'">по надписи</span>
+              </div>
+              <div class="bp__area-wrap">
+                <span class="bp__area">{{ fmt(r.area) }}&nbsp;м²</span>
+                <span class="bp__src" data-test="bp-src" v-if="r.areaFrom === 'label'">по надписи</span>
+              </div>
+              <div class="bp__note" data-test="bp-plan-area" v-if="bpAreaDiff(r)">На плане {{ fmt(r.areaLabel) }}&nbsp;м²</div>
             </div>
           </div>
           <div class="bp__actions">
@@ -814,6 +821,7 @@
           </div>
           <p class="bp__error" data-test="bp-warn" v-if="bp.scale > 0 && bp.scale < 3">На 1 м плана меньше 3 точек: стены и двери сливаются, помещения могут не найтись. Проверьте масштаб (длина в метрах, площадь в м²) или снимите план крупнее, по частям.</p>
           <p class="bp__error" data-test="bp-area-check" v-if="bpAreaCheck">{{ bpAreaCheck }}</p>
+          <p class="bp__error" data-test="bp-ocr-scale" v-if="bp.ocrScaleWarn">{{ bp.ocrScaleWarn }}</p>
         </template>
         <p class="bp__error" v-if="bp.error">{{ bp.error }}</p>
       </div>
@@ -1903,7 +1911,61 @@
           if (!stale()) { bp.ocrBusy = false; bp.ocrJobId = 0; }
         });
       },
-      applyBpLabels: function () { /* заполняется на следующем шаге */ },
+      // Применение прочитанных надписей к найденным помещениям без затирания правок пользователя.
+      applyBpLabels: function (bp, labels, labelScale, keepOcrText) {
+        if (!bp || !bp.rooms || !labels) return;
+        const byId = {};
+        labels.forEach(function (l) { if (l) byId[l.roomId] = l; });
+        let purposeUsed = 0, areaUsed = 0;
+        const canReplaceArea = !(bp.areaFit > 0);
+        bp.rooms.forEach(function (r) {
+          const lab = byId[r.id];
+          if (!lab) return;
+          const hadName = !!String(r.name || '').trim();
+          if (lab.name && !hadName) {
+            r.name = lab.name;
+          }
+          if (!hadName && !r.purposeSet && lab.purpose && P.BY_ID[lab.purpose] && !P.BY_ID[lab.purpose].t5) {
+            r.purpose = lab.purpose;
+            r.purposeFrom = 'label';
+            purposeUsed += 1;
+          }
+          if (lab.area > 0) {
+            r.areaLabel = lab.area;
+            if (canReplaceArea && r.area > 0 && Math.abs(lab.area - r.area) / r.area <= 0.25) {
+              r.area = lab.area;
+              r.areaFrom = 'label';
+              areaUsed += 1;
+            }
+          }
+        });
+        if (bp.scaleMode === 'length' && labelScale && labelScale.scale > 0 && bp.scale > 0) {
+          const diff = Math.abs(labelScale.scale - bp.scale) / bp.scale;
+          if (diff > 0.05) {
+            const pct = Math.round(diff * 100);
+            bp.ocrScaleWarn = 'Масштаб по площадям, подписанным на плане, отличается от масштаба по отрезку на ' + pct + ' %. Проверьте длину отрезка.';
+          }
+        }
+        if (!keepOcrText) {
+          const m = bp.rooms.length;
+          const roomsWord = E.plural(m, 'помещения', 'помещений', 'помещений');
+          if (purposeUsed && areaUsed) {
+            bp.ocrText = 'По надписям на плане: назначение у ' + purposeUsed + ' из ' + m + ' ' + roomsWord + ', площадь у ' + areaUsed + '. Проверьте их в списке.';
+          } else if (purposeUsed) {
+            bp.ocrText = 'По надписям на плане: назначение у ' + purposeUsed + ' из ' + m + ' ' + roomsWord + '. Проверьте их в списке.';
+          } else if (areaUsed) {
+            bp.ocrText = 'По надписям на плане: площадь у ' + areaUsed + ' из ' + m + ' ' + roomsWord + '. Проверьте их в списке.';
+          }
+        }
+      },
+      bpPurpose: function (r) {
+        r.purposeSet = true;
+        r.purposeFrom = '';
+      },
+      bpAreaDiff: function (r) {
+        if (!(r.areaLabel > 0) || r.areaFrom === 'label' || !(r.area > 0)) return false;
+        return Math.abs(r.areaLabel - r.area) / r.area > 0.25;
+      },
       // Галочка у найденного помещения. Если масштаб подобран по площади этажа, он считался по сумме
       // всех найденных областей, в том числе лишних: без пересчёта площади оставшихся помещений
       // остались бы меньше настоящих, а с ними и число огнетушителей.
@@ -1922,7 +1984,10 @@
       bpName: function (r) {
         if (r.purposeSet) return;
         const guess = P.guessPurpose(r.name);
-        if (guess && P.BY_ID[guess] && !P.BY_ID[guess].t5) r.purpose = guess;
+        if (guess && P.BY_ID[guess] && !P.BY_ID[guess].t5) {
+          r.purpose = guess;
+          r.purposeFrom = '';
+        }
       },
       // Найденные помещения становятся помещениями этажа; схема строится по плану.
       applyBp: function () {
