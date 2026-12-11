@@ -113,6 +113,9 @@ input:focus-visible, select:focus-visible, button:focus-visible, summary:focus-v
 /* ---------- шапка и список объектов ---------- */
 .top { position: sticky; top: 0; z-index: 30; background: var(--bg); border-bottom: 1px solid var(--hair); }
 .top__in { display: flex; align-items: center; gap: 8px; height: var(--top); padding: 0 32px; }
+.brand { display: inline-flex; align-items: center; gap: 8px; flex: 0 0 auto; user-select: none; }
+.brand__icon { display: block; width: 24px; height: 24px; border-radius: 6px; flex: 0 0 auto; }
+.brand__name { font-size: 16px; line-height: 20px; font-weight: 600; color: var(--ink); }
 .tabs { display: none; }
 .short { display: none; }
 
@@ -456,8 +459,12 @@ input.linkbox { font: 400 12px/20px var(--sans); }
 
 /* ---------- телефон: строка помещения сворачивается в одну линию ---------- */
 @media (max-width: 760px) {
-  :root { --ctl: 40px; }
-  .top__in { padding: 0 16px; }
+  :root { --ctl: 40px; --top: 52px; }
+  .top__in { padding: 0 16px; gap: 4px; }
+  .brand { gap: 6px; }
+  .brand__icon { width: 22px; height: 22px; border-radius: 5px; }
+  .brand__name { font-size: 15px; }
+  .top__in .btn--sm { padding: 0 10px; }
   .full { display: none; }
   .short { display: inline; }
   .top__norms { display: none; }

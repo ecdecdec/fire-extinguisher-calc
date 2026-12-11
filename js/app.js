@@ -323,6 +323,10 @@
   const TEMPLATE = `
 <header class="top">
   <div class="top__in">
+    <span class="brand" data-test="brand">
+      <img class="brand__icon" src="icons/icon-192.png" alt="" width="24" height="24">
+      <span class="brand__name">flan</span>
+    </span>
     <span class="net" v-if="offline && webApp" data-test="offline">без сети</span>
     <span class="spacer"></span>
     <div class="menu">
