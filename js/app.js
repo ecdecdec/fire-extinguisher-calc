@@ -164,6 +164,29 @@
     return pdfReady;
   }
 
+  // Чтение надписей на плане (tesseract.js и js/vision-ocr.js) подгружается при первом обращении.
+  const OCR_LANGS = 'rus+kaz';
+  let ocrReady = null;
+  function ocrSupported() {
+    return typeof WebAssembly === 'object' && typeof Worker === 'function';
+  }
+  function ensureOcr() {
+    if (!ocrSupported()) return Promise.reject(new Error('Чтение надписей недоступно'));
+    if (window.Tesseract && window.FireVisionOcr) return Promise.resolve(window.FireVisionOcr);
+    if (!ocrReady) {
+      const ver = encodeURIComponent((window.FIRECALC_CONFIG && window.FIRECALC_CONFIG.build) || '1');
+      const loadT = window.Tesseract ? Promise.resolve() : loadScript('vendor/tesseract/tesseract.min.js');
+      ocrReady = loadT
+        .then(function () { return window.FireVisionOcr ? null : loadScript('js/vision-ocr.js?v=' + ver); })
+        .then(function () {
+          if (!window.Tesseract || !window.FireVisionOcr) throw new Error('Модуль чтения надписей не загрузился');
+          return window.FireVisionOcr;
+        })
+        .catch(function (e) { ocrReady = null; throw e; });
+    }
+    return ocrReady;
+  }
+
   const ICON_COPY = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>';
   const ICON_TRASH = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>';
 
