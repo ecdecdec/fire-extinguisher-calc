@@ -115,12 +115,13 @@ def iou_from_conf(cm):
 
 
 def predict(model, img):
-    # целый снимок -> метки HxW (как js/nn.js: белое поле справа и снизу до кратного 32)
-    x = pad_to_multiple(to_tensor(img))[None]
+    # целый снимок -> метки HxW (как js/nn.js: белое поле справа и снизу до кратного input.multiple)
+    dev = next(model.parameters()).device
+    x = pad_to_multiple(to_tensor(img), getattr(model, 'multiple', 32))[None].to(dev)
     with torch.no_grad():
         lg = model(x)
     h, w = img.size[1], img.size[0]
-    return lg[0, :, :h, :w].argmax(0).numpy().astype(np.uint8)
+    return lg[0, :, :h, :w].argmax(0).cpu().numpy().astype(np.uint8)
 
 
 def evaluate(model, folder, limit=None, rooms=True, step=1):

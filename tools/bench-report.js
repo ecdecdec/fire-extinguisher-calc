@@ -2,7 +2,7 @@
  * Оценка распознавания реальных планов по итогу расчёта огнетушителей и расстановки «по нормам».
  *
  * Запуск:
- *   node tools/bench-report.js [--draft] [--scale gt|auto] [--engine rules|ai] [--only id1,id2]
+ *   node tools/bench-report.js [--draft] [--scale gt|auto] [--engine rules|ai] [--model путь/без/расширения] [--only id1,id2]
  *   node tools/bench-report.js --robust [--all] [--engine rules|ai] [--only id1,id2]
  *
  * Пишет таблицу в терминал, bench/vision/out/report-bench.json и bench/vision/out/report-bench.html.
@@ -93,14 +93,16 @@ function readImage(filePath) {
 
 // ---------- движок нейросети (при --engine ai) ----------
 
-function loadAiEngine() {
+function loadAiEngine(modelPrefix) {
+  // modelPrefix: путь к модели без расширения (по умолчанию models/plan-seg)
+  const prefix = modelPrefix || path.join(ROOT, 'models', 'plan-seg');
   const nnPath = path.join(ROOT, 'js', 'nn.js');
-  const jsonPath = path.join(ROOT, 'models', 'plan-seg.json');
-  const binPath = path.join(ROOT, 'models', 'plan-seg.bin');
+  const jsonPath = prefix + '.json';
+  const binPath = prefix + '.bin';
   const missing = [];
   if (!fs.existsSync(nnPath)) missing.push('js/nn.js');
-  if (!fs.existsSync(jsonPath)) missing.push('models/plan-seg.json');
-  if (!fs.existsSync(binPath)) missing.push('models/plan-seg.bin');
+  if (!fs.existsSync(jsonPath)) missing.push(jsonPath);
+  if (!fs.existsSync(binPath)) missing.push(binPath);
   if (missing.length) {
     const err = new Error('Для --engine ai не хватает файлов: ' + missing.join(', '));
     err.code = 'AI_MISSING';
@@ -1078,6 +1080,7 @@ function parseArgs(argv) {
     else if (a === '--scale' && i + 1 < argv.length) args.scaleMode = argv[++i];
     else if (a.indexOf('--scale=') === 0) args.scaleMode = a.slice(8);
     else if (a === '--engine' && i + 1 < argv.length) args.engine = argv[++i];
+    else if (a === '--model' && i + 1 < argv.length) args.modelPrefix = argv[++i];
     else if (a.indexOf('--engine=') === 0) args.engine = a.slice(9);
     else if (a === '--only' && i + 1 < argv.length) {
       argv[++i].split(',').forEach(function (x) { if (x.trim()) args.only.push(x.trim()); });
@@ -1116,7 +1119,7 @@ async function main() {
   let aiCtx = null;
   if (args.engine === 'ai') {
     try {
-      aiCtx = loadAiEngine();
+      aiCtx = loadAiEngine(args.modelPrefix);
     } catch (e) {
       console.error(e.message);
       process.exit(2);

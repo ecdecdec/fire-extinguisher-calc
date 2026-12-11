@@ -5,6 +5,7 @@ import io
 import json
 import os
 import random
+from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 import torch
@@ -45,7 +46,7 @@ def pad_to_multiple(x, m=32, value=2.0):
 
 class Source:
     # один набор с весом выборки
-    def __init__(self, name, weight, split, min_conf=0.0):
+    def __init__(self, name, weight, split, min_conf=0.0, skip_degraded=False):
         self.name = name
         self.weight = float(weight)
         self.folder = os.path.join(dataset_dir(name), split)
@@ -55,30 +56,64 @@ class Source:
         if os.path.exists(idx):
             with open(idx, encoding='utf-8') as f:
                 teacher = str(json.load(f).get('generator', '')).startswith('teacher')
+        metas = read_metas([os.path.join(self.folder, s + '.json') for s in stems])
+        bad = sum(m is None for m in metas)
+        if bad:
+            print('набор %s: не прочитано описаний %d из %d' % (name, bad, len(metas)))
         if teacher and min_conf > 0:
-            keep = []
-            for s in stems:
-                with open(os.path.join(self.folder, s + '.json'), encoding='utf-8') as f:
-                    conf = json.load(f).get('conf')
-                if conf is None or conf >= min_conf:
-                    keep.append(s)
-            stems = keep
+            # снимок учителя без описания не проходит порог уверенности
+            keep = [(s, m) for s, m in zip(stems, metas)
+                    if m is not None and (m.get('conf') is None or m['conf'] >= min_conf)]
+            stems = [s for s, _m in keep]
+            metas = [m for _s, m in keep]
         self.stems = stems
+        # снимки, которые генератор уже испортил как фото или скан: размытие, шум и JPEG поверх не накладываются
+        self.degraded = [is_degraded(m) for m in metas]
+        if skip_degraded:
+            self.stems = [s for s, d in zip(stems, self.degraded) if not d]
+            self.degraded = [False] * len(self.stems)
+
+
+def read_meta(path):
+    # описание снимка или None, если файла нет или он испорчен
+    try:
+        with open(path, encoding='utf-8') as f:
+            m = json.load(f)
+    except (OSError, ValueError):
+        return None
+    return m if isinstance(m, dict) else None
+
+
+def read_metas(paths):
+    # на Kaggle первое чтение файла из /kaggle/input занимает около 0,1 с: подряд 17 тысяч файлов шли 29 минут
+    with ThreadPoolExecutor(max_workers=32) as ex:
+        return list(ex.map(read_meta, paths))
+
+
+def is_degraded(m):
+    if not m:
+        return False
+    tags = m.get('tags') or ()
+    return m.get('kind') in ('photo', 'scan') or 'photo' in tags
 
 
 class PlanData(Dataset):
     # train: случайный кадр crop x crop с искажениями; val: целый снимок без искажений
-    def __init__(self, sources, train=True, crop=256, scale=(0.6, 1.2)):
+    # stack: накладывать размытие, шум и JPEG и на уже испорченные снимки (как до 10.12.2026)
+    def __init__(self, sources, train=True, crop=256, scale=(0.6, 1.2), stack=False):
         self.items = []
         self.weights = []
+        self.degraded = []
         for s in sources:
             n = max(1, len(s.stems))
-            for st in s.stems:
+            for st, dg in zip(s.stems, s.degraded):
                 self.items.append(os.path.join(s.folder, st))
                 self.weights.append(s.weight / n)
+                self.degraded.append(dg)
         self.train = train
         self.crop = crop
         self.scale = scale
+        self.stack = stack
 
     def __len__(self):
         return len(self.items)
@@ -96,7 +131,7 @@ class PlanData(Dataset):
             return to_tensor(img), torch.from_numpy(np.asarray(lab, dtype=np.int64).copy())
         rnd = random.Random()
         img, lab = self.geometry(img, lab, rnd)
-        img = self.colour(img, rnd)
+        img = self.colour(img, rnd, self.degraded[i] and not self.stack)
         return to_tensor(img), torch.from_numpy(np.asarray(lab, dtype=np.int64).copy())
 
     def geometry(self, img, lab, rnd):
@@ -127,7 +162,8 @@ class PlanData(Dataset):
             img, lab = ci, cl
         return img, lab
 
-    def colour(self, img, rnd):
+    def colour(self, img, rnd, keep_detail=False):
+        # keep_detail: снимок уже размыт и пережат генератором, меняются только яркость и цвет
         if rnd.random() < 0.8:
             img = ImageEnhance.Brightness(img).enhance(rnd.uniform(0.6, 1.4))
             img = ImageEnhance.Contrast(img).enhance(rnd.uniform(0.6, 1.4))
@@ -139,6 +175,8 @@ class PlanData(Dataset):
             img = Image.fromarray(hsv, 'HSV').convert('RGB')
         if rnd.random() < 0.15:
             img = img.convert('L').convert('RGB')
+        if keep_detail:
+            return img
         if rnd.random() < 0.25:
             img = img.filter(ImageFilter.GaussianBlur(rnd.uniform(0.3, 1.5)))
         if rnd.random() < 0.2:
@@ -147,18 +185,18 @@ class PlanData(Dataset):
             img = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
         if rnd.random() < 0.4:
             b = io.BytesIO()
-            img.save(b, 'JPEG', quality=rnd.randint(40, 90))
+            img.save(b, 'JPEG', quality=rnd.randint(40 if self.stack else 60, 90))
             b.seek(0)
             img = Image.open(b).convert('RGB')
         return img
 
 
-def make_sources(specs, split, min_conf=0.0):
+def make_sources(specs, split, min_conf=0.0, skip_degraded=False):
     # specs: ['v1:1', 'teacher-v1:4']
     out = []
     for sp in specs:
         name, _, w = sp.rpartition(':')
         if not name or not w.replace('.', '', 1).isdigit():
             name, w = sp, '1'
-        out.append(Source(name, w, split, min_conf))
+        out.append(Source(name, w, split, min_conf, skip_degraded))
     return out

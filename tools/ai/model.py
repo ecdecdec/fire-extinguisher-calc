@@ -12,6 +12,17 @@ INPUT_CFG = {'size': 512, 'multiple': MULTIPLE, 'mean': [0.5, 0.5, 0.5], 'std': 
 
 # Ширины по уровням: s0 при 512, e0 при 256, затем 128, 64, 32, 16 (после последнего шага 2 уровня 16 px).
 DEFAULT_CFG = {'s0': 12, 'e0': 16, 'w': [32, 48, 64, 96], 'expand': 3, 'deep': 2}
+# Модель на 1,25 млн параметров: пятый уровень (1/64) с тремя блоками, умножений больше на 22 %.
+CFG_C = {'s0': 12, 'e0': 16, 'w': [32, 48, 64, 128, 192], 'expand': 4, 'deep': 3}
+
+
+def multiple_of(cfg):
+    # снимок дополняется до кратного 2^(число шагов 2): e0 и каждый уровень w
+    return 2 ** (1 + len(cfg['w']))
+
+
+def input_cfg(cfg):
+    return dict(INPUT_CFG, multiple=max(MULTIPLE, multiple_of(cfg)))
 
 
 class ConvBN(nn.Module):
@@ -39,6 +50,7 @@ class PlanSeg(nn.Module):
         if cfg:
             c.update(cfg)
         self.cfg = c
+        self.multiple = max(MULTIPLE, multiple_of(c))
         self.entries = []  # записи графа в порядке выполнения
         self.mods = nn.ModuleDict()
         self._build(c)

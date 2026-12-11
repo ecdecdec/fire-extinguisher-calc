@@ -20,7 +20,7 @@ from torch.utils.data import DataLoader, WeightedRandomSampler
 
 from tools.ai.dataset import PlanData, make_sources, dataset_dir
 from tools.ai.eval import evaluate
-from tools.ai.model import PlanSeg, count_params, DEFAULT_CFG
+from tools.ai.model import PlanSeg, count_params, DEFAULT_CFG, CFG_C
 
 RUNS = os.path.join(os.environ.get('LOCALAPPDATA', '.'), 'firecalc-build', 'ai-runs')
 CLASS_W = [1.0, 2.0, 5.0, 1.0]
@@ -99,10 +99,10 @@ def keep_awake():
         print('не удалось запретить сон: %s' % e)
 
 
-def make_loader(sources, crop, batch, workers, epoch_size, timeout=0):
-    ds = PlanData(sources, train=True, crop=crop, scale=(0.6, 1.2) if crop < 512 else (0.9, 1.2))
+def make_loader(sources, crop, batch, workers, epoch_size, timeout=0, pin=False, stack=False):
+    ds = PlanData(sources, train=True, crop=crop, scale=(0.6, 1.2) if crop < 512 else (0.9, 1.2), stack=stack)
     sm = WeightedRandomSampler(ds.weights, num_samples=epoch_size, replacement=True)
-    return DataLoader(ds, batch_size=batch, sampler=sm, num_workers=workers, drop_last=True,
+    return DataLoader(ds, batch_size=batch, sampler=sm, num_workers=workers, drop_last=True, pin_memory=pin,
                       persistent_workers=workers > 0, prefetch_factor=4 if workers > 0 else None,
                       timeout=timeout if workers > 0 else 0, worker_init_fn=no_throttle if workers > 0 else None)
 
@@ -126,7 +126,9 @@ def main():
     ap.add_argument('--val-every', type=float, default=0, help='минут между проверками (0: 10 раз за прогон)')
     ap.add_argument('--val-n', type=int, default=60, help='снимков val в промежуточной проверке')
     ap.add_argument('--final-n', type=int, default=0, help='снимков val в итоговой оценке (0: все)')
-    ap.add_argument('--cfg', default='', help='json с ширинами модели')
+    ap.add_argument('--cfg', default='', help='json с ширинами модели или имя готовой: C')
+    ap.add_argument('--device', default='auto', help='auto, cpu или cuda')
+    ap.add_argument('--amp', default='auto', help='смешанная точность на видеокарте: auto, on, off')
     ap.add_argument('--resume', action='store_true')
     ap.add_argument('--init', default='', help='чекпоинт с начальными весами для дообучения (расписание с нуля)')
     ap.add_argument('--save-every', type=float, default=5, help='минут между записями last.pt')
@@ -134,10 +136,24 @@ def main():
     ap.add_argument('--max-gap', type=float, default=120,
                     help='перерыв между шагами дольше этого (сон, пауза) не входит во время обучения, с')
     ap.add_argument('--seed', type=int, default=1)
+    ap.add_argument('--aug-stack', action='store_true',
+                    help='размытие, шум и JPEG поверх снимков фото и скана, как до 10.12.2026')
+    ap.add_argument('--skip-degraded', action='store_true', help='учить без снимков фото и скана (опыт)')
+    ap.add_argument('--stop-at', type=float, default=0,
+                    help='время Unix, после которого обучение заканчивается с итоговой оценкой (ставит ядро Kaggle)')
     a = ap.parse_args()
 
     torch.set_num_threads(a.threads)
     keep_awake()
+    dev = torch.device('cuda' if a.device == 'auto' and torch.cuda.is_available() else
+                       (a.device if a.device != 'auto' else 'cpu'))
+    use_amp = dev.type == 'cuda' and a.amp != 'off'
+    if dev.type == 'cuda':
+        torch.backends.cudnn.benchmark = True
+        print('видеокарта: %s, смешанная точность: %s' % (torch.cuda.get_device_name(dev), 'да' if use_amp else 'нет'))
+    else:
+        print('процессор, потоков: %d' % a.threads)
+    scaler = torch.amp.GradScaler('cuda', enabled=use_amp)
     torch.manual_seed(a.seed)
     run_dir = os.path.join(RUNS, a.run)
     os.makedirs(run_dir, exist_ok=True)
@@ -145,19 +161,25 @@ def main():
 
     cfg = dict(DEFAULT_CFG)
     if a.cfg:
-        cfg.update(json.loads(a.cfg))
+        cfg.update(CFG_C if a.cfg == 'C' else json.loads(a.cfg))
+    ck = None
+    if a.resume and os.path.exists(last):
+        # ширины модели берутся из чекпоинта: --cfg при продолжении можно не повторять
+        ck = torch.load(last, map_location='cpu', weights_only=False)
+        cfg.update(ck.get('cfg', {}))
     init_ck = None
-    if a.init and not (a.resume and os.path.exists(last)):
+    if a.init and ck is None:
         init_ck = torch.load(a.init, map_location='cpu', weights_only=False)
         cfg.update(init_ck.get('cfg', {}))
-    model = PlanSeg(cfg).to(memory_format=torch.channels_last)
+    model = PlanSeg(cfg).to(dev, memory_format=torch.channels_last)
     opt = torch.optim.AdamW(model.parameters(), lr=a.lr, weight_decay=a.wd)
     step, elapsed, seen = 0, 0.0, 0
     best = -1.0
-    if a.resume and os.path.exists(last):
-        ck = torch.load(last, map_location='cpu', weights_only=False)
+    if ck is not None:
         model.load_state_dict(ck['model'])
         opt.load_state_dict(ck['opt'])
+        if use_amp and 'scaler' in ck:
+            scaler.load_state_dict(ck['scaler'])
         step, elapsed, seen = ck['step'], ck['elapsed'], ck.get('seen', 0)
         best = ck.get('best', -1.0)
         print('продолжение: шаг %d, %.1f мин' % (step, elapsed / 60))
@@ -166,13 +188,13 @@ def main():
         print('начальные веса: %s (шаг %d)' % (a.init, init_ck.get('step', 0)))
     print('параметров: %d, модель: %s' % (count_params(model), json.dumps(cfg)))
 
-    src = make_sources(a.data, 'train', a.min_conf)
+    src = make_sources(a.data, 'train', a.min_conf, a.skip_degraded)
     for s in src:
         print('набор %s: %d снимков, вес %g' % (s.name, len(s.stems), s.weight))
     val_dir = os.path.join(dataset_dir(a.data[0].rpartition(':')[0] or a.data[0]), 'val')
     total_time = a.minutes * 60.0
     total_seen = a.epochs * a.epoch_size
-    cw = torch.tensor(CLASS_W)
+    cw = torch.tensor(CLASS_W, device=dev)
     val_every = (a.val_every * 60) if a.val_every else (total_time / 10 if total_time else 0)
 
     csv_path = os.path.join(run_dir, 'log.csv')
@@ -187,7 +209,7 @@ def main():
     def save(path):
         torch.save({'model': model.state_dict(), 'opt': opt.state_dict(), 'step': step,
                     'elapsed': elapsed, 'seen': seen, 'best': best, 'cfg': cfg,
-                    'data': a.data, 'args': vars(a)}, path + '.tmp')
+                    'data': a.data, 'args': vars(a), 'scaler': scaler.state_dict()}, path + '.tmp')
         os.replace(path + '.tmp', path)
 
     stage = 'full' if progress() >= a.full_from else 'crop'
@@ -197,8 +219,14 @@ def main():
     model.train()
     done = False
     while not done:
+        if progress() >= 1.0 or (a.stop_at and time.time() >= a.stop_at):
+            # срок мог выйти на проверке или между эпохами: новый загрузчик не нужен
+            if a.stop_at and time.time() >= a.stop_at:
+                print('срок прогона вышел на p %.3f: итоговая оценка и final.pt' % progress())
+            break
         crop, batch = (512, a.full_batch) if stage == 'full' else (a.crop, a.batch)
-        loader = make_loader(src, crop, batch, a.workers, a.epoch_size, a.loader_timeout)
+        loader = make_loader(src, crop, batch, a.workers, a.epoch_size, a.loader_timeout, pin=dev.type == 'cuda',
+                             stack=a.aug_stack)
         print('этап %s: кадр %d, пачка %d' % (stage, crop, batch))
         model.train()
         if stage == 'full':
@@ -214,17 +242,24 @@ def main():
             if p >= 1.0:
                 done = True
                 break
+            if a.stop_at and time.time() >= a.stop_at:
+                print('срок прогона вышел на p %.3f: итоговая оценка и final.pt' % p)
+                done = True
+                break
             if stage == 'crop' and p >= a.full_from:
                 break
             lr = lr_at(p, a.lr)
             for g in opt.param_groups:
                 g['lr'] = lr
-            x = x.contiguous(memory_format=torch.channels_last)
-            lg = model(x)
-            loss, ce, d = loss_fn(lg, y, cw)
+            x = x.to(dev, non_blocking=True).contiguous(memory_format=torch.channels_last)
+            y = y.to(dev, non_blocking=True)
+            with torch.autocast(dev.type, dtype=torch.float16, enabled=use_amp):
+                lg = model(x)
+            loss, ce, d = loss_fn(lg.float(), y, cw)
             opt.zero_grad(set_to_none=True)
-            loss.backward()
-            opt.step()
+            scaler.scale(loss).backward()
+            scaler.step(opt)
+            scaler.update()
             now = time.time()
             dt = now - t_prev
             if dt > a.max_gap:

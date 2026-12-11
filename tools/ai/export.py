@@ -19,7 +19,7 @@ from PIL import Image
 from tools.ai import ref_numpy as ref
 from tools.ai.dataset import dataset_dir, list_stems, pad_to_multiple, to_tensor
 from tools.ai.eval import confusion, iou_from_conf, load_checkpoint
-from tools.ai.model import CLASSES, INPUT_CFG
+from tools.ai.model import CLASSES, input_cfg
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -48,7 +48,7 @@ def fold_layers(model):
 
 
 def build(model, name, version):
-    base = {'name': name, 'version': version, 'input': INPUT_CFG, 'output': model.output}
+    base = {'name': name, 'version': version, 'input': input_cfg(model.cfg), 'output': model.output}
     spec, binb = ref.pack_model(base, fold_layers(model))
     spec['classes'] = CLASSES
     return spec, binb
@@ -89,7 +89,7 @@ def agreement(model, spec_path, bin_path, data='v1', n=20):
     cm_j = np.zeros((4, 4), np.int64)
     model.eval()
     for s, img in items:
-        x = pad_to_multiple(to_tensor(img))[None]
+        x = pad_to_multiple(to_tensor(img), model.multiple)[None]
         with torch.no_grad():
             lg = model(x)
         h, w = img.size[1], img.size[0]
