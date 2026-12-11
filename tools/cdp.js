@@ -44,26 +44,46 @@ async function serve(port) {
   return { kill: function () { server.closeAllConnections(); server.close(); } };
 }
 
+// Браузер запускается с повтором: в CI 03.12.2026 он однажды не ответил за 15 с, и main стал красным
+// без ошибки в коде. Вторая попытка идёт на другом порту (первый мог быть занят) с новой папкой профиля.
+const LAUNCH_WAIT_MS = 30000;
+const LAUNCH_TRIES = 2;
+
 async function launch(opts) {
   const exe = BROWSERS.find(p => fs.existsSync(p));
   if (!exe) throw new Error('не найден Edge или Chrome (переменная BROWSER — путь к браузеру)');
-  const port = opts.port || 9333;
+  const port0 = opts.port || 9333;
+  let why = '';
+  for (let i = 0; i < LAUNCH_TRIES; i++) {
+    const port = i === 0 ? port0 : port0 + 100 + Math.floor(Math.random() * 100);
+    const res = await launchOnce(exe, port, opts);
+    if (res.handle) return res.handle;
+    why = res.why;
+    console.error('браузер: попытка ' + (i + 1) + ' из ' + LAUNCH_TRIES + ' не удалась: ' + why);
+  }
+  throw new Error('браузер не запустился: ' + why);
+}
+
+async function launchOnce(exe, port, opts) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'firecalc-cdp-'));
   const args = ['--headless=new', '--remote-debugging-port=' + port, '--user-data-dir=' + dir, '--no-first-run', '--no-default-browser-check',
     '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--window-size=' + (opts.width || 1320) + ',' + (opts.height || 900), 'about:blank'];
   const child = spawn(exe, args.concat(opts.args || []), { stdio: 'ignore' });
+  // процесс мог передать работу другому и выйти: после выхода порт ещё 3 с проверяется
+  let exited = null, exitedAt = 0;
+  child.on('exit', function (code) { exited = code; exitedAt = Date.now(); });
+  child.on('error', function (e) { exited = e.message; exitedAt = Date.now(); });
   const handle = {
     port: port,
     close: async function () { child.kill(); await sleep(300); try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) { /* файлы ещё заняты */ } }
   };
-  let up = false;
-  const end = Date.now() + 15000;
-  while (Date.now() < end && !up) {
-    try { const r = await fetch('http://127.0.0.1:' + port + '/json/version', { signal: AbortSignal.timeout(2000) }); if (r.ok) up = true; } catch (e) { /* ждём */ }
-    if (!up) await sleep(100);
+  const end = Date.now() + LAUNCH_WAIT_MS;
+  while (Date.now() < end && !(exitedAt && Date.now() - exitedAt > 3000)) {
+    try { const r = await fetch('http://127.0.0.1:' + port + '/json/version', { signal: AbortSignal.timeout(2000) }); if (r.ok) return { handle: handle }; } catch (e) { /* ждём */ }
+    await sleep(100);
   }
-  if (!up) { await handle.close(); throw new Error('браузер не ответил за 15 с (порт ' + port + ')'); }
-  return handle;
+  await handle.close();
+  return { why: exited !== null ? 'процесс завершился (' + exited + '), порт ' + port : 'нет ответа за ' + LAUNCH_WAIT_MS / 1000 + ' с, порт ' + port };
 }
 
 // Вкладка: send(метод, параметры) → результат; on(событие, fn); eval(выражение) → значение.
