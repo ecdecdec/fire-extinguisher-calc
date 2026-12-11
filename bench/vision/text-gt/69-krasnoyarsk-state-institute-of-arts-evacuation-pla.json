@@ -1,0 +1,161 @@
+{
+  "image": "inbox/69-krasnoyarsk-state-institute-of-arts-evacuation-pla.jpg",
+  "w": 1920,
+  "h": 1440,
+  "labels": [
+    {
+      "text": "2 БЛОК",
+      "kind": "name",
+      "angle": 0,
+      "box": [
+        244,
+        369,
+        281,
+        381
+      ]
+    },
+    {
+      "text": "3 БЛОК",
+      "kind": "name",
+      "angle": 0,
+      "box": [
+        759,
+        373,
+        797,
+        383
+      ]
+    },
+    {
+      "text": "ЦЕНТРАЛЬНЫЙ БЛОК",
+      "kind": "name",
+      "angle": 0,
+      "box": [
+        478,
+        666,
+        557,
+        697
+      ]
+    },
+    {
+      "text": "1 БЛОК",
+      "kind": "name",
+      "angle": 0,
+      "box": [
+        239,
+        884,
+        274,
+        895
+      ]
+    },
+    {
+      "text": "4 БЛОК",
+      "kind": "name",
+      "angle": 0,
+      "box": [
+        757,
+        888,
+        794,
+        899
+      ]
+    },
+    {
+      "text": "9",
+      "kind": "number",
+      "angle": 0,
+      "box": [
+        269,
+        392,
+        276,
+        403
+      ]
+    },
+    {
+      "text": "7",
+      "kind": "number",
+      "angle": 0,
+      "box": [
+        312,
+        433,
+        321,
+        450
+      ]
+    },
+    {
+      "text": "8",
+      "kind": "number",
+      "angle": 0,
+      "box": [
+        332,
+        451,
+        342,
+        466
+      ]
+    },
+    {
+      "text": "2",
+      "kind": "number",
+      "angle": 0,
+      "box": [
+        399,
+        502,
+        408,
+        519
+      ]
+    },
+    {
+      "text": "1",
+      "kind": "number",
+      "angle": 0,
+      "box": [
+        502,
+        592,
+        512,
+        606
+      ]
+    },
+    {
+      "text": "6",
+      "kind": "number",
+      "angle": 0,
+      "box": [
+        395,
+        698,
+        405,
+        718
+      ]
+    },
+    {
+      "text": "5",
+      "kind": "number",
+      "angle": 0,
+      "box": [
+        631,
+        700,
+        640,
+        719
+      ]
+    },
+    {
+      "text": "3",
+      "kind": "number",
+      "angle": 0,
+      "box": [
+        634,
+        505,
+        645,
+        521
+      ]
+    },
+    {
+      "text": "4",
+      "kind": "number",
+      "angle": 0,
+      "box": [
+        666,
+        495,
+        675,
+        512
+      ]
+    }
+  ]
+}
