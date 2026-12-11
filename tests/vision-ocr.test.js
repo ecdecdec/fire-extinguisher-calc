@@ -152,11 +152,122 @@ ocrTest('round-house-areas.png: что прочитано («22 qm» и друг
   assert.ok(ok >= 4);
 });
 
-test('название помещения: очистка слова и назначение', () => {
-  // растровый шрифт синтетики букв не рисует, поэтому проверяем только разбор названий
+test('название помещения: очистка слова, сокращения и назначение', () => {
   assert.equal(O._cleanName('Серверная 12'), 'Серверная');
   assert.equal(O._cleanName('15,6'), '');
+  assert.equal(O._cleanName('Л/кл'), 'Л/кл');
+  assert.equal(O._cleanName('С/У'), 'С/У');
+  assert.equal(O._cleanName('кв.м'), '');
   assert.equal(P.guessPurpose(O._cleanName('Коридор')), 'corridor');
+});
+
+test('guessPurpose: сокращения БТИ, официальные казахские термины и границы слов', () => {
+  const g = P.guessPurpose;
+  // сокращения БТИ
+  [
+    ['Кор.', 'corridor'], ['Кор. 2', 'corridor'], ['Л/кл', 'corridor'], ['Л кл', 'corridor'],
+    ['ЛК', 'corridor'], ['ЛК-1', 'corridor'], ['Тамб.', 'corridor'], ['Вест.', 'corridor'], ['Лестн.', 'corridor'],
+    ['Подс.', 'storeroom'], ['Подс. пом.', 'storeroom'], ['Клад.', 'storeroom'],
+    ['Скл.', 'store_solid'], ['Каб.', 'office'], ['Каб. 14', 'office'], ['Бух.', 'office'], ['Бухг.', 'office'],
+    ['Ауд.', 'classroom'], ['Вент.', 'vent'], ['Эл. щит.', 'electro'], ['ЭЩ', 'electro'],
+    ['Ж.К.', 'ward'], ['ЖК', 'ward']
+  ].forEach(([name, id]) => assert.equal(g(name), id, name));
+  // официальные казахские термины из js/library-kk.js (и их частые OCR-замены букв)
+  [
+    ['Дәліз', 'corridor'], ['ДӘЛІЗ', 'corridor'], ['Дэлиз', 'corridor'],
+    ['Қойма', 'storeroom'], ['Койма', 'storeroom'],
+    ['Мұрағат', 'archive'], ['Мурагат', 'archive']
+  ].forEach(([name, id]) => assert.equal(g(name), id, name));
+  // слова, которые НЕ должны срабатывать (границы слов и ложные совпадения)
+  [
+    'Короб', 'Корпус', 'Декор', 'Скорая',
+    'Полка', 'Раздевалка', 'Балка',
+    'Тамбов', 'Известный', 'Повестка', 'Шелест',
+    'Доклад', 'Оклад', 'Вклад', 'Накладная', 'Склейка', 'Склон',
+    'Кабель', 'Кабина', 'Декабрь', 'Бухта', 'Аудит', 'Аудио',
+    'Вентиль', 'Конвенция', 'Защита', 'Ножка', 'Книжка',
+    'Санузел', 'Самузел', 'Залог', 'Заливка', 'С/У', 'Кухня'
+  ].forEach((name) => assert.equal(g(name), null, 'не должно определяться: ' + name));
+  // составное название с «музей» по-прежнему распознаётся
+  assert.equal(g('Музей'), 'museum');
+  assert.equal(g('Киномузей'), 'museum');
+});
+
+// Небольшой растровый шрифт для синтетического теста повёрнутого текста (без внешних файлов).
+const MINI_FONT = {
+  'К': ['##...##', '##..##.', '##.##..', '####...', '###....', '####...', '##.##..', '##..##.', '##...##'],
+  'О': ['.#####.', '##...##', '##...##', '##...##', '##...##', '##...##', '##...##', '##...##', '.#####.'],
+  'Р': ['######.', '##...##', '##...##', '##...##', '######.', '##.....', '##.....', '##.....', '##.....'],
+  'И': ['##...##', '##...##', '##..###', '##.##.#', '####.##', '###..##', '##...##', '##...##', '##...##'],
+  'Д': ['..####.', '..#..#.', '..#..#.', '.#...#.', '.#...#.', '.#...#.', '#######', '#.....#', '#.....#'],
+  'С': ['.#####.', '##...##', '##.....', '##.....', '##.....', '##.....', '##.....', '##...##', '.#####.'],
+  'Л': ['..#####', '..##.##', '..##.##', '.##..##', '.##..##', '.##..##', '##...##', '##...##', '##...##'],
+  'А': ['...#...', '..###..', '.##.##.', '.#...#.', '##...##', '#######', '##...##', '##...##', '##...##']
+};
+
+function makeRotatedSample() {
+  const W = 380, H = 300;
+  const rgba = new Uint8ClampedArray(W * H * 4).fill(255);
+  function put(x, y) {
+    if (x < 0 || y < 0 || x >= W || y >= H) return;
+    const o = (y * W + x) * 4;
+    rgba[o] = rgba[o + 1] = rgba[o + 2] = 15;
+  }
+  function drawWord(word, ox, oy, scale, angle) {
+    const gw = 7, gh = 9, step = 9;
+    const rawW = word.length * step - 2, rawH = gh;
+    for (let i = 0; i < word.length; i++) {
+      const bmp = MINI_FONT[word[i]];
+      if (!bmp) continue;
+      for (let r = 0; r < gh; r++) {
+        for (let c = 0; c < gw; c++) {
+          if (bmp[r][c] !== '#') continue;
+          const u = i * step + c, v = r;
+          let dx, dy;
+          if (angle === 90) { // снизу вверх (90 против часовой)
+            dx = v; dy = rawW - 1 - u;
+          } else if (angle === 270) { // сверху вниз (90 по часовой)
+            dx = rawH - 1 - v; dy = u;
+          } else {
+            dx = u; dy = v;
+          }
+          for (let sy = 0; sy < scale; sy++) {
+            for (let sx = 0; sx < scale; sx++) put(ox + dx * scale + sx, oy + dy * scale + sy);
+          }
+        }
+      }
+    }
+  }
+  // 3 помещения: узкий вертикальный коридор (90), узкий вертикальный коридор (270) и обычный склад (0)
+  const rooms = [
+    { id: 1, poly: [[10, 10], [100, 10], [100, 290], [10, 290]] },
+    { id: 2, poly: [[115, 10], [205, 10], [205, 290], [115, 290]] },
+    { id: 3, poly: [[220, 60], [370, 60], [370, 220], [220, 220]] }
+  ];
+  drawWord('КОРИДОР', 46, 85, 2, 90);
+  drawWord('КОРИДОР', 150, 85, 2, 270);
+  drawWord('СКЛАД', 250, 130, 2, 0);
+  return { rgba: rgba, w: W, h: H, rooms: rooms };
+}
+
+test('findTextBoxes: вертикальные строки находятся отдельно от горизонтальных', () => {
+  const s = makeRotatedSample();
+  const boxes = O.findTextBoxes(s.rgba, s.w, s.h, s.rooms);
+  const b1 = boxes.filter((b) => b.roomId === 1);
+  const b2 = boxes.filter((b) => b.roomId === 2);
+  const b3 = boxes.filter((b) => b.roomId === 3);
+  assert.ok(b1.some((b) => b.vertical), 'в помещении 1 должна найтись вертикальная строка');
+  assert.ok(b2.some((b) => b.vertical), 'в помещении 2 должна найтись вертикальная строка');
+  assert.ok(b3.length >= 1 && b3.every((b) => !b.vertical), 'в помещении 3 должна быть только горизонтальная строка');
+});
+
+ocrTest('вертикальные надписи (90 и 270 градусов) читаются и дают назначение corridor', async (t) => {
+  const s = makeRotatedSample();
+  const labels = await O.readLabels(s.rgba, s.w, s.h, s.rooms, OPTS);
+  t.diagnostic(JSON.stringify(labels.map((l) => ({ id: l.roomId, name: l.name, purpose: l.purpose }))));
+  assert.equal(labels[0].purpose, 'corridor', 'помещение 1 (90 град.): ' + labels[0].name);
+  assert.equal(labels[1].purpose, 'corridor', 'помещение 2 (270 град.): ' + labels[1].name);
+  assert.equal(labels[2].purpose, 'store_solid', 'помещение 3 (0 град.): ' + labels[2].name);
 });
 
 test('закрытие рабочего потока', async () => {
