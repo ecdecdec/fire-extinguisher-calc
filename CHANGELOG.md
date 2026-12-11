@@ -4,6 +4,8 @@
 
 ## [Не выпущено]
 
+## [1.3.0] - 11.12.2026
+
 ### Добавлено
 - Сверка найденной площади с площадью этажа по техпаспорту при распознавании плана по отрезку: при расхождении больше 10 % выводится предупреждение, которое обновляется при снятии галочек.
 
@@ -75,7 +77,8 @@
 - Работа без сети: приложение устанавливается как PWA и сохраняет все файлы на устройстве.
 - Приложения: APK для Android 7 и новее (Capacitor), установщик и переносной EXE для Windows 10 и 11 (Electron).
 
-[Не выпущено]: https://github.com/ecdecdec/fire-extinguisher-calc/compare/v1.2.0...HEAD
+[Не выпущено]: https://github.com/ecdecdec/fire-extinguisher-calc/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/ecdecdec/fire-extinguisher-calc/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/ecdecdec/fire-extinguisher-calc/compare/v1.1.1...v1.2.0
 [1.1.1]: https://github.com/ecdecdec/fire-extinguisher-calc/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/ecdecdec/fire-extinguisher-calc/compare/v1.0.1...v1.1.0
