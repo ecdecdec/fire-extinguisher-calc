@@ -289,6 +289,79 @@ test('рисунок схемы для отчёта: все помещения �
   assert.ok(PL.svg(odd.audit.floors[0], 400, 230).svg.includes('&lt;b&gt;&amp;&quot;'));
 });
 
+test('подписи помещений в PDF-схеме не обрезаются и не перекрываются знаками', () => {
+  // Извлекаем текстовые подписи и рамки знаков из SVG, проверяя отсутствие обрезки и наложений.
+  function inspectSvg(pic) {
+    const labels = [...pic.svg.matchAll(/<text ([^>]*)>([^<]*)<\/text>/g)]
+      .filter(m => m[1].includes('fill="#222222"'))
+      .map(m => {
+        const a = m[1];
+        const x = parseFloat(a.match(/x="([^"]+)"/)[1]);
+        const y = parseFloat(a.match(/y="([^"]+)"/)[1]);
+        const fs = parseFloat(a.match(/font-size="([^"]+)"/)[1]);
+        const anchorM = a.match(/text-anchor="([^"]+)"/);
+        const anchor = anchorM ? anchorM[1] : 'start';
+        const text = m[2];
+        const w = text.length * fs * 0.45;
+        const x0 = anchor === 'middle' ? x - w / 2 : (anchor === 'end' ? x - w : x);
+        return { text: text, fs: fs, x0: x0, y0: y - fs * 0.85, x1: x0 + w, y1: y + fs * 0.15 };
+      });
+    const signs = [...pic.svg.matchAll(/<g transform="translate\(([^ ]+) ([^)]+)\) scale\(([^)]+)\)">/g)]
+      .map(m => {
+        const gx = parseFloat(m[1]), gy = parseFloat(m[2]), sc = parseFloat(m[3]);
+        const sz = sc * 100;
+        return { x0: gx, y0: gy, x1: gx + sz, y1: gy + sz };
+      });
+    return { labels, signs };
+  }
+  function overlap(a, b) { return a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1; }
+
+  // Примеры: «Кладовая» и «Серверная» не обрезаются, знаки не закрывают подписи
+  const b = check(P.EXAMPLES.business.build());
+  const scs = PL.schemes(b.input, b.result, b.audit);
+  [scs[0].fact, scs[0].want].forEach(sc => {
+    const pic = PL.svg(sc, 240, 230);
+    const { labels, signs } = inspectSvg(pic);
+    assert.ok(!pic.svg.includes('Кладо.'), 'нет обрезки Кладо.');
+    assert.ok(!pic.svg.includes('Серверн.'), 'нет обрезки Серверн.');
+    assert.ok(labels.some(l => l.text === 'Серверная'), 'Серверная целиком');
+    assert.ok(labels.some(l => l.text === 'Кладовая'), 'Кладовая целиком');
+    labels.forEach(l => signs.forEach(s => assert.ok(!overlap(l, s), 'знак не перекрывает «' + l.text + '»')));
+  });
+
+  // Производственная база: две строки для длинного названия и номера с легендой для тесных помещений
+  const fin = P.EXAMPLES.factory.build();
+  fin.floors.forEach((f, fi) => { f.rooms.forEach((r, ri) => { r.id = 'x' + fi + '_' + ri; }); f.plan = { open: true, ext: [] }; });
+  const fx = check(fin);
+  const fscs = PL.schemes(fx.input, fx.result, fx.audit);
+  const fpic = PL.svg(fscs[0].want, 400, 230);
+  const { labels, signs } = inspectSvg(fpic);
+  labels.forEach(l => {
+    assert.ok(!l.text.endsWith('.'), 'слово не обрезано: ' + l.text);
+    signs.forEach(s => assert.ok(!overlap(l, s), 'знак не перекрывает «' + l.text + '»'));
+  });
+  assert.ok(fpic.rooms.length > 0, 'тесные помещения вынесены номерами в пояснение');
+  assert.ok(fpic.rooms.some(rm => rm.name === 'Электрощитовая'), 'Электрощитовая в пояснении');
+
+  // Один знак в центре небольшого помещения: подпись и знак расходятся без наложения
+  const tight = check({
+    kind: 'public',
+    floors: [{
+      rooms: [
+        room('big', 'Большой зал', 600, { length: 30, width: 20 }),
+        room('srv', 'Серверная', 16, { length: 4, width: 4, sensitive: true })
+      ],
+      plan: { open: true, ext: [{ k: 'srv:0', u: 0.5, v: 0.5, t: 'ou' }] }
+    }]
+  });
+  const tpic = PL.svg(tight.audit.floors[0], 240, 230);
+  const ti = inspectSvg(tpic);
+  ti.labels.forEach(l => {
+    assert.ok(!l.text.endsWith('.'), 'нет обрезки: ' + l.text);
+    ti.signs.forEach(s => assert.ok(!overlap(l, s), 'знак не перекрывает «' + l.text + '»'));
+  });
+});
+
 test('схемы для отчёта: этажи с отметками или открытой схемой', () => {
   const b = check(P.EXAMPLES.business.build());
   const s = PL.schemes(b.input, b.result, b.audit);
