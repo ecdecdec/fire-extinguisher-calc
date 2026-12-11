@@ -122,7 +122,7 @@ node tools/vision-gallery.js                # страница bench/vision/out/
 | `js/platform.js`, `js/config.js` | Адаптер платформы (сайт, Android, Windows), адрес сайта и номер сборки |
 | `js/app.js`, `css/app.css`, `index.html` | Интерфейс приложения 1.x |
 | `sw.js`, `manifest.webmanifest`, `icons/` | Работа без сети и установка PWA |
-| `vendor/` | Локальные копии Vue 3, pdfmake и шрифтов IBM Plex и Tinos (SIL OFL 1.1) |
+| `vendor/` | Локальные копии Vue 3, pdfmake и шрифта Tinos (SIL OFL 1.1) |
 | `native/` | Обёртки для Android (Capacitor 8, `native/android`) и Windows (Electron, `native/desktop`) |
 | `tools/build.js` | Расчёт и запись номера сборки, подготовка чистой копии в `--dist` |
 | `tools/native.js` | Сборка APK и EXE в `%LOCALAPPDATA%\firecalc-build\work\native` |

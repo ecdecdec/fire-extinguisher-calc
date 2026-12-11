@@ -115,7 +115,6 @@
 |---|---|---|---|
 | Vue (`vendor/vue.global.prod.js`) | 3.4.38 | MIT | Отрисовка интерфейса |
 | pdfmake (`vendor/pdfmake.min.js`) | 0.2.10 | MIT | Формирование PDF-отчётов на устройстве |
-| Шрифты IBM Plex Sans, IBM Plex Mono (`vendor/fonts/ibm-plex-*.woff2`) | 2018 (IBM Corp.) | SIL OFL 1.1 | Шрифты интерфейса |
 | Шрифт Tinos (`vendor/fonts/Tinos-*.ttf`, `vendor/vfs_report.js`) | 2026 | SIL OFL 1.1 | Шрифт PDF-отчёта с поддержкой кириллицы и казахского алфавита |
 
 Векторные знаки пожарной безопасности и эвакуации (`js/signs.js`) выполнены по ГОСТ 12.4.026-2015 / ISO 7010 (общественное достояние).
