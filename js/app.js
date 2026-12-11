@@ -722,7 +722,7 @@
             <label class="check"><input type="checkbox" v-model="options.onlyPowderAndCO2"><span>Предлагать только порошковые (ОП) и углекислотные (ОУ)</span></label>
             <label class="check"><input type="checkbox" v-model="options.wheeled"><span>Добавлять передвижные огнетушители большим помещениям (табл. 2)</span></label>
             <label class="check"><input type="checkbox" data-test="opt-min-all" v-model="options.floorMinAll">
-              <span>Не менее двух огнетушителей на этаже в любом здании<small>Без отметки только в общественных зданиях, как в п. 5 Приложения 3</small></span></label>
+              <span>Не менее двух огнетушителей на этаже в любом здании<small>Сверх Приложения 3: п. 5 требует этого только в общественных зданиях</small></span></label>
           </div>
         </details>
         <details class="fold">
@@ -941,8 +941,24 @@
   const MAX_QR_LINK = 1000;  // знаков: длиннее — QR-код в отчёте получается слишком мелким для камеры
   const EMPTY_SCENE = { rects: [], ext: [], cover: { per: {}, bad: 0, total: 0, share: 0 }, box: PL.bbox([]), limits: '', marked: false, findings: [] };
 
+  // Параметры расчёта из сохранённого состояния. До 1.3.1 правило «не менее двух огнетушителей
+  // на этаже» было включено для любого здания, хотя п. 5 Приложения 3 относится только к общественным.
+  // Один раз оно выключается и у прежних пользователей (ui.optionsRev); включить можно в параметрах.
+  function loadOptions(stored) {
+    const options = Object.assign({}, E.DEFAULT_OPTIONS, stored && stored.options ? stored.options : {});
+    const ui = Object.assign({ steps: false, step: DEFAULT_STEP }, stored && stored.ui ? stored.ui : {});
+    let minAllOff = false;
+    if (!(ui.optionsRev >= 1)) {
+      minAllOff = !!(stored && stored.options && options.floorMinAll);
+      options.floorMinAll = false;
+      ui.optionsRev = 1;
+    }
+    return { options: options, ui: ui, minAllOff: minAllOff };
+  }
+
   function createVueApp(stored) {
     const firstObjects = stored && stored.objects && stored.objects.length ? stored.objects : [blankObject('')];
+    const loaded = loadOptions(stored);
 
     return Vue.createApp({
       template: TEMPLATE,
@@ -950,8 +966,8 @@
         return {
           objects: firstObjects,
           currentId: stored && stored.currentId ? stored.currentId : firstObjects[0].id,
-          options: Object.assign({}, E.DEFAULT_OPTIONS, stored && stored.options ? stored.options : {}),
-          ui: Object.assign({ steps: false, step: DEFAULT_STEP }, stored && stored.ui ? stored.ui : {}),
+          options: loaded.options,
+          ui: loaded.ui,
           planMode: 'op',
           planSize: {},   // размеры схем на экране, px: { id этажа: [ширина, высота] }
           drag: null,     // перетаскивание на схеме
@@ -2396,6 +2412,9 @@
       window.addEventListener('online', function () { self.offline = false; });
       window.addEventListener('offline', function () { self.offline = true; });
       if (pendingStoreError) this.storeError = pendingStoreError;
+      if (loaded.minAllOff) {
+        this.say('Правило «не менее двух огнетушителей на этаже» для производственных и складских зданий выключено: п. 5 Приложения 3 устанавливает его только для общественных. Включить можно в параметрах расчёта.', null, '', 10000);
+      }
       if (stored && stored.fallback && stored.fallbackNotice) {
         this.say(stored.fallbackNotice, null, '', 10000);
         this._pinnedText = stored.fallbackNotice;

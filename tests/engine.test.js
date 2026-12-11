@@ -101,7 +101,7 @@ test('п. 5: на этаже общественного здания не мен
   assert.equal(r.floors[0].portable.powder, 2);
   assert.ok(r.floors[0].units.some(u => u.kind === 'floorMin'));
   assert.equal(r.floors[0].units.find(u => u.kind === 'floorMin').byRules, true);
-  // производственное и складское здание: по умолчанию тоже не менее двух (параметр расчёта),
+  // производственное и складское здание: не менее двух только по параметру расчёта,
   // с пометкой, что Приложение 3 требует этого только в общественных
   ['industrial', 'warehouse'].forEach(kind => {
     const all = one(kind, room('Кабинет', 30), { floorMinAll: true });
@@ -110,9 +110,12 @@ test('п. 5: на этаже общественного здания не мен
     assert.equal(min.byRules, false);
     assert.equal(min.steps[0].ref, 'Параметр расчёта');
     assert.ok(all.assumptions.some(a => a.includes('применено и к производственным и складским зданиям')));
+    assert.ok(all.assumptions.some(a => a.includes('сверх требований Приложения 3')));
   });
-  assert.equal(E.DEFAULT_OPTIONS.floorMinAll, true);
-  assert.equal(E.calculate({ kind: 'industrial', floors: [{ rooms: [room('Кабинет', 30)] }] }).summary.portable, 2);
+  // по умолчанию строго по п. 5: в производственном и складском здании минимума на этаж нет
+  assert.equal(E.DEFAULT_OPTIONS.floorMinAll, false);
+  assert.equal(E.calculate({ kind: 'industrial', floors: [{ rooms: [room('Кабинет', 30)] }] }).summary.portable, 1);
+  assert.equal(E.calculate({ kind: 'warehouse', floors: [{ rooms: [room('Кабинет', 30)] }] }).summary.portable, 1);
   // с выключенным параметром — строго по п. 5: только общественные здания
   const ind = one('industrial', room('Кабинет', 30));
   assert.equal(ind.floors[0].portable.powder, 1);
@@ -121,7 +124,7 @@ test('п. 5: на этаже общественного здания не мен
   assert.ok(!r.assumptions.some(a => a.includes('применено и к производственным')));
   // производственное здание: этаж без помещений по табл. 1 (только объекты табл. 5 или
   // помещения Д менее 100 м²) расширенным правилом не дополняется — действуют табл. 5 и п. 6
-  const ind1 = rooms => E.calculate({ kind: 'industrial', floors: [{ rooms: rooms }] }).summary.portable;
+  const ind1 = rooms => E.calculate({ kind: 'industrial', floors: [{ rooms: rooms }] }, { floorMinAll: true }).summary.portable;
   const vent = { name: 'Венткамера', area: 60, category: 'CD', classes: ['A'] };
   assert.equal(ind1([{ name: 'Гараж', t5: 'garage_box', count: 1 }]), 1);
   assert.equal(ind1([{ name: 'Киоск', t5: 'kiosk', area: 20 }]), 1);
@@ -343,8 +346,8 @@ test('каждое назначение из справочника даёт р�
     const r = E.calculate({ kind: 'industrial', floors: [{ rooms: [rm] }] }, { floorMinAll: false });
     assert.ok(r.floors[0].units.length === 1, p.id);
     assert.ok(r.summary.portable >= 1, p.id);
-    // с настройками по умолчанию на этаже всегда не менее двух, кроме объектов по табл. 5
-    const d = E.calculate({ kind: 'industrial', floors: [{ rooms: [rm] }] });
+    // с параметром «не менее двух в любом здании» на этаже не менее двух, кроме объектов по табл. 5
+    const d = E.calculate({ kind: 'industrial', floors: [{ rooms: [rm] }] }, { floorMinAll: true });
     assert.ok(d.summary.portable >= (p.t5 ? 1 : 2), p.id);
   });
 });
