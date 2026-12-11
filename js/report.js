@@ -368,7 +368,7 @@
 
   // meta: generatedAt — дата формирования; audit — проверка объекта (plan.js: audit);
   // schemes — схемы этажей (plan.js: schemes); link — ссылка на этот расчёт для QR-кода;
-  // lang — язык отчёта ('ru' или 'kk').
+  // lang: язык отчёта ('ru' или 'kk').
   function buildDoc(result, meta) {
     meta = meta || {};
     const lang = meta.lang || (result && result.options && result.options.lang) || 'ru';

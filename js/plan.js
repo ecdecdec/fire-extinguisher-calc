@@ -864,8 +864,8 @@
   // нормы — серым. Цветные только знаки, как требует ГОСТ 12.4.026-2015: огнетушитель —
   // красный знак F04 с буквой типа (П — порошковый, У — углекислотный), пожарный кран,
   // кнопка, телефон, щит — красные знаки, эвакуационный выход — зелёный.
-  // sc — сцена этажа (scene); width, maxHeight — в пунктах.
-  // Возвращает { svg, width, height, rooms } (rooms — помещения, подписанные номером).
+  // sc: сцена этажа (scene); width, maxHeight: в пунктах.
+  // Возвращает { svg, width, height, rooms } (rooms: помещения, подписанные номером).
   function svg(sc, width, maxHeight) {
     const FONT = 'Tinos';
     const FS_STEPS = [6.5, 6.0, 5.5, 5.0, 4.5];
@@ -1040,7 +1040,7 @@
       let placed = tryFullName(r, rx, ry, rw, rh, boxes);
       let usedNumber = false;
 
-      // Если полное название помещается в помещение, но мешает единственный знак этого помещения — сдвигаем знак.
+      // Если полное название помещается в помещение, но мешает единственный знак этого помещения, сдвигаем знак.
       const ownMarks = marks.filter(function (m) { return m.e.k === r.key; });
       if (!placed && ownMarks.length === 1) {
         const freeBoxes = signBoxes(ownMarks[0]);

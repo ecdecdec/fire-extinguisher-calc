@@ -411,7 +411,7 @@ test('казахский отчёт для каждого примера: офи
     signLabelsKk.forEach(s => assert.ok(text.includes(s), key + ': подпись «' + s + '»'));
     headerLabelsKk.forEach(s => assert.ok(text.includes(s), key + ': шапка «' + s + '»'));
     forbiddenRu.forEach(w => assert.ok(!text.includes(w), key + ': не должно быть «' + w + '»'));
-    // Без учёта русских названий ГОСТ/СТ РК в кавычках — запрещённых слов нет и без учёта регистра
+    // Без учёта русских названий ГОСТ/СТ РК в кавычках запрещённых слов нет и без учёта регистра
     let stripped = text;
     stdTitlesRu.forEach(t => { stripped = stripped.split(t).join(''); });
     forbiddenRu.forEach(w => assert.ok(!stripped.toLowerCase().includes(w.toLowerCase()), key + ' (ci): «' + w + '»'));
