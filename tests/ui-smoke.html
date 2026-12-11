@@ -151,7 +151,7 @@
       // --- количество одинаковых помещений ---
       await setValue(room(0, 2).querySelector('.f-count input'), '3');
       eq('три одинаковых цеха по 100 м²', need(floors()[0]), '5 × ОП-5');
-      eq('счётчик помещений и площади этажа', text(floors()[0].querySelector('.floor__meta')), '5 пом., 850 м²');
+      eq('счётчик помещений и площади этажа', text(floors()[0].querySelector('.floor__meta')), '5 помещений, 850 м²');
 
       // --- категория и классы пожара ---
       ok('категория и классы свёрнуты в подпись', !room(0, 2).querySelector('.room__more') && text(room(0, 2).querySelector('.norm__btn')) === 'A, E');
@@ -944,7 +944,7 @@
       await click(room(0, 0).querySelector('.room__summary'));
       ok('нажатие раскрывает строку для правки', shown(room(0, 0).querySelector('.room__main')) && !shown(room(0, 1).querySelector('.room__main')));
       await click(q('[data-test=tab-result]'));
-      ok('вкладка «Результат» показывает расчёт', shown(res()) && !shown(inp()) && totals().length === 2);
+      ok('вкладка «Итог» показывает расчёт', shown(res()) && !shown(inp()) && totals().length === 2);
       // нижняя полоса закреплена (position: fixed), поэтому видимость проверяется по стилю
       const barShown = doc().defaultView.getComputedStyle(q('.bar')).display !== 'none';
       ok('итог и кнопка PDF в нижней полосе', barShown && bar() === '6 × ОП-5, 1 × ОУ-3' && text(q('.bar .btn')) === 'Сохранить PDF');

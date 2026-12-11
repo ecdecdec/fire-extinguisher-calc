@@ -366,7 +366,7 @@
   </div>
   <nav class="tabs" aria-label="Разделы">
     <button type="button" :class="['tab', { 'tab--on': tab === 'input' }]" data-test="tab-input" @click="go('input')">Помещения<span class="tab__n" v-if="result.summary.rooms">{{ result.summary.rooms }}</span></button>
-    <button type="button" :class="['tab', { 'tab--on': tab === 'result' }]" data-test="tab-result" @click="go('result')">Результат<span class="tab__n" v-if="extTotal">{{ extTotal }}</span></button>
+    <button type="button" :class="['tab', { 'tab--on': tab === 'result' }]" data-test="tab-result" @click="go('result')">Итог<span class="tab__n" v-if="extTotal">{{ extTotal }}&nbsp;шт.</span></button>
   </nav>
 </header>
 
@@ -396,11 +396,13 @@
     <div class="floor" v-for="(floor, fi) in floors" :key="floor.id">
       <div class="floor__head">
         <input type="text" class="floor__name" v-model.trim="floor.name" aria-label="Название этажа">
-        <span class="floor__meta">{{ floorRooms(floor) }} пом., {{ fmt(floorArea(floor)) }} м²</span>
+        <span class="floor__meta">{{ floorRooms(floor) }} {{ plural(floorRooms(floor), 'помещение', 'помещения', 'помещений') }}, {{ fmt(floorArea(floor)) }}&nbsp;м²</span>
         <span class="spacer"></span>
-        <span class="floor__need"><b>{{ floorNeed(floor.id) }}</b></span>
-        <button type="button" class="btn btn--sm btn--quiet" data-test="dup-floor" @click="duplicateFloor(fi)">Дублировать</button>
-        <button type="button" class="btn btn--sm btn--quiet" data-test="del-floor" :disabled="floors.length === 1" @click="removeFloor(fi)">Удалить</button>
+        <span class="floor__need" v-if="floorNeed(floor.id)"><b>{{ floorNeed(floor.id) }}</b></span>
+        <span class="floor__actions">
+          <button type="button" class="btn btn--sm btn--quiet" data-test="dup-floor" @click="duplicateFloor(fi)">Дублировать</button>
+          <button type="button" class="btn btn--sm btn--quiet" data-test="del-floor" :disabled="floors.length === 1" @click="removeFloor(fi)">Удалить</button>
+        </span>
       </div>
 
       <div class="rooms">
@@ -569,8 +571,8 @@
     </div>
   </section>
 
-  <!-- РЕЗУЛЬТАТ -->
-  <section class="pane pane--result" aria-label="Результат">
+  <!-- ИТОГ -->
+  <section class="pane pane--result" aria-label="Итог">
     <div class="res-head">
       <h2>Требуется по нормам</h2>
       <button type="button" class="btn btn--primary" data-test="pdf" :disabled="!result.totals.length" @click="openPdf">Сохранить PDF</button>
@@ -1279,7 +1281,7 @@
       objectMeta: function (o) {
         let rooms = 0;
         o.floors.forEach(function (f) { f.rooms.forEach(function (r) { if (toNum(r.area) || r.t5) rooms += Math.max(1, Math.round(toNum(r.count)) || 1); }); });
-        return rooms + ' пом., ' + R.formatDate(o.building.date);
+        return rooms + ' ' + E.plural(rooms, 'помещение', 'помещения', 'помещений') + ', ' + R.formatDate(o.building.date);
       },
       newObject: function () {
         this.menuOpen = false;
@@ -1488,7 +1490,7 @@
       },
       floorNeed: function (id) {
         const f = this.resultFloor(id);
-        if (!f || !f.units.length) return '–';
+        if (!f || !f.units.length) return '';
         const sum = {}, order = [];
         f.units.forEach(function (u) {
           u.lines.forEach(function (l) {
