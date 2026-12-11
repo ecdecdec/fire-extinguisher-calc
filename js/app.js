@@ -171,6 +171,7 @@
   // Чтение надписей на плане (tesseract.js и js/vision-ocr.js) подгружается при первом обращении.
   const OCR_LANGS = 'rus+kaz';
   const OCR_TIMEOUT_MS = 60000;
+  const NO_LABEL_SCALE = 'Масштаб по надписям не найден. Отметьте отрезок известной длины или впишите площадь этажа.';
   let ocrReady = null;
   let ocrQueue = Promise.resolve();
   function ocrSupported() {
@@ -200,6 +201,42 @@
         poly: (r.poly || []).map(function (p) { return [p[0], p[1]]; })
       };
     });
+  }
+  // Переносит уже прочитанные в первом проходе надписи на помещения второго прохода,
+  // если контур совпадает один к одному; новые или разбившиеся помещения попадут в missing.
+  function remapLabels(rooms1, labels1, rooms2) {
+    const labById = {};
+    (labels1 || []).forEach(function (l) { if (l) labById[l.roomId] = l; });
+    const candidates = {};
+    const hitCount1 = {};
+    rooms2.forEach(function (r2) {
+      let match = null;
+      for (let i = 0; i < rooms1.length; i++) {
+        const r1 = rooms1[i];
+        if (!r1.poly || !r2.poly) continue;
+        if (PL.inPoly(r1.poly, r2.lx, r2.ly) && PL.inPoly(r2.poly, r1.lx, r1.ly)) {
+          const p1 = r1.px || 0, p2 = r2.px || 0;
+          if (p1 > 0 && p2 > 0 && Math.min(p1, p2) / Math.max(p1, p2) >= 0.7) {
+            match = r1;
+            break;
+          }
+        }
+      }
+      if (match) {
+        candidates[r2.id] = match.id;
+        hitCount1[match.id] = (hitCount1[match.id] || 0) + 1;
+      }
+    });
+    const matched = [], missing = [];
+    rooms2.forEach(function (r2) {
+      const id1 = candidates[r2.id];
+      if (id1 && hitCount1[id1] === 1 && labById[id1]) {
+        matched.push(Object.assign({}, labById[id1], { roomId: r2.id }));
+      } else {
+        missing.push(r2);
+      }
+    });
+    return { matched: matched, missing: missing };
   }
   function cancelOcrJob(jobId) {
     if (jobId && visionWorker) {
@@ -1000,12 +1037,15 @@
       bpOcrText: function () {
         const bp = this.bp;
         if (!bp || !bp.rooms) return '';
+        if (bp.ocrText) return bp.ocrText;
         if (bp.ocrBusy) return 'Чтение надписей…';
-        return bp.ocrText || '';
+        return '';
       },
       bpReady: function () {
         const bp = this.bp;
-        return !!bp && !!bp.img && ((bp.pts.length === 2 && toNum(bp.lenM) > 0) || toNum(bp.areaM2) > 0);
+        if (!bp || !bp.img) return false;
+        const len = toNum(bp.lenM), area = toNum(bp.areaM2), n = bp.pts.length;
+        return (n === 2 && len > 0) || area > 0 || (n === 0 && !(len > 0));
       },
       // Что сделать дальше, чтобы задать масштаб: длину можно вписать до того, как отмечены точки.
       bpScaleHint: function () {
@@ -1014,7 +1054,7 @@
         if (len > 0 && n < 2) return 'Нажмите на плане на начало и конец отрезка длиной ' + E.fmt(len) + ' м: на стену или линейку, длина которой известна.';
         if (n === 2 && len > 0) return 'Если известна площадь этажа по техпаспорту, впишите и её: найденная площадь будет сверена с ней.';
         if (n === 2 && !(len > 0) && !(toNum(bp.areaM2) > 0)) return 'Впишите длину отмеченного отрезка в метрах.';
-        return 'Нажмите на плане на начало и конец стены или линейки, длина которой известна, и впишите её длину в метрах. Или впишите общую площадь этажа.';
+        return 'Нажмите на плане на начало и конец стены или линейки, длина которой известна, и впишите её длину в метрах. Или впишите общую площадь этажа. Если на плане подписаны площади помещений, масштаб найдётся по ним.';
       },
       // Сверка найденной площади с площадью этажа по техпаспорту (когда масштаб задан отрезком).
       bpAreaCheck: function () {
@@ -1849,27 +1889,58 @@
         bp.ocrText = '';
         bp.ocrScaleWarn = '';
         const runId = bp.ocrRun;
+        const staleRun = function () { return !self.bp || self.bp !== bp || bp.ocrRun !== runId; };
         const areaM2 = toNum(bp.areaM2);
         const byLength = bp.pts.length === 2 && toNum(bp.lenM) > 0 ? V.scaleFromLength(bp.pts[0], bp.pts[1], toNum(bp.lenM)) : 0;
-        const scaled = byLength
-          ? Promise.resolve(byLength)
-          : runVision(px, bp.w, bp.h, { areaM2: areaM2 }).then(function (out) { return V.scaleFromArea(out.rooms, areaM2); });
-        scaled.then(function (scale) {
+        let scaled;
+        if (byLength) {
+          scaled = Promise.resolve({ scale: byLength, mode: 'length' });
+        } else if (areaM2 > 0) {
+          scaled = runVision(px, bp.w, bp.h, { areaM2: areaM2 }).then(function (out) {
+            return { scale: V.scaleFromArea(out.rooms, areaM2), mode: 'area' };
+          });
+        } else {
+          // Масштаб не задан: ищем помещения без масштаба и пробуем определить его по подписанным площадям.
+          scaled = runVision(px, bp.w, bp.h, {}).then(function (out1) {
+            if (staleRun()) return null;
+            if (!out1.rooms.length) throw new Error('Помещения не найдены. Проверьте, что план целиком в кадре и стены видны');
+            return readPlanLabels(px, bp.w, bp.h, out1.rooms, staleRun, function (jobId) {
+              if (!staleRun()) bp.ocrJobId = jobId; else cancelOcrJob(jobId);
+            }).catch(function () {
+              throw new Error(NO_LABEL_SCALE);
+            }).then(function (ocrRes) {
+              if (staleRun()) return null;
+              bp.ocrJobId = 0;
+              const sc = ocrRes && ocrRes.scale;
+              if (!sc || !(sc.scale > 0) || sc.inliers < 3 || sc.inliers * 2 < sc.total) {
+                throw new Error(NO_LABEL_SCALE);
+              }
+              return { scale: sc.scale, mode: 'labels', labelScale: sc, rooms1: out1.rooms, labels1: ocrRes.labels };
+            });
+          });
+        }
+        scaled.then(function (info) {
+          if (!info || staleRun()) return null;
+          const scale = info.scale;
           if (!(scale > 0)) throw new Error('Помещения не найдены. Проверьте, что план целиком в кадре и стены видны');
           return runVision(px, bp.w, bp.h, { scale: scale }).then(function (out) {
             // по площади: второй проход с масштабом находит помещения чуть иначе, чем первый,
             // поэтому масштаб уточняется, чтобы сумма площадей совпала с введённой
-            return { scale: byLength ? scale : (V.scaleFromArea(out.rooms, areaM2) || scale), out: out };
+            const finalScale = info.mode === 'area' ? (V.scaleFromArea(out.rooms, areaM2) || scale) : scale;
+            return {
+              scale: finalScale, mode: info.mode, out: out,
+              labelScale: info.labelScale, rooms1: info.rooms1, labels1: info.labels1
+            };
           });
         }).then(function (res) {
-          if (!self.bp || self.bp !== bp || bp.ocrRun !== runId) return;
+          if (!res || staleRun()) return;
           bp.busy = false;
           bp.scale = res.scale;
           // масштаб по площади этажа: при снятии галочки площади пересчитываются (bpToggle);
           // если масштаб задан отрезком, введённая площадь этажа используется для сверки
-          bp.areaFit = byLength ? 0 : areaM2;
-          bp.areaCheck = byLength ? areaM2 : 0;
-          bp.scaleMode = byLength ? 'length' : 'area';
+          bp.areaFit = res.mode === 'area' ? areaM2 : 0;
+          bp.areaCheck = res.mode === 'length' ? areaM2 : 0;
+          bp.scaleMode = res.mode;
           bp.ms = res.out.ms;
           if (!res.out.rooms.length) {
             bp.error = res.scale < 3
@@ -1886,27 +1957,36 @@
               purposeFrom: '', areaFrom: '', areaLabel: 0
             });
           });
-          self.startBpOcr(bp, px, runId);
+          if (res.mode === 'labels') {
+            const sc = res.labelScale;
+            bp.ocrText = 'Масштаб по площадям на плане: совпали ' + sc.inliers + ' из ' + sc.total + ' ' + E.plural(sc.total, 'помещения', 'помещений', 'помещений') + '.';
+            const mapped = remapLabels(res.rooms1, res.labels1, bp.rooms);
+            self.applyBpLabels(bp, mapped.matched, sc, true);
+            if (mapped.missing.length) self.startBpOcr(bp, px, runId, mapped.missing, true);
+          } else {
+            self.startBpOcr(bp, px, runId);
+          }
         }).catch(function (e) {
-          if (!self.bp || self.bp !== bp || bp.ocrRun !== runId) return;
+          if (staleRun()) return;
           bp.busy = false;
+          bp.ocrJobId = 0;
           bp.error = e && e.message ? e.message : String(e);
         });
       },
       // Фоновое чтение надписей на плане после поиска помещений; список доступен сразу.
-      startBpOcr: function (bp, px, runId) {
-        const self = this, rooms = bp.rooms;
-        if (!rooms || !rooms.length || !ocrSupported()) return;
-        const stale = function () { return !self.bp || self.bp !== bp || bp.rooms !== rooms || bp.ocrRun !== runId; };
+      startBpOcr: function (bp, px, runId, targetRooms, keepOcrText) {
+        const self = this, allRooms = bp.rooms, list = targetRooms || allRooms;
+        if (!allRooms || !list || !list.length || !ocrSupported()) return;
+        const stale = function () { return !self.bp || self.bp !== bp || bp.rooms !== allRooms || bp.ocrRun !== runId; };
         bp.ocrBusy = true;
-        readPlanLabels(px, bp.w, bp.h, rooms, stale, function (jobId) {
+        readPlanLabels(px, bp.w, bp.h, list, stale, function (jobId) {
           if (!stale()) bp.ocrJobId = jobId; else cancelOcrJob(jobId);
         }).then(function (res) {
           if (stale()) return;
           bp.ocrBusy = false;
           bp.ocrJobId = 0;
           if (!res) return;
-          self.applyBpLabels(bp, res.labels, res.scale);
+          self.applyBpLabels(bp, res.labels, res.scale, !!keepOcrText);
         }, function () {
           if (!stale()) { bp.ocrBusy = false; bp.ocrJobId = 0; }
         });
