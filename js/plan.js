@@ -24,10 +24,12 @@
  *     огнетушителей и в проверку расстояния не входят.
  */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./norms.js'), require('./engine.js'), require('./signs.js'));
-  else root.FirePlan = factory(root.FireNorms, root.FireEngine, root.FireSigns);
-}(typeof self !== 'undefined' ? self : this, function (N, E, S) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./norms.js'), require('./engine.js'), require('./signs.js'), require('./texts-kk.js'));
+  else root.FirePlan = factory(root.FireNorms, root.FireEngine, root.FireSigns, root.FireTextsKk);
+}(typeof self !== 'undefined' ? self : this, function (N, E, S, KK) {
   'use strict';
+
+  function isKk(lang) { return lang === 'kk' && !!KK; }
 
   const MAX_RECTS = 150;   // больше помещений на одном этаже на схеме не рисуется
   const MAX_CELLS = 3000;  // на столько клеток делится этаж при проверке расстояния
@@ -68,7 +70,8 @@
 
   // Каждая копия помещения (строка с количеством) — отдельный прямоугольник.
   // Помещение с загруженного плана — его настоящий контур на своём месте.
-  function instances(floor, building, floorIndex) {
+  function instances(floor, building, floorIndex, lang) {
+    const kk = isKk(lang);
     const list = [];
     let skipped = 0, nextNo = 1;
     const bp = blueprintOf(floor), shapes = {};
@@ -79,7 +82,7 @@
       const t5 = N.TABLE5[r.t5] ? r.t5 : '';
       const category = t5 ? 'PUB' : (N.CATEGORIES[r.category] ? r.category : 'PUB');
       const id = r.id || ('r' + (floorIndex || 0) + '_' + ri);
-      const name = (r.name || '').trim() || (r.fallbackName || '').trim() || ('Помещение ' + (ri + 1));
+      const name = (r.name || '').trim() || (r.fallbackName || '').trim() || (kk ? KK.engine.defaultRoom(ri + 1) : ('Помещение ' + (ri + 1)));
       const copies = E.countOf(r);
       const shape = bp && r.bp !== undefined && r.bp !== null ? shapes[r.bp] : null;
       for (let i = 0; i < copies; i++) {
@@ -684,13 +687,16 @@
 
   // Проверка объекта: по каждому этажу — схема с отмеченными огнетушителями и
   // нарушения. level: 'bad' — нарушение, 'warn' — проверить на месте.
-  function audit(input, result) {
+  function audit(input, result, options) {
+    const lang = (options && options.lang) || (result && result.options && result.options.lang) || 'ru';
+    const kk = isKk(lang);
+    const capRe = kk ? /^[А-ЯЁӘҒҚҢӨҰҮҺІ][а-яёәғқңөұүһі]/ : /^[А-ЯЁ][а-яё]/;
     const out = { floors: [], findings: [], checked: 0, total: 0, status: 'none' };
     const building = result.building;
     ((input && input.floors) || []).forEach(function (floor, fi) {
       const fr = result.floors[fi];
       if (!fr) return;
-      const inst = instances(floor, building, fi);
+      const inst = instances(floor, building, fi, lang);
       const rects = layout(inst.list, floor.plan && floor.plan.pos);
       const fa = scene(rects, floor.plan && floor.plan.ext);
       fa.id = fr.id;
@@ -705,7 +711,7 @@
       // text — то и другое одной фразой; action — что сделать; room — помещение, если нарушение в нём.
       function add(level, what, ref, extra) {
         const place = (extra && extra.place) || '';
-        const text = place ? place + ': ' + (/^[А-ЯЁ][а-яё]/.test(what) ? what.charAt(0).toLowerCase() + what.slice(1) : what) : what;
+        const text = place ? place + ': ' + (capRe.test(what) ? what.charAt(0).toLowerCase() + what.slice(1) : what) : what;
         const f = Object.assign({ level: level, floorId: fr.id, floor: fr.name, text: text, what: what, place: place, ref: ref, kind: '', action: '', room: '' }, extra || {});
         fa.findings.push(f);
         out.findings.push(f);
@@ -715,7 +721,7 @@
         const set = {};
         fr.units.forEach(function (u) { u.lines.forEach(function (l) { if (l.kind === 'portable' && l.agent === agent) set[l.code] = true; }); });
         const list = Object.keys(set);
-        return list.length ? ' (' + list.join(' или ') + ')' : '';
+        return list.length ? ' (' + list.join(kk ? KK.plan.codesOr : ' или ') + ')' : '';
       }
       if (fr.units.length) out.total += 1;
 
@@ -725,15 +731,29 @@
         const c = fr.check;
         // минимум на этаж: в общественном здании — п. 5; в остальных он применён по параметру расчёта
         const min = fr.units.filter(function (u) { return u.kind === 'floorMin'; })[0];
-        const ref = !min ? 'Прил. 3, п. 3' : (min.byRules ? 'Прил. 3, п. 3 и п. 5' : 'Прил. 3, п. 3; минимум на этаж: параметр расчёта');
+        const ref = kk
+          ? (!min ? KK.REFS.app3p3 : (min.byRules ? KK.REFS.app3p3p5 : KK.REFS.app3p3opt))
+          : (!min ? 'Прил. 3, п. 3' : (min.byRules ? 'Прил. 3, п. 3 и п. 5' : 'Прил. 3, п. 3; минимум на этаж: параметр расчёта'));
         if (c.deficitOP > 0) {
-          add('bad', 'Недостаточно порошковых огнетушителей (ОП): установлено ' + c.installedOP + ' из ' + c.requiredOP + ' ' + E.plural(c.requiredOP, 'требуемого', 'требуемых', 'требуемых') + '.', ref, {
-            kind: 'deficit', action: 'Установить ещё ' + c.deficitOP + ' ' + E.plural(c.deficitOP, 'порошковый огнетушитель', 'порошковых огнетушителя', 'порошковых огнетушителей') + codesOf('powder')
+          add('bad', kk
+            ? KK.plan.deficitOPWhat(c.installedOP, c.requiredOP)
+            : ('Недостаточно порошковых огнетушителей (ОП): установлено ' + c.installedOP + ' из ' + c.requiredOP + ' ' + E.plural(c.requiredOP, 'требуемого', 'требуемых', 'требуемых') + '.'),
+          ref, {
+            kind: 'deficit',
+            action: kk
+              ? KK.plan.deficitOPAction(c.deficitOP, codesOf('powder'))
+              : ('Установить ещё ' + c.deficitOP + ' ' + E.plural(c.deficitOP, 'порошковый огнетушитель', 'порошковых огнетушителя', 'порошковых огнетушителей') + codesOf('powder'))
           });
         }
         if (c.deficitOU > 0) {
-          add('bad', 'Недостаточно углекислотных огнетушителей (ОУ): установлено ' + c.installedOU + ' из ' + c.requiredOU + ' ' + E.plural(c.requiredOU, 'требуемого', 'требуемых', 'требуемых') + '.', ref, {
-            kind: 'deficit', action: 'Установить ещё ' + c.deficitOU + ' ' + E.plural(c.deficitOU, 'углекислотный огнетушитель', 'углекислотных огнетушителя', 'углекислотных огнетушителей') + codesOf('co2')
+          add('bad', kk
+            ? KK.plan.deficitOUWhat(c.installedOU, c.requiredOU)
+            : ('Недостаточно углекислотных огнетушителей (ОУ): установлено ' + c.installedOU + ' из ' + c.requiredOU + ' ' + E.plural(c.requiredOU, 'требуемого', 'требуемых', 'требуемых') + '.'),
+          ref, {
+            kind: 'deficit',
+            action: kk
+              ? KK.plan.deficitOUAction(c.deficitOU, codesOf('co2'))
+              : ('Установить ещё ' + c.deficitOU + ' ' + E.plural(c.deficitOU, 'углекислотный огнетушитель', 'углекислотных огнетушителя', 'углекислотных огнетушителей') + codesOf('co2'))
           });
         }
       }
@@ -746,8 +766,13 @@
         // если по табл. 1 для этого помещения порошковый нужен (углекислотный не закрывает класс пожара) — не нарушение
         if (unit && unit.lines.some(function (l) { return l.agent === 'powder'; })) return;
         seen[e.rect.roomId] = true;
-        add('bad', 'Установлен порошковый огнетушитель в помещении с электронным оборудованием.', 'Прил. 3, п. 9; СТ РК 1487-2006',
-          { kind: 'powder', room: e.rect.name, place: '«' + e.rect.name + '»', action: 'Заменить порошковый огнетушитель углекислотным (ОУ)' });
+        add('bad',
+          kk ? KK.plan.powderSensitiveWhat : 'Установлен порошковый огнетушитель в помещении с электронным оборудованием.',
+          kk ? KK.REFS.app3p9st : 'Прил. 3, п. 9; СТ РК 1487-2006',
+          {
+            kind: 'powder', room: e.rect.name, place: '«' + e.rect.name + '»',
+            action: kk ? KK.plan.powderSensitiveAction : 'Заменить порошковый огнетушитель углекислотным (ОУ)'
+          });
       });
 
       // расстояние до огнетушителя — только если на схеме что-то отмечено
@@ -763,14 +788,20 @@
         order.forEach(function (id) {
           const g = byRoom[id];
           const pct = Math.max(1, Math.round(100 * g.bad / g.area));
+          const farText = fmt(Math.ceil(g.far * 10) / 10);
           add(g.approx ? 'warn' : 'bad',
-            'Расстояние до ближайшего огнетушителя достигает ' + fmt(Math.ceil(g.far * 10) / 10) + ' м при норме не более ' + g.limit + ' м, вне нормы ' + pct + ' % площади.' +
-            (g.approx ? ' Размеры помещения не заданы, оценка приблизительная.' : ''),
-            'Прил. 3, п. 4', {
-              kind: 'distance', room: g.name, place: '«' + g.name + '»' + (g.copies > 1 ? ' (' + g.n + ' из ' + g.copies + ')' : ''),
-              action: g.approx
-                ? 'Проверить на месте расстояние до огнетушителя (не более ' + g.limit + ' м)'
-                : 'Установить дополнительный огнетушитель или переместить имеющийся, чтобы расстояние не превышало ' + g.limit + ' м'
+            kk
+              ? KK.plan.distanceWhat(farText, g.limit, pct, g.approx)
+              : ('Расстояние до ближайшего огнетушителя достигает ' + farText + ' м при норме не более ' + g.limit + ' м, вне нормы ' + pct + ' % площади.' +
+                (g.approx ? ' Размеры помещения не заданы, оценка приблизительная.' : '')),
+            kk ? KK.REFS.app3p4 : 'Прил. 3, п. 4', {
+              kind: 'distance', room: g.name,
+              place: kk ? KK.plan.distancePlace(g.name, g.n, g.copies) : ('«' + g.name + '»' + (g.copies > 1 ? ' (' + g.n + ' из ' + g.copies + ')' : '')),
+              action: kk
+                ? KK.plan.distanceAction(g.limit, g.approx)
+                : (g.approx
+                  ? 'Проверить на месте расстояние до огнетушителя (не более ' + g.limit + ' м)'
+                  : 'Установить дополнительный огнетушитель или переместить имеющийся, чтобы расстояние не превышало ' + g.limit + ' м')
             });
         });
       }
@@ -832,10 +863,16 @@
 
   // Условные обозначения для PDF: знаки слева, расшифровка справа, шрифт отчёта.
   // kinds — виды знаков (kindsOf); extra — строки без знака (круг, заливка). width — в пунктах.
-  function legendSvg(kinds, extra, width) {
+  function legendSvg(kinds, extra, width, lang) {
+    const kk = isKk(lang);
     const FONT = 'Tinos', fs = 8.5, rowH = 15, colW = width / 2;
-    const rows = kinds.map(function (t) { return { t: t, text: S.item(t).name + (S.item(t).badge ? ' (буква ' + S.item(t).badge + ')' : '') + ', знак ' + S.item(t).sign }; })
-      .concat((extra || []).map(function (x) { return { draw: x.draw, text: x.text }; }));
+    const rows = kinds.map(function (t) {
+      const it = S.item(t);
+      const text = kk
+        ? KK.plan.legendItem(t, it.sign, it.badge)
+        : (it.name + (it.badge ? ' (буква ' + it.badge + ')' : '') + ', знак ' + it.sign);
+      return { t: t, text: text };
+    }).concat((extra || []).map(function (x) { return { draw: x.draw, text: x.text }; }));
     const per = Math.ceil(rows.length / 2), H = per * rowH + 2;
     const p = ['<svg xmlns="http://www.w3.org/2000/svg" width="' + round(width, 2) + '" height="' + H + '" viewBox="0 0 ' + round(width, 2) + ' ' + H + '">'];
     rows.forEach(function (r, i) {
