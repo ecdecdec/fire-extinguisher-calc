@@ -85,7 +85,11 @@
   // Для собственных данных приложения неизвестные поля сохраняются на каждом уровне,
   // а для импорта из файлов и ссылок (opts.newId) действует строгий список полей.
 
-  const KNOWN_OBJECT_KEYS = { id: 1, example: 1, building: 1, floors: 1 };
+  const KNOWN_OBJECT_KEYS = { id: 1, example: 1, building: 1, floors: 1, pilot: 1 };
+  const KNOWN_PILOT_KEYS = {
+    startedAt: 1, firstRoomAt: 1, planUsed: 1, roomsFound: 1, roomsApplied: 1,
+    roomsEditedAfterPlan: 1, pdfFirstAt: 1, pdfLastAt: 1, manualCount: 1
+  };
   const KNOWN_BUILDING_KEYS = {
     name: 1, address: 1, owner: 1, inspector: 1, date: 1, kind: 1,
     autoSuppressionAll: 1, authority: 1, actNo: 1, actDate: 1, bin: 1
@@ -194,6 +198,26 @@
       out.ext.push(extItem);
     });
     if (keepUnknown) copyUnknownFields(out, plan, KNOWN_PLAN_KEYS);
+    return out;
+  }
+
+  function nonNegInt(v) { const n = Number(v); return isFinite(n) && n >= 0 ? Math.floor(n) : 0; }
+
+  function adoptPilot(raw, opts) {
+    if (!isPlainObject(raw)) return null;
+    const keepUnknown = !!(opts && opts.keepUnknown);
+    const out = {
+      startedAt: str(raw.startedAt, 40),
+      firstRoomAt: str(raw.firstRoomAt, 40),
+      planUsed: !!raw.planUsed,
+      roomsFound: nonNegInt(raw.roomsFound),
+      roomsApplied: nonNegInt(raw.roomsApplied),
+      roomsEditedAfterPlan: nonNegInt(raw.roomsEditedAfterPlan),
+      pdfFirstAt: str(raw.pdfFirstAt, 40),
+      pdfLastAt: str(raw.pdfLastAt, 40),
+      manualCount: numField(raw.manualCount)
+    };
+    if (keepUnknown) copyUnknownFields(out, raw, KNOWN_PILOT_KEYS);
     return out;
   }
 
@@ -352,6 +376,8 @@
       building: building,
       floors: floors.length ? floors : base.floors
     };
+    const pilot = adoptPilot(src.pilot, { keepUnknown: keepUnknown });
+    if (pilot) obj.pilot = pilot;
     if (keepUnknown) copyUnknownFields(obj, src, KNOWN_OBJECT_KEYS);
     return obj;
   }

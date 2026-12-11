@@ -15,8 +15,8 @@
 
   const N = window.FireNorms, E = window.FireEngine, P = window.FirePresets, R = window.FireReport;
   const PL = window.FirePlan, SH = window.FireShare, V = window.FireVision;
-  const S = window.FireSigns, LIB = window.FireLibrary || [], PF = window.FirePlatform, ST = window.FireStore;
-  const UI_FONT = 'IBM Plex Sans, Segoe UI, Arial, sans-serif';
+  const S = window.FireSigns, LIB = window.FireLibrary || [], PF = window.FirePlatform, ST = window.FireStore, PT = window.FirePilot;
+  const UI_FONT = "system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif";
 
   // ?ns=имя: отдельное хранилище (им пользуется страница проверки интерфейса,
   // чтобы не трогать рабочие данные).
@@ -102,9 +102,9 @@
           const rgba = ctx.getImageData(0, 0, w, h).data;
           const png = isFile ? /png|gif|svg/.test(src.type) : /\.(png|svg)(\?|$)/i.test(src);
           resolve({ img: canvas.toDataURL(png ? 'image/png' : 'image/jpeg', 0.85), w: w, h: h, rgba: rgba });
-        } catch (e) { reject(new Error('не удалось прочитать картинку')); }
+        } catch (e) { reject(new Error('не удалось прочитать файл плана')); }
       };
-      img.onerror = function () { if (isFile) URL.revokeObjectURL(url); reject(new Error('Не удалось открыть файл. Нужна картинка JPG или PNG')); };
+      img.onerror = function () { if (isFile) URL.revokeObjectURL(url); reject(new Error('Не удалось открыть файл: нужен JPG или PNG')); };
       img.src = url;
     });
   }
@@ -323,10 +323,14 @@
   const TEMPLATE = `
 <header class="top">
   <div class="top__in">
+    <span class="brand" data-test="brand">
+      <img class="brand__icon" src="icons/icon-192.png" alt="" width="24" height="24">
+      <span class="brand__name">flan</span>
+    </span>
     <span class="net" v-if="offline && webApp" data-test="offline">без сети</span>
     <span class="spacer"></span>
     <div class="menu">
-      <button type="button" class="btn btn--sm btn--quiet" data-test="objects" :aria-expanded="menuOpen" @click.stop="menuOpen = !menuOpen">Объекты <span class="mono muted">{{ objects.length }}</span></button>
+      <button type="button" class="btn btn--sm btn--quiet" data-test="objects" :aria-expanded="menuOpen" @click.stop="menuOpen = !menuOpen">Объекты <span class="num muted">{{ objects.length }}</span></button>
       <div class="menu__panel" v-if="menuOpen" @click.stop>
         <div :class="['menu__item', { 'menu__item--on': o.id === current.id }]" v-for="o in objects" :key="o.id">
           <button type="button" class="menu__open" data-test="object" @click="openObject(o.id)">
@@ -336,7 +340,7 @@
           <button type="button" class="icon icon--danger" title="Удалить объект" aria-label="Удалить объект" data-test="object-del" @click="removeObject(o.id)" v-html="iconTrash"></button>
         </div>
         <div class="menu__foot">
-          <button type="button" class="link" data-test="menu-new" @click="newObject">Новый объект</button>
+          <button type="button" class="link" data-test="menu-new" @click="newObject">Новый расчёт</button>
           <button type="button" class="link" data-test="open-file" @click="openFilePicker">Открыть файл</button>
         </div>
         <div class="menu__foot">
@@ -347,6 +351,7 @@
           <span class="muted">Данные</span>
           <button type="button" class="link" data-test="backup-save" @click="saveBackupFile">Сохранить резервную копию</button>
           <button type="button" class="link" data-test="backup-open" @click="openFilePicker">Восстановить из копии</button>
+          <button type="button" class="link" data-test="pilot-csv" v-if="options.pilotMode" @click="savePilotCsv">Сохранить журнал пилота</button>
         </div>
         <div class="menu__foot">
           <span class="muted">Приложение</span>
@@ -358,11 +363,11 @@
       </div>
     </div>
     <button type="button" class="btn btn--sm btn--quiet top__norms" data-test="norms" @click="openLibrary()">Нормы</button>
-    <button type="button" class="btn btn--sm" data-test="new" @click="newObject"><span class="full">Новый расчёт</span><span class="short">Новый</span></button>
+    <button type="button" class="btn btn--sm" data-test="new" @click="newObject">Новый расчёт</button>
   </div>
   <nav class="tabs" aria-label="Разделы">
     <button type="button" :class="['tab', { 'tab--on': tab === 'input' }]" data-test="tab-input" @click="go('input')">Помещения<span class="tab__n" v-if="result.summary.rooms">{{ result.summary.rooms }}</span></button>
-    <button type="button" :class="['tab', { 'tab--on': tab === 'result' }]" data-test="tab-result" @click="go('result')">Результат<span class="tab__n" v-if="extTotal">{{ extTotal }}</span></button>
+    <button type="button" :class="['tab', { 'tab--on': tab === 'result' }]" data-test="tab-result" @click="go('result')">Итог<span class="tab__n" v-if="extTotal">{{ extTotal }}&nbsp;шт.</span></button>
   </nav>
 </header>
 
@@ -392,11 +397,13 @@
     <div class="floor" v-for="(floor, fi) in floors" :key="floor.id">
       <div class="floor__head">
         <input type="text" class="floor__name" v-model.trim="floor.name" aria-label="Название этажа">
-        <span class="floor__meta">{{ floorRooms(floor) }} пом., {{ fmt(floorArea(floor)) }} м²</span>
+        <span class="floor__meta">{{ floorRooms(floor) }} {{ plural(floorRooms(floor), 'помещение', 'помещения', 'помещений') }}, {{ fmt(floorArea(floor)) }}&nbsp;м²</span>
         <span class="spacer"></span>
-        <span class="floor__need"><b>{{ floorNeed(floor.id) }}</b></span>
-        <button type="button" class="btn btn--sm btn--quiet" data-test="dup-floor" @click="duplicateFloor(fi)">Дублировать</button>
-        <button type="button" class="btn btn--sm btn--quiet" data-test="del-floor" :disabled="floors.length === 1" @click="removeFloor(fi)">Удалить</button>
+        <span class="floor__need" v-if="floorNeed(floor.id)"><b>{{ floorNeed(floor.id) }}</b></span>
+        <span class="floor__actions">
+          <button type="button" class="btn btn--sm btn--quiet" data-test="dup-floor" @click="duplicateFloor(fi)">Дублировать</button>
+          <button type="button" class="btn btn--sm btn--quiet" data-test="del-floor" :disabled="floors.length === 1" @click="removeFloor(fi)">Удалить</button>
+        </span>
       </div>
 
       <div class="rooms">
@@ -422,7 +429,7 @@
 
             <label class="field f-area" v-if="needsArea(room)"><span class="sr">Площадь, м²</span>
               <input type="number" min="0" step="any" inputmode="decimal" v-model="room.area" placeholder="м²"
-                :class="{ 'is-missing': areaMissing(floor, room, ri) }" @keydown.enter.prevent="addAfter(floor, ri)"></label>
+                :class="{ 'is-missing': areaMissing(floor, room, ri) }" @input="onRoomAreaInput(room)" @change="onRoomAreaChange(room)" @keydown.enter.prevent="addAfter(floor, ri)"></label>
             <div class="field f-area" v-else><span class="sr">Площадь</span><input type="text" value="не нужна" disabled></div>
 
             <label class="field f-count"><span class="sr">Кол-во</span>
@@ -478,8 +485,7 @@
               <span>Дорогая электроника или ценности<small>Выбирается углекислотный огнетушитель (п. 9)</small></span>
             </label>
             <div class="room__note" v-if="!room.t5">
-              Классы: A твёрдые материалы, B горючие жидкости, C газы, D металлы, E электрооборудование под напряжением.
-              Длина и ширина нужны, чтобы проверить расстояние до огнетушителя (п. 4).
+              Классы: A твёрдые, B жидкости, C газы, D металлы, E электрооборудование; длина и ширина проверяют расстояние (п. 4).
               <template v-if="dimsMismatch(room)"> <b>Длина × ширина = {{ dimsMismatch(room) }} м², а площадь указана {{ fmt(room.area) }} м².</b></template>
             </div>
             <div class="room__note" v-else>Норма по табл. 5: категория и классы пожара не нужны.</div>
@@ -496,7 +502,7 @@
       <div class="plan">
         <div class="plan__head">
           <button type="button" class="btn btn--sm" data-test="plan-toggle" :aria-expanded="floor.plan.open" @click="floor.plan.open = !floor.plan.open">{{ floor.plan.open ? 'Скрыть схему' : 'Схема этажа' }}</button>
-          <button type="button" class="btn btn--sm" data-test="bp-open" @click="openBp(floor)">{{ floor.blueprint ? 'Заменить план этажа' : 'Загрузить план этажа' }}</button>
+          <button type="button" class="btn btn--sm" data-test="bp-open" @click="openBp(floor)">{{ floor.blueprint ? 'Заменить план этажа' : 'Найти помещения по плану' }}</button>
           <span class="plan__stat" data-test="plan-stat">{{ planStat(floor) }}</span>
         </div>
         <template v-if="floor.plan.open">
@@ -551,8 +557,10 @@
             </svg>
             <div class="legend" data-test="plan-legend" v-if="legendOf(floor).length">
               <span class="legend__item" v-for="t in legendOf(floor)" :key="t"><span class="legend__ic" v-html="signIcon(t, 18)" aria-hidden="true"></span>{{ itemName(t) }}</span>
+              <span class="legend__note" v-if="planLegendNote(floor)">{{ planLegendNote(floor) }}</span>
             </div>
             <p class="plan__hint">{{ planHint(floor) }}</p>
+            <p class="plan__hint plan__hint--note" v-if="!legendOf(floor).length && planLegendNote(floor)">{{ planLegendNote(floor) }}</p>
           </template>
         </template>
       </div>
@@ -565,8 +573,8 @@
     </div>
   </section>
 
-  <!-- РЕЗУЛЬТАТ -->
-  <section class="pane pane--result" aria-label="Результат">
+  <!-- ИТОГ -->
+  <section class="pane pane--result" aria-label="Итог">
     <div class="res-head">
       <h2>Требуется по нормам</h2>
       <button type="button" class="btn btn--primary" data-test="pdf" :disabled="!result.totals.length" @click="openPdf">Сохранить PDF</button>
@@ -607,12 +615,12 @@
                 <td>{{ f.name }}</td>
                 <td>{{ f.portable.powder }}</td>
                 <td v-if="f.fromPlan" class="fact--plan" title="Отмечено на схеме этажа">{{ f.check.installedOP }}</td>
-                <td v-else><input type="number" min="0" step="1" inputmode="numeric" class="fact" data-test="fact-op" placeholder="—"
+                <td v-else><input type="number" min="0" step="1" inputmode="numeric" class="fact" data-test="fact-op" placeholder="–"
                   v-model="floorById(f.id).installedOP" :aria-label="'Установлено порошковых, ' + f.name"></td>
                 <td :class="{ bad: f.check && f.check.deficitOP > 0 }">{{ f.check ? f.check.deficitOP : '' }}</td>
                 <td>{{ f.portable.co2 }}</td>
                 <td v-if="f.fromPlan" class="fact--plan" title="Отмечено на схеме этажа">{{ f.check.installedOU }}</td>
-                <td v-else><input type="number" min="0" step="1" inputmode="numeric" class="fact" data-test="fact-ou" placeholder="—"
+                <td v-else><input type="number" min="0" step="1" inputmode="numeric" class="fact" data-test="fact-ou" placeholder="–"
                   v-model="floorById(f.id).installedOU" :aria-label="'Установлено углекислотных, ' + f.name"></td>
                 <td :class="{ bad: f.check && f.check.deficitOU > 0 }">{{ f.check ? f.check.deficitOU : '' }}</td>
               </tr>
@@ -650,7 +658,7 @@
             <h3>{{ f.name }}</h3>
             <span class="floorres__meta">{{ floorSummary(f) }}</span>
             <span class="spacer"></span>
-            <button type="button" class="link" @click="toggleFloor(f)">{{ floorOpen(f) ? 'Скрыть расчёты' : 'Все расчёты' }}</button>
+            <button type="button" class="link" @click="toggleFloor(f)">{{ floorOpen(f) ? 'Скрыть расчёты' : 'Показать расчёты' }}</button>
           </div>
 
           <div class="unit" v-for="u in f.units" :key="u.id">
@@ -705,38 +713,48 @@
         </div>
       </template>
 
-      <div class="block">
-        <details class="fold">
-          <summary>Размещение и содержание</summary>
-          <div class="fold__body"><ul><li v-for="(p, i) in result.placement" :key="i">{{ p }}</li></ul></div>
-        </details>
-        <details class="fold">
-          <summary>Параметры расчёта</summary>
-          <div class="fold__body">
-            <div>Как округлять количество</div>
-            <label class="radio"><input type="radio" name="rounding" value="proportional" v-model="options.rounding">
-              <span>Пропорционально площади<small>450 м² × 4 шт. / 800 м² = 2,25, нужно 3 шт.</small></span></label>
-            <label class="radio"><input type="radio" name="rounding" value="block" v-model="options.rounding">
-              <span>Полными комплектами<small>На каждые начатые 800 м² все 4 шт. Строже: на 450 м² нужно 4 шт.</small></span></label>
-            <label class="check"><input type="checkbox" v-model="options.poolSmallRooms"><span>Считать небольшие помещения одной категории по суммарной площади (п. 7)</span></label>
-            <label class="check"><input type="checkbox" v-model="options.onlyPowderAndCO2"><span>Предлагать только порошковые (ОП) и углекислотные (ОУ)</span></label>
-            <label class="check"><input type="checkbox" v-model="options.wheeled"><span>Добавлять передвижные огнетушители большим помещениям (табл. 2)</span></label>
-            <label class="check"><input type="checkbox" data-test="opt-min-all" v-model="options.floorMinAll">
-              <span>Не менее двух огнетушителей на этаже в любом здании<small>Сверх Приложения 3: п. 5 требует этого только в общественных зданиях</small></span></label>
-          </div>
-        </details>
-        <details class="fold">
-          <summary>Методика расчёта и допущения</summary>
-          <div class="fold__body">
-            <p>Правила не определяют некоторые детали расчёта. Здесь перечислено, как они решены. В PDF попадают только те пункты, которые повлияли на расчёт.</p>
-            <ul><li v-for="(a, i) in methodology" :key="i">{{ a }}</li></ul>
-            <div>Нормативные источники</div>
-            <ul><li v-for="s in sources" :key="s.id">{{ s.title }}</li></ul>
-            <p><button type="button" class="link" data-test="fold-norms" @click="openLibrary()">Тексты пунктов норм: справочник</button></p>
-          </div>
-        </details>
+      <div class="block pilot-box" v-if="options.pilotMode" data-test="pilot-box">
+        <label class="field pilot-box__field">
+          <span>По ручному расчёту, шт.</span>
+          <input type="number" min="0" step="1" inputmode="numeric" data-test="pilot-manual"
+            :value="pilotManualValue" @input="setPilotManual($event.target.value)" placeholder="–">
+        </label>
       </div>
     </template>
+
+    <div class="block">
+      <details class="fold" v-if="result.totals.length">
+        <summary>Размещение и содержание</summary>
+        <div class="fold__body"><ul><li v-for="(p, i) in result.placement" :key="i">{{ p }}</li></ul></div>
+      </details>
+      <details class="fold">
+        <summary>Параметры расчёта</summary>
+        <div class="fold__body">
+          <div>Как округлять количество</div>
+          <label class="radio"><input type="radio" name="rounding" value="proportional" v-model="options.rounding">
+            <span>Пропорционально площади<small>450 м² × 4 шт. / 800 м² = 2,25, нужно 3 шт.</small></span></label>
+          <label class="radio"><input type="radio" name="rounding" value="block" v-model="options.rounding">
+            <span>Полными комплектами<small>На каждые начатые 800 м² все 4 шт. Строже: на 450 м² нужно 4 шт.</small></span></label>
+          <label class="check"><input type="checkbox" v-model="options.poolSmallRooms"><span>Считать небольшие помещения одной категории по суммарной площади (п. 7)</span></label>
+          <label class="check"><input type="checkbox" v-model="options.onlyPowderAndCO2"><span>Предлагать только порошковые (ОП) и углекислотные (ОУ)</span></label>
+          <label class="check"><input type="checkbox" v-model="options.wheeled"><span>Добавлять передвижные огнетушители большим помещениям (табл. 2)</span></label>
+          <label class="check"><input type="checkbox" data-test="opt-min-all" v-model="options.floorMinAll">
+            <span>Не менее двух огнетушителей на этаже в любом здании<small>Сверх Приложения 3: п. 5 требует этого только в общественных зданиях</small></span></label>
+          <label class="check"><input type="checkbox" data-test="opt-pilot" v-model="options.pilotMode" @change="onPilotToggle">
+            <span>Режим пилота<small>Ведёт журнал замеров по объектам для выгрузки в CSV</small></span></label>
+        </div>
+      </details>
+      <details class="fold" v-if="result.totals.length">
+        <summary>Методика расчёта и допущения</summary>
+        <div class="fold__body">
+          <p>Допущения расчёта, не заданные Правилами; в PDF попадают только повлиявшие на итог.</p>
+          <ul><li v-for="(a, i) in methodology" :key="i">{{ a }}</li></ul>
+          <div>Нормативные источники</div>
+          <ul><li v-for="s in sources" :key="s.id">{{ s.title }}</li></ul>
+          <p>Тексты пунктов: <button type="button" class="link" data-test="fold-norms" @click="openLibrary()">Нормы</button></p>
+        </div>
+      </details>
+    </div>
 
     <p class="hint" style="margin-top:16px" v-if="selfcheck" id="selfcheck">{{ selfcheck }}</p>
   </section>
@@ -746,7 +764,7 @@
 <div class="modal" v-if="pdfDialog" @click.self="pdfDialog = false">
   <div class="modal__box" role="dialog" aria-modal="true" aria-labelledby="pdfTitle">
     <h2 id="pdfTitle">Данные для отчёта</h2>
-    <p class="hint">Попадут в шапку PDF. Пустые поля останутся пустыми строками для записи от руки</p>
+    <p class="hint">Заполненные поля попадут в шапку PDF, пустые останутся строками для записи от руки.</p>
     <div class="modal__grid">
       <label class="field modal__wide"><span>Государственный орган, назначивший проверку</span><input type="text" data-test="pdf-authority" v-model.trim="building.authority"></label>
       <label class="field"><span>Акт о назначении проверки, номер</span><input type="text" maxlength="40" data-test="pdf-actno" v-model.trim="building.actNo"></label>
@@ -804,7 +822,7 @@
         <p class="hint">Снимайте прямо, чтобы план был целиком в кадре.</p>
         <div class="bp__actions">
           <label class="btn btn--primary" v-if="touch">Сфотографировать план<input type="file" accept="image/*" capture="environment" class="sr" data-test="bp-camera" @change="pickBpFile"></label>
-          <label :class="['btn', { 'btn--primary': !touch }]">{{ touch ? 'Выбрать из галереи' : 'Выбрать фото или картинку' }}<input type="file" accept="image/*" class="sr" data-test="bp-file" @change="pickBpFile"></label>
+          <label :class="['btn', { 'btn--primary': !touch }]">Выбрать файл плана<input type="file" accept="image/*" class="sr" data-test="bp-file" @change="pickBpFile"></label>
           <button type="button" class="btn" data-test="bp-example" @click="loadBpExample">Пример: план школы</button>
         </div>
         <p class="bp__error" v-if="bp.error">{{ bp.error }}</p>
@@ -824,13 +842,13 @@
           <div class="bp__actions">
             <button type="button" class="btn btn--primary" data-test="bp-run" :disabled="!bpReady || bp.busy" @click="runBp">{{ bp.busy ? 'Поиск помещений…' : 'Найти помещения' }}</button>
             <button type="button" class="btn btn--quiet" v-if="bp.pts.length" @click="bp.pts = []">Сбросить точки</button>
-            <label class="btn btn--quiet" v-if="!bp.busy">Другое фото<input type="file" accept="image/*" class="sr" data-test="bp-file" @change="pickBpFile"></label>
+            <label class="btn btn--quiet" v-if="!bp.busy">Выбрать файл плана<input type="file" accept="image/*" class="sr" data-test="bp-file" @change="pickBpFile"></label>
           </div>
         </template>
         <template v-else>
           <h3 data-test="bp-found">Найдено помещений: {{ bpOn.length }}, {{ fmt(bpArea) }} м²</h3>
           <p class="hint" data-test="bp-ocr" v-if="bpOcrText">{{ bpOcrText }}</p>
-          <p class="hint">Проверьте назначение: серверной, щитовой, складу выберите своё или впишите имя. Лишнее снимите галочкой.</p>
+          <p class="hint">Проверьте названия и назначения помещений, лишние области снимите галочкой.</p>
           <div class="bp__list">
             <div v-for="r in bp.rooms" :key="r.id" :data-bp-item="r.id" :class="['bp__item', { 'bp__item--sel': bp.sel === r.id, 'bp__item--off': !r.on }]">
               <input type="checkbox" v-model="r.on" :aria-label="'Учитывать помещение ' + r.id" @change="bpToggle">
@@ -876,10 +894,10 @@
     </div>
     <div class="lib__body">
       <input type="search" class="lib__q" data-test="library-q" v-model.trim="library.q" placeholder="Поиск: огнетушитель, знак, 20 м, категория…" aria-label="Поиск по тексту норм">
-      <p class="hint">Дословные тексты пунктов, на которые опирается расчёт. Справочник хранится в приложении и открывается без сети.</p>
+      <p class="hint">Дословные тексты пунктов, на которые опирается расчёт.</p>
       <div class="lib__signs" v-if="!library.q">
         <h3>Значки на схеме этажа</h3>
-        <p class="hint">Знаки безопасности по ГОСТ 12.4.026-2015: знаки пожарной безопасности красные, эвакуационные зелёные (п. 18 и п. 166 Правил, приложение 2). Корпус огнетушителя любого типа красный, поэтому тип показан буквой у знака (ГОСТ 28130-89, п. 1.2).</p>
+        <p class="hint">Знаки по ГОСТ 12.4.026-2015 (пожарные красные, эвакуационные зелёные), тип огнетушителя показан буквой по ГОСТ 28130-89.</p>
         <div class="lib__sign" v-for="t in allSigns" :key="t"><span class="legend__ic" v-html="signIcon(t, 24)" aria-hidden="true"></span><span>{{ itemName(t) }}<small>{{ signName(t) }}</small></span></div>
       </div>
       <p class="hint" v-if="library.q && !libraryDocs.length" data-test="library-empty">Ничего не найдено</p>
@@ -922,7 +940,7 @@
 <footer class="bar">
   <div class="bar__in">
     <div class="bar__sum"><span class="bar__label">Требуется по нормам</span><b>{{ totalsLine }}</b></div>
-    <button type="button" class="btn btn--primary" v-if="tab === 'input'" @click="go('result')">К результату</button>
+    <button type="button" class="btn btn--primary" v-if="tab === 'input'" @click="go('result')">Открыть итог</button>
     <button type="button" class="btn btn--primary" v-else :disabled="!result.totals.length" @click="openPdf">Сохранить PDF</button>
   </div>
 </footer>
@@ -945,7 +963,8 @@
   // на этаже» было включено для любого здания, хотя п. 5 Приложения 3 относится только к общественным.
   // Один раз оно выключается и у прежних пользователей (ui.optionsRev); включить можно в параметрах.
   function loadOptions(stored) {
-    const options = Object.assign({}, E.DEFAULT_OPTIONS, stored && stored.options ? stored.options : {});
+    const options = Object.assign({ pilotMode: false }, E.DEFAULT_OPTIONS, stored && stored.options ? stored.options : {});
+    options.pilotMode = !!options.pilotMode;
     const ui = Object.assign({ steps: false, step: DEFAULT_STEP }, stored && stored.ui ? stored.ui : {});
     let minAllOff = false;
     if (!(ui.optionsRev >= 1)) {
@@ -1038,13 +1057,20 @@
       // Подсказка над этажами видна всегда: имя объекта и введённые помещения её не убирают.
       // Кнопка открывает план последнего этажа, если он пуст, иначе добавляет этаж.
       planTip: function () {
-        const self = this, floors = this.floors, last = floors[floors.length - 1];
+        const floors = this.floors, last = floors[floors.length - 1];
         const withPlan = floors.filter(function (f) { return f.blueprint; }).map(function (f) { return f.name; });
+        const blankLast = !!(last && this.floorBlank(last));
         let text;
-        if (withPlan.length) text = 'По плану: ' + withPlan.join(', ') + '. Следующий этаж тоже можно загрузить по фото плана.';
-        else if (floors.every(function (f) { return self.floorBlank(f); })) text = 'Помещения этажа можно найти по фото плана эвакуации или техпаспорта.';
-        else text = 'Помещения этажа можно найти по фото плана эвакуации или техпаспорта.';
-        const label = last && this.floorBlank(last) ? 'Загрузить план' + (floors.length > 1 ? ': ' + last.name : '') : 'Добавить этаж по плану';
+        if (withPlan.length && blankLast) {
+          text = 'По плану: ' + withPlan.join(', ') + '; для «' + last.name + '» план ещё не загружен.';
+        } else if (withPlan.length) {
+          text = 'По плану: ' + withPlan.join(', ') + '.';
+        } else if (floors.length > 1 && blankLast) {
+          text = 'Помещения для «' + last.name + '» можно найти по фото плана.';
+        } else {
+          text = 'Помещения этажа можно найти по фото плана эвакуации или техпаспорта.';
+        }
+        const label = blankLast ? 'Найти помещения по плану' : 'Добавить этаж по плану';
         return { text: text, label: label };
       },
       bpFont: function () { return this.bp ? Math.max(12, Math.round(this.bp.w / 85)) : 12; },
@@ -1070,7 +1096,7 @@
         if (len > 0 && n < 2) return 'Нажмите на плане на начало и конец отрезка длиной ' + E.fmt(len) + ' м: на стену или линейку, длина которой известна.';
         if (n === 2 && len > 0) return 'Если известна площадь этажа по техпаспорту, впишите и её: найденная площадь будет сверена с ней.';
         if (n === 2 && !(len > 0) && !(toNum(bp.areaM2) > 0)) return 'Впишите длину отмеченного отрезка в метрах.';
-        return 'Нажмите на плане на начало и конец стены или линейки, длина которой известна, и впишите её длину в метрах. Или впишите общую площадь этажа. Если на плане подписаны площади помещений, масштаб найдётся по ним.';
+        return 'Отметьте отрезок известной длины, впишите площадь этажа или запустите поиск по подписанным площадям: масштаб найдётся по ним.';
       },
       // Сверка найденной площади с площадью этажа по техпаспорту (когда масштаб задан отрезком).
       bpAreaCheck: function () {
@@ -1158,6 +1184,10 @@
       },
       checkFloors: function () { return this.result.floors.filter(function (f) { return f.units.length; }); },
       extTotal: function () { return this.result.summary.portable + this.result.summary.wheeled; },
+      pilotManualValue: function () {
+        const p = this.current && this.current.pilot;
+        return p && p.manualCount !== '' && p.manualCount !== undefined && p.manualCount !== null ? p.manualCount : '';
+      },
       methodology: function () { return E.methodology(this.options, this.building); },
       kindHint: function () {
         return this.building.kind === 'public'
@@ -1258,6 +1288,8 @@
         this.open = {};
         this.menuOpen = false;
         this.openFirstRoomIfBlank();
+        this.pilotRefreshBaseline();
+        if (this.options.pilotMode) this.pilotMarkStarted();
       },
       // На телефоне строки свёрнуты; в пустом расчёте первая строка сразу раскрыта для ввода.
       openFirstRoomIfBlank: function () {
@@ -1268,7 +1300,7 @@
       objectMeta: function (o) {
         let rooms = 0;
         o.floors.forEach(function (f) { f.rooms.forEach(function (r) { if (toNum(r.area) || r.t5) rooms += Math.max(1, Math.round(toNum(r.count)) || 1); }); });
-        return rooms + ' пом., ' + R.formatDate(o.building.date);
+        return rooms + ' ' + E.plural(rooms, 'помещение', 'помещения', 'помещений') + ', ' + R.formatDate(o.building.date);
       },
       newObject: function () {
         this.menuOpen = false;
@@ -1324,6 +1356,59 @@
         });
       },
 
+      // ----- журнал пилота -----
+      pilotRefreshBaseline: function () {
+        this._pilotBaseline = PT.snapshotPlanRooms(this.current);
+      },
+      pilotMarkStarted: function () {
+        if (!this.options.pilotMode) return;
+        this.current.pilot = PT.markStarted(this.current.pilot, new Date());
+      },
+      pilotMarkFirstRoom: function () {
+        if (!this.options.pilotMode) return;
+        this.current.pilot = PT.markFirstRoom(this.current.pilot, new Date());
+      },
+      pilotCheckRoomEdit: function (room) {
+        if (!this.options.pilotMode || !room || room.bp === undefined || room.bp === null) return;
+        const base = this._pilotBaseline || (this._pilotBaseline = PT.snapshotPlanRooms(this.current));
+        const res = PT.detectPlanRoomEdit(this.current.pilot, room, base);
+        if (res.edited) {
+          this.current.pilot = res.pilot;
+          if (base[room.id]) base[room.id].counted = true;
+          else base[room.id] = { area: String(room.area || ''), purpose: room.purpose || '', counted: true };
+        }
+      },
+      onPilotToggle: function () {
+        this.pilotRefreshBaseline();
+        if (this.options.pilotMode) this.pilotMarkStarted();
+      },
+      onRoomAreaInput: function (room) {
+        if (this.options.pilotMode && toNum(room.area)) this.pilotMarkFirstRoom();
+      },
+      onRoomAreaChange: function (room) {
+        if (!this.options.pilotMode) return;
+        if (toNum(room.area)) this.pilotMarkFirstRoom();
+        this.pilotCheckRoomEdit(room);
+      },
+      setPilotManual: function (val) {
+        this.current.pilot = PT.setManualCount(this.current.pilot, val, new Date());
+      },
+      savePilotCsv: function () {
+        const self = this, now = new Date();
+        const name = PT.fileName(now);
+        const csv = PT.toCsv(this.objects, { calcOptions: this.options, appVersion: PF.version });
+        this.menuOpen = false;
+        return PF.saveFile(name, PT.toBase64(csv), 'text/csv;charset=utf-8').then(function (r) {
+          if (r && r.how === 'share') self.say(r.cancelled ? 'Журнал пилота готов: ' + name : 'Журнал пилота сохранён: ' + name);
+          else if (r && r.how === 'dialog') {
+            if (r.cancelled) self.say('Журнал пилота не сохранён');
+            else self.say('Журнал пилота сохранён: ' + r.path);
+          } else self.say('Журнал пилота сохранён: ' + name);
+        }).catch(function (e) {
+          self.say('Не удалось сохранить журнал пилота: ' + (e && e.message ? e.message : e));
+        });
+      },
+
       // ----- этажи и помещения -----
       addFloor: function () {
         const f = newFloor(this.nextFloorNumber(), this.kind.purpose);
@@ -1362,6 +1447,7 @@
         if (index === undefined || index === null) floor.rooms.push(room);
         else floor.rooms.splice(index + 1, 0, room);
         this.openRoom = room.id;
+        this.pilotMarkFirstRoom();
         this.focusRoom(room.id, focusField || 'area');
         return room;
       },
@@ -1392,7 +1478,12 @@
         this.openRoom = copy.id;
       },
       // Назначение, выбранное из списка, по имени помещения больше не меняется.
-      onPurpose: function (room) { P.applyPurpose(room, room.purpose); room.purposeSet = true; },
+      onPurpose: function (room) {
+        P.applyPurpose(room, room.purpose);
+        room.purposeSet = true;
+        if (!this.needsArea(room)) this.pilotMarkFirstRoom();
+        this.pilotCheckRoomEdit(room);
+      },
       // Назначение по имени: «Серверная» становится серверной (углекислотный огнетушитель),
       // если назначение не выбрано из списка вручную. Изменение можно отменить.
       onName: function (room) {
@@ -1402,6 +1493,7 @@
         const before = { purpose: room.purpose, t5: room.t5, t5Alt: room.t5Alt, category: room.category,
           classes: room.classes.slice(), sensitive: room.sensitive, forceType: room.forceType };
         P.applyPurpose(room, guess);
+        this.pilotCheckRoomEdit(room);
         this.say('Назначение помещения «' + room.name + '»: ' + P.BY_ID[guess].label, function () {
           Object.assign(room, before);
           room.purposeSet = true;
@@ -1445,7 +1537,12 @@
         const L = toNum(room.length), W = toNum(room.width);
         if (!(L && W)) return;
         const area = Math.round(L * W * 100) / 100;
-        if (!toNum(room.area) || toNum(room.area) === room.autoArea) { room.area = area; room.autoArea = area; }
+        if (!toNum(room.area) || toNum(room.area) === room.autoArea) {
+          room.area = area;
+          room.autoArea = area;
+          this.pilotMarkFirstRoom();
+          this.pilotCheckRoomEdit(room);
+        }
       },
       // Замер шагами: шаги переводятся в метры по длине шага.
       onSteps: function (room) {
@@ -1477,7 +1574,7 @@
       },
       floorNeed: function (id) {
         const f = this.resultFloor(id);
-        if (!f || !f.units.length) return '–';
+        if (!f || !f.units.length) return '';
         const sum = {}, order = [];
         f.units.forEach(function (u) {
           u.lines.forEach(function (l) {
@@ -1650,28 +1747,33 @@
         const type = t.agent === 'powder' ? 'op' : (t.agent === 'co2' ? 'ou' : 'x');
         return S.icon(type, 16, UI_FONT, type === 'x');
       },
+      planLegendNote: function (floor) {
+        const sc = this.sceneOf(floor);
+        const parts = [];
+        if (sc.limits && this.extMarks(floor).length) parts.push('круг: ' + sc.limits + ' по прямой, красным дальше нормы');
+        if (sc.rects.some(function (r) { return r.approx; })) parts.push('пунктир: условная форма без размеров');
+        if (this.factOf(floor).skipped) parts.push('показаны первые ' + PL.MAX_RECTS + ' помещений');
+        if (!parts.length) return '';
+        const text = parts.join('; ') + '.';
+        return text.charAt(0).toUpperCase() + text.slice(1);
+      },
       planHint: function (floor) {
         const sc = this.sceneOf(floor);
-        const approx = (sc.rects.some(function (r) { return r.approx; }) ? ' Пунктир: размеры помещения не заданы, форма условная.' : '') +
-          (this.factOf(floor).skipped ? ' На схеме показаны первые ' + PL.MAX_RECTS + ' помещений этажа.' : '');
-        const reach = sc.limits ? ' Круг: ' + sc.limits + ' по прямой, красным отмечено дальше нормы.' : '';
         if (floor.plan.view === 'want') {
           // выходы, краны и прочие отмеченные предметы видны и здесь, но огнетушителями не считаются
           const exts = sc.ext.filter(function (e) { return e.isExt; });
           const extra = exts.filter(function (e) { return e.extra; }).length;
           const fr = this.resultFloor(floor.id);
           return 'Расстановка по расчёту: ' + exts.length + ' ' + E.plural(exts.length, 'огнетушитель', 'огнетушителя', 'огнетушителей') +
-            (extra ? ', из них ' + extra + ' по расстоянию (п. 4)' : '') + '.' +
-            (fr && fr.wheeled ? ' Передвижные (' + fr.wheeled + ') на схеме не показаны.' : '') +
-            ' В PDF попадает как предлагаемая схема.' +
-            (floor.blueprint ? ' Помещения по загруженному плану.' : ' Помещения можно перетаскивать.') + approx;
+            (extra ? ', из них ' + extra + ' по расстоянию (п. 4)' : '') +
+            (fr && fr.wheeled ? '; передвижные (' + fr.wheeled + ') не показаны' : '') + '.';
         }
         if (this.planMode === 'move') {
-          return (floor.blueprint ? 'Помещения стоят по загруженному плану. Отметки можно перетаскивать.' : 'Перетащите помещения так, как они стоят на этаже. Отметки тоже двигаются.') + approx;
+          return floor.blueprint
+            ? 'Перетащите отметки на нужные места.'
+            : 'Перетащите помещения и отметки так, как они стоят на этаже.';
         }
-        const what = S.ITEMS[this.planMode] ? S.ITEMS[this.planMode].name.toLowerCase() : 'огнетушитель';
-        return 'Нажмите на помещение — отметится ' + what + ' на том месте, где он стоит. Нажмите на значок ещё раз — уберётся. ' +
-          'Пожарные краны, кнопки, телефоны, щиты и выходы показываются на схеме и в PDF, но в число огнетушителей не входят.' + reach + approx;
+        return 'Нажмите на помещение, чтобы поставить значок, или на значок, чтобы убрать его.';
       },
       extTitle: function (e) {
         return (e.code || S.item(e.t).name) + ', ' + e.rect.name;
@@ -2089,10 +2191,11 @@
       applyBp: function () {
         const bp = this.bp, floor = this.floorById(bp.floorId), keep = this.bpOn, self = this;
         if (!keep.length || !floor.rooms) return;
-        const prev = { rooms: floor.rooms, blueprint: floor.blueprint || null, plan: clone(floor.plan) };
+        const prev = { rooms: floor.rooms, blueprint: floor.blueprint || null, plan: clone(floor.plan), pilot: this.current.pilot ? clone(this.current.pilot) : null };
+        const foundCount = bp.rooms ? bp.rooms.length : keep.length;
         const key = bp.imgKey || uid('img'), s = bp.scale;
         this.bpImages[key] = bp.img;
-        store.putImage(key, bp.img).catch(function () { self.say('Картинку плана сохранить не удалось: после перезапуска схема будет без неё'); });
+        store.putImage(key, bp.img).catch(function () { self.say('Изображение плана сохранить не удалось: после перезапуска схема будет без него'); });
         function r1(x) { return Math.round(x * 10) / 10; }
         floor.blueprint = {
           img: key, w: bp.w, h: bp.h, scale: Math.round(s * 10000) / 10000,
@@ -2110,6 +2213,10 @@
         floor.plan.view = 'want';
         floor.plan.pos = null;
         floor.plan.ext = [];
+        if (this.options.pilotMode) {
+          this.current.pilot = PT.markPlanApplied(this.current.pilot, foundCount, keep.length, new Date());
+        }
+        this.pilotRefreshBaseline();
         // та же сумма, что в списке найденного и в итоге этажа
         const total = r1(floor.rooms.reduce(function (t, r) { return t + r.area; }, 0));
         this.closeBp(true);
@@ -2118,6 +2225,9 @@
           floor.rooms = prev.rooms;
           floor.blueprint = prev.blueprint;
           floor.plan = prev.plan;
+          if (prev.pilot) self.current.pilot = prev.pilot;
+          else delete self.current.pilot;
+          self.pilotRefreshBaseline();
         });
       },
 
@@ -2211,6 +2321,9 @@
           return PF.savePdf(x.pdf, x.name).then(function (r) {
             self.pdfBusy = false;
             self.pdfDialog = false;
+            if (self.options.pilotMode && (!r || !r.cancelled)) {
+              self.current.pilot = PT.markPdfSaved(self.current.pilot, new Date());
+            }
             if (r && r.how === 'share') self.say(r.cancelled ? 'PDF готов: ' + x.name + '. Чтобы отправить, нажмите «Сохранить PDF» ещё раз' : 'PDF готов: ' + x.name);
             else if (r && r.how === 'dialog') { // Windows: окно «Сохранить как» закрыто
               if (r.cancelled) self.say('PDF не сохранён');
@@ -2393,6 +2506,8 @@
       setTimeout(function () { self.cleanImages(); }, 5000);
 
       this.openFirstRoomIfBlank();
+      this.pilotRefreshBaseline();
+      if (this.options.pilotMode) this.pilotMarkStarted();
 
       // схема: размеры на экране
       window.addEventListener('resize', function () { self.measurePlans(); });
