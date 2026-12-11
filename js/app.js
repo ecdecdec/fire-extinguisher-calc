@@ -102,9 +102,9 @@
           const rgba = ctx.getImageData(0, 0, w, h).data;
           const png = isFile ? /png|gif|svg/.test(src.type) : /\.(png|svg)(\?|$)/i.test(src);
           resolve({ img: canvas.toDataURL(png ? 'image/png' : 'image/jpeg', 0.85), w: w, h: h, rgba: rgba });
-        } catch (e) { reject(new Error('не удалось прочитать картинку')); }
+        } catch (e) { reject(new Error('не удалось прочитать файл плана')); }
       };
-      img.onerror = function () { if (isFile) URL.revokeObjectURL(url); reject(new Error('Не удалось открыть файл. Нужна картинка JPG или PNG')); };
+      img.onerror = function () { if (isFile) URL.revokeObjectURL(url); reject(new Error('Не удалось открыть файл: нужен JPG или PNG')); };
       img.src = url;
     });
   }
@@ -484,8 +484,7 @@
               <span>Дорогая электроника или ценности<small>Выбирается углекислотный огнетушитель (п. 9)</small></span>
             </label>
             <div class="room__note" v-if="!room.t5">
-              Классы: A твёрдые материалы, B горючие жидкости, C газы, D металлы, E электрооборудование под напряжением.
-              Длина и ширина нужны, чтобы проверить расстояние до огнетушителя (п. 4).
+              Классы: A твёрдые, B жидкости, C газы, D металлы, E электрооборудование; длина и ширина проверяют расстояние (п. 4).
               <template v-if="dimsMismatch(room)"> <b>Длина × ширина = {{ dimsMismatch(room) }} м², а площадь указана {{ fmt(room.area) }} м².</b></template>
             </div>
             <div class="room__note" v-else>Норма по табл. 5: категория и классы пожара не нужны.</div>
@@ -557,8 +556,10 @@
             </svg>
             <div class="legend" data-test="plan-legend" v-if="legendOf(floor).length">
               <span class="legend__item" v-for="t in legendOf(floor)" :key="t"><span class="legend__ic" v-html="signIcon(t, 18)" aria-hidden="true"></span>{{ itemName(t) }}</span>
+              <span class="legend__note" v-if="planLegendNote(floor)">{{ planLegendNote(floor) }}</span>
             </div>
             <p class="plan__hint">{{ planHint(floor) }}</p>
+            <p class="plan__hint plan__hint--note" v-if="!legendOf(floor).length && planLegendNote(floor)">{{ planLegendNote(floor) }}</p>
           </template>
         </template>
       </div>
@@ -613,12 +614,12 @@
                 <td>{{ f.name }}</td>
                 <td>{{ f.portable.powder }}</td>
                 <td v-if="f.fromPlan" class="fact--plan" title="Отмечено на схеме этажа">{{ f.check.installedOP }}</td>
-                <td v-else><input type="number" min="0" step="1" inputmode="numeric" class="fact" data-test="fact-op" placeholder="—"
+                <td v-else><input type="number" min="0" step="1" inputmode="numeric" class="fact" data-test="fact-op" placeholder="–"
                   v-model="floorById(f.id).installedOP" :aria-label="'Установлено порошковых, ' + f.name"></td>
                 <td :class="{ bad: f.check && f.check.deficitOP > 0 }">{{ f.check ? f.check.deficitOP : '' }}</td>
                 <td>{{ f.portable.co2 }}</td>
                 <td v-if="f.fromPlan" class="fact--plan" title="Отмечено на схеме этажа">{{ f.check.installedOU }}</td>
-                <td v-else><input type="number" min="0" step="1" inputmode="numeric" class="fact" data-test="fact-ou" placeholder="—"
+                <td v-else><input type="number" min="0" step="1" inputmode="numeric" class="fact" data-test="fact-ou" placeholder="–"
                   v-model="floorById(f.id).installedOU" :aria-label="'Установлено углекислотных, ' + f.name"></td>
                 <td :class="{ bad: f.check && f.check.deficitOU > 0 }">{{ f.check ? f.check.deficitOU : '' }}</td>
               </tr>
@@ -734,7 +735,7 @@
         <details class="fold">
           <summary>Методика расчёта и допущения</summary>
           <div class="fold__body">
-            <p>Правила не определяют некоторые детали расчёта. Здесь перечислено, как они решены. В PDF попадают только те пункты, которые повлияли на расчёт.</p>
+            <p>Допущения расчёта, не заданные Правилами; в PDF попадают только повлиявшие на итог.</p>
             <ul><li v-for="(a, i) in methodology" :key="i">{{ a }}</li></ul>
             <div>Нормативные источники</div>
             <ul><li v-for="s in sources" :key="s.id">{{ s.title }}</li></ul>
@@ -752,7 +753,7 @@
 <div class="modal" v-if="pdfDialog" @click.self="pdfDialog = false">
   <div class="modal__box" role="dialog" aria-modal="true" aria-labelledby="pdfTitle">
     <h2 id="pdfTitle">Данные для отчёта</h2>
-    <p class="hint">Попадут в шапку PDF. Пустые поля останутся пустыми строками для записи от руки</p>
+    <p class="hint">Заполненные поля попадут в шапку PDF, пустые останутся строками для записи от руки.</p>
     <div class="modal__grid">
       <label class="field modal__wide"><span>Государственный орган, назначивший проверку</span><input type="text" data-test="pdf-authority" v-model.trim="building.authority"></label>
       <label class="field"><span>Акт о назначении проверки, номер</span><input type="text" maxlength="40" data-test="pdf-actno" v-model.trim="building.actNo"></label>
@@ -836,7 +837,7 @@
         <template v-else>
           <h3 data-test="bp-found">Найдено помещений: {{ bpOn.length }}, {{ fmt(bpArea) }} м²</h3>
           <p class="hint" data-test="bp-ocr" v-if="bpOcrText">{{ bpOcrText }}</p>
-          <p class="hint">Проверьте назначение: серверной, щитовой, складу выберите своё или впишите имя. Лишнее снимите галочкой.</p>
+          <p class="hint">Проверьте названия и назначения помещений, лишние области снимите галочкой.</p>
           <div class="bp__list">
             <div v-for="r in bp.rooms" :key="r.id" :data-bp-item="r.id" :class="['bp__item', { 'bp__item--sel': bp.sel === r.id, 'bp__item--off': !r.on }]">
               <input type="checkbox" v-model="r.on" :aria-label="'Учитывать помещение ' + r.id" @change="bpToggle">
@@ -882,10 +883,10 @@
     </div>
     <div class="lib__body">
       <input type="search" class="lib__q" data-test="library-q" v-model.trim="library.q" placeholder="Поиск: огнетушитель, знак, 20 м, категория…" aria-label="Поиск по тексту норм">
-      <p class="hint">Дословные тексты пунктов, на которые опирается расчёт. Справочник хранится в приложении и открывается без сети.</p>
+      <p class="hint">Дословные тексты пунктов, на которые опирается расчёт.</p>
       <div class="lib__signs" v-if="!library.q">
         <h3>Значки на схеме этажа</h3>
-        <p class="hint">Знаки безопасности по ГОСТ 12.4.026-2015: знаки пожарной безопасности красные, эвакуационные зелёные (п. 18 и п. 166 Правил, приложение 2). Корпус огнетушителя любого типа красный, поэтому тип показан буквой у знака (ГОСТ 28130-89, п. 1.2).</p>
+        <p class="hint">Знаки по ГОСТ 12.4.026-2015 (пожарные красные, эвакуационные зелёные), тип огнетушителя показан буквой по ГОСТ 28130-89.</p>
         <div class="lib__sign" v-for="t in allSigns" :key="t"><span class="legend__ic" v-html="signIcon(t, 24)" aria-hidden="true"></span><span>{{ itemName(t) }}<small>{{ signName(t) }}</small></span></div>
       </div>
       <p class="hint" v-if="library.q && !libraryDocs.length" data-test="library-empty">Ничего не найдено</p>
@@ -1083,7 +1084,7 @@
         if (len > 0 && n < 2) return 'Нажмите на плане на начало и конец отрезка длиной ' + E.fmt(len) + ' м: на стену или линейку, длина которой известна.';
         if (n === 2 && len > 0) return 'Если известна площадь этажа по техпаспорту, впишите и её: найденная площадь будет сверена с ней.';
         if (n === 2 && !(len > 0) && !(toNum(bp.areaM2) > 0)) return 'Впишите длину отмеченного отрезка в метрах.';
-        return 'Нажмите на плане на начало и конец стены или линейки, длина которой известна, и впишите её длину в метрах. Или впишите общую площадь этажа. Если на плане подписаны площади помещений, масштаб найдётся по ним.';
+        return 'Отметьте отрезок известной длины, впишите площадь этажа или запустите поиск по подписанным площадям: масштаб найдётся по ним.';
       },
       // Сверка найденной площади с площадью этажа по техпаспорту (когда масштаб задан отрезком).
       bpAreaCheck: function () {
@@ -1663,28 +1664,33 @@
         const type = t.agent === 'powder' ? 'op' : (t.agent === 'co2' ? 'ou' : 'x');
         return S.icon(type, 16, UI_FONT, type === 'x');
       },
+      planLegendNote: function (floor) {
+        const sc = this.sceneOf(floor);
+        const parts = [];
+        if (sc.limits && this.extMarks(floor).length) parts.push('круг: ' + sc.limits + ' по прямой, красным дальше нормы');
+        if (sc.rects.some(function (r) { return r.approx; })) parts.push('пунктир: условная форма без размеров');
+        if (this.factOf(floor).skipped) parts.push('показаны первые ' + PL.MAX_RECTS + ' помещений');
+        if (!parts.length) return '';
+        const text = parts.join('; ') + '.';
+        return text.charAt(0).toUpperCase() + text.slice(1);
+      },
       planHint: function (floor) {
         const sc = this.sceneOf(floor);
-        const approx = (sc.rects.some(function (r) { return r.approx; }) ? ' Пунктир: размеры помещения не заданы, форма условная.' : '') +
-          (this.factOf(floor).skipped ? ' На схеме показаны первые ' + PL.MAX_RECTS + ' помещений этажа.' : '');
-        const reach = sc.limits ? ' Круг: ' + sc.limits + ' по прямой, красным отмечено дальше нормы.' : '';
         if (floor.plan.view === 'want') {
           // выходы, краны и прочие отмеченные предметы видны и здесь, но огнетушителями не считаются
           const exts = sc.ext.filter(function (e) { return e.isExt; });
           const extra = exts.filter(function (e) { return e.extra; }).length;
           const fr = this.resultFloor(floor.id);
           return 'Расстановка по расчёту: ' + exts.length + ' ' + E.plural(exts.length, 'огнетушитель', 'огнетушителя', 'огнетушителей') +
-            (extra ? ', из них ' + extra + ' по расстоянию (п. 4)' : '') + '.' +
-            (fr && fr.wheeled ? ' Передвижные (' + fr.wheeled + ') на схеме не показаны.' : '') +
-            ' В PDF попадает как предлагаемая схема.' +
-            (floor.blueprint ? ' Помещения по загруженному плану.' : ' Помещения можно перетаскивать.') + approx;
+            (extra ? ', из них ' + extra + ' по расстоянию (п. 4)' : '') +
+            (fr && fr.wheeled ? '; передвижные (' + fr.wheeled + ') не показаны' : '') + '.';
         }
         if (this.planMode === 'move') {
-          return (floor.blueprint ? 'Помещения стоят по загруженному плану. Отметки можно перетаскивать.' : 'Перетащите помещения так, как они стоят на этаже. Отметки тоже двигаются.') + approx;
+          return floor.blueprint
+            ? 'Перетащите отметки на нужные места.'
+            : 'Перетащите помещения и отметки так, как они стоят на этаже.';
         }
-        const what = S.ITEMS[this.planMode] ? S.ITEMS[this.planMode].name.toLowerCase() : 'огнетушитель';
-        return 'Нажмите на помещение — отметится ' + what + ' на том месте, где он стоит. Нажмите на значок ещё раз — уберётся. ' +
-          'Пожарные краны, кнопки, телефоны, щиты и выходы показываются на схеме и в PDF, но в число огнетушителей не входят.' + reach + approx;
+        return 'Нажмите на помещение, чтобы поставить значок, или на значок, чтобы убрать его.';
       },
       extTitle: function (e) {
         return (e.code || S.item(e.t).name) + ', ' + e.rect.name;
@@ -2105,7 +2111,7 @@
         const prev = { rooms: floor.rooms, blueprint: floor.blueprint || null, plan: clone(floor.plan) };
         const key = bp.imgKey || uid('img'), s = bp.scale;
         this.bpImages[key] = bp.img;
-        store.putImage(key, bp.img).catch(function () { self.say('Картинку плана сохранить не удалось: после перезапуска схема будет без неё'); });
+        store.putImage(key, bp.img).catch(function () { self.say('Изображение плана сохранить не удалось: после перезапуска схема будет без него'); });
         function r1(x) { return Math.round(x * 10) / 10; }
         floor.blueprint = {
           img: key, w: bp.w, h: bp.h, scale: Math.round(s * 10000) / 10000,
