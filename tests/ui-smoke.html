@@ -561,6 +561,177 @@
       await click(q('[data-test=bp-close]'));
       await sleep(50);
 
+      // --- чтение надписей на плане: имена, назначения, площади и масштаб по площадям ---
+      async function makeOcrPlanFile(withText) {
+        const win = W();
+        const c = doc().createElement('canvas');
+        const S = 36, ML = 80, MT = 60;
+        c.width = 1100; c.height = 640;
+        const g = c.getContext('2d');
+        g.fillStyle = '#ffffff';
+        g.fillRect(0, 0, c.width, c.height);
+        const X = m => ML + m * S, Y = m => MT + m * S;
+        const rect = (x0, y0, x1, y1, fill) => {
+          g.fillStyle = fill;
+          g.fillRect(X(x0), Y(y0), (x1 - x0) * S, (y1 - y0) * S);
+        };
+        // внешние стены (26 × 14,1 м), перегородки и дверные проёмы: 5 помещений
+        rect(0, 0, 26, 0.45, '#000000'); rect(0, 13.65, 26, 14.1, '#000000');
+        rect(0, 0, 0.45, 14.1, '#000000'); rect(25.55, 0, 26, 14.1, '#000000');
+        rect(0, 5.65, 26, 5.9, '#000000'); rect(0, 8.4, 26, 8.65, '#000000');
+        rect(5.65, 0, 5.9, 5.9, '#000000'); rect(15.65, 0, 15.9, 5.9, '#000000');
+        rect(2.5, 5.65, 3.5, 5.9, '#ffffff'); rect(10.5, 5.65, 11.5, 5.9, '#ffffff');
+        rect(20.5, 5.65, 21.5, 5.9, '#ffffff'); rect(12.5, 8.4, 13.5, 8.65, '#ffffff');
+        if (withText) {
+          const labels = [
+            { cx: 3.05, cy: 3.05, name: 'Коридор', area: '26,4' },
+            { cx: 10.8, cy: 3.05, name: 'Серверная', area: '50,2' },
+            { cx: 20.7, cy: 3.05, name: 'Кабинет', area: '49,6' },
+            { cx: 13.0, cy: 7.15, name: 'Кладовая', area: '61,5' },
+            { cx: 13.0, cy: 11.15, name: 'Зал', area: '124,2' }
+          ];
+          g.fillStyle = '#000000';
+          g.textAlign = 'center';
+          g.textBaseline = 'middle';
+          labels.forEach(l => {
+            g.font = '500 22px "IBM Plex Sans", Arial, sans-serif';
+            g.fillText(l.name, X(l.cx), Y(l.cy) - 16);
+            g.font = '400 20px "IBM Plex Sans", Arial, sans-serif';
+            g.fillText(l.area, X(l.cx), Y(l.cy) + 16);
+          });
+        }
+        const blob = await new Promise(res => c.toBlob(res, 'image/png'));
+        return new win.File([blob], withText ? 'ocr-plan.png' : 'ocr-blank.png', { type: 'image/png' });
+      }
+      async function feedBpFile(file) {
+        const win = W();
+        const prevImg = q('[data-test=bp-svg] image') ? q('[data-test=bp-svg] image').getAttribute('href') : '';
+        const input = q('[data-test=bp-file]');
+        const dt = new win.DataTransfer();
+        dt.items.add(file);
+        input.files = dt.files;
+        input.dispatchEvent(new win.Event('change', { bubbles: true }));
+        for (let i = 0; i < 100; i++) {
+          const im = q('[data-test=bp-svg] image');
+          if (im && im.getAttribute('href') && im.getAttribute('href') !== prevImg) break;
+          await sleep(40);
+        }
+        await sleep(60);
+      }
+      async function tapSvgPt(svgEl, sx, sy) {
+        const pt = svgEl.createSVGPoint();
+        pt.x = sx; pt.y = sy;
+        const p = pt.matrixTransform(svgEl.getScreenCTM());
+        svgEl.dispatchEvent(new (W().MouseEvent)('click', { bubbles: true, cancelable: true, clientX: p.x, clientY: p.y }));
+        await sleep(50);
+      }
+      async function setBpRuler10m() {
+        const svgEl = q('[data-test=bp-svg]');
+        await tapSvgPt(svgEl, 80, 60);
+        await tapSvgPt(svgEl, 440, 60);
+        await setValue(q('[data-test=bp-len]'), '10');
+      }
+      async function waitOcrDone(limitMs) {
+        const end = Date.now() + (limitMs || 60000);
+        while (Date.now() < end) {
+          const el = q('[data-test=bp-ocr]');
+          if (!el || !/Чтение надписей/.test(text(el))) return text(el);
+          await sleep(100);
+        }
+        return text(q('[data-test=bp-ocr]'));
+      }
+      const bpRowsData = () => qa('.bp__item').map(el => ({
+        el: el,
+        name: el.querySelector('.bp__name').value,
+        purpose: el.querySelector('select').value,
+        area: text(el.querySelector('.bp__area')),
+        srcCount: el.querySelectorAll('[data-test=bp-src]').length,
+        purposeSrc: !!el.querySelector('.bp__purpose [data-test=bp-src]'),
+        areaSrc: !!el.querySelector('.bp__area-wrap [data-test=bp-src]')
+      }));
+
+      const ocrFile = await makeOcrPlanFile(true);
+      await click(q('[data-test=bp-tip-open]'));
+      await feedBpFile(ocrFile);
+      await setBpRuler10m();
+      await click(q('[data-test=bp-run]'));
+      for (let i = 0; i < 300 && !q('[data-test=bp-found]'); i++) await sleep(40);
+      ok('тестовый план: найдено 5 помещений', text(q('[data-test=bp-found]')).startsWith('Найдено помещений: 5'), text(q('[data-test=bp-found]')));
+      const ocrSummary = await waitOcrDone(60000);
+      const ocrRows = bpRowsData();
+      const rowByName = re => ocrRows.find(r => re.test(r.name));
+      const rCorr = rowByName(/коридор/i);
+      const rStore = rowByName(/кладов/i);
+      const rServ = rowByName(/серверн/i);
+      ok('надписи: в полях имён появились названия с плана', !!rCorr && !!rStore && !!rServ, JSON.stringify(ocrRows.map(r => r.name)));
+      ok('надписи: квадратный «Коридор» получил назначение corridor', !!rCorr && rCorr.purpose === 'corridor' && rCorr.purposeSrc, JSON.stringify(rCorr));
+      ok('надписи: узкая длинная «Кладовая» получила storeroom, а не corridor', !!rStore && rStore.purpose === 'storeroom' && rStore.purposeSrc, JSON.stringify(rStore));
+      ok('надписи: «Серверная» получила назначение server', !!rServ && rServ.purpose === 'server' && rServ.purposeSrc, JSON.stringify(rServ));
+      ok('надписи: показаны пометки «по надписи» и подставлены площади с плана',
+        !!rCorr && rCorr.area.startsWith('26,4') && rCorr.areaSrc &&
+        !!rServ && rServ.area.startsWith('50,2') && rServ.areaSrc &&
+        !!rStore && rStore.area.startsWith('61,5') && rStore.areaSrc,
+        JSON.stringify(ocrRows.map(r => [r.name, r.area, r.areaSrc])));
+      ok('надписи: показана сводка «По надписям на плане»', ocrSummary.startsWith('По надписям на плане:'), ocrSummary);
+      ok('надписи: при верном отрезке предупреждения о масштабе нет', !q('[data-test=bp-ocr-scale]'), text(q('[data-test=bp-ocr-scale]')));
+      // выбор другого назначения снимает пометку «по надписи»
+      await setValue(rServ.el.querySelector('select'), 'office', 'change');
+      ok('надписи: выбор назначения вручную снимает пометку «по надписи»', !rServ.el.querySelector('.bp__purpose [data-test=bp-src]'));
+
+      // правка имени до окончания чтения не затирается
+      await click(q('[data-test=bp-back]'));
+      await click(q('[data-test=bp-run]'));
+      for (let i = 0; i < 300 && !q('[data-test=bp-found]'); i++) await sleep(20);
+      ok('надписи: во время чтения показана строка «Чтение надписей…»', text(q('[data-test=bp-ocr]')).includes('Чтение надписей'), text(q('[data-test=bp-ocr]')));
+      const firstIn = bpRow(1).querySelector('.bp__name');
+      await setValue(firstIn, 'Моё помещение');
+      await waitOcrDone(60000);
+      eq('надписи: имя, вписанное до окончания чтения, сохраняется', bpRow(1).querySelector('.bp__name').value, 'Моё помещение');
+
+      // неверный отрезок: предупреждение о расхождении масштаба и строка «На плане» при расхождении площади > 25 %
+      await click(q('[data-test=bp-back]'));
+      await setValue(q('[data-test=bp-len]'), '15');
+      await click(q('[data-test=bp-run]'));
+      for (let i = 0; i < 300 && !q('[data-test=bp-found]'); i++) await sleep(40);
+      await waitOcrDone(60000);
+      ok('надписи: при неверной длине отрезка показано предупреждение о масштабе',
+        text(q('[data-test=bp-ocr-scale]')).includes('отличается от масштаба по отрезку на'), text(q('[data-test=bp-ocr-scale]')));
+      ok('надписи: при расхождении площади больше 25 % показана строка «На плане»',
+        qa('[data-test=bp-plan-area]').some(el => text(el).includes('На плане')), qa('[data-test=bp-plan-area]').map(text).join(' | '));
+
+      // без отрезка и площади этажа масштаб берётся по подписанным площадям
+      await click(q('[data-test=bp-back]'));
+      await click(qa('.bp__actions .btn--quiet').find(b => text(b) === 'Сбросить точки'));
+      await setValue(q('[data-test=bp-len]'), '');
+      await setValue(q('[data-test=bp-area]'), '');
+      ok('без отрезка и площади кнопка «Найти помещения» доступна', !q('[data-test=bp-run]').disabled && text(q('[data-test=bp-hint]')).includes('масштаб найдётся по ним'));
+      await click(q('[data-test=bp-run]'));
+      for (let i = 0; i < 600 && !q('[data-test=bp-found]'); i++) await sleep(100);
+      ok('масштаб по площадям на плане: найдено 5 помещений', !!q('[data-test=bp-found]') && text(q('[data-test=bp-found]')).startsWith('Найдено помещений: 5'), text(q('[data-test=bp-found]')) || text(q('.bp__error')));
+      ok('масштаб по площадям на плане: показана строка совпадений', text(q('[data-test=bp-ocr]')).includes('Масштаб по площадям на плане:'), text(q('[data-test=bp-ocr]')));
+
+      // план без текста: без масштаба выводится ошибка, с отрезком строки bp-ocr нет, список как раньше
+      const blankFile = await makeOcrPlanFile(false);
+      await click(q('[data-test=bp-back]'));
+      await feedBpFile(blankFile);
+      await click(q('[data-test=bp-run]'));
+      for (let i = 0; i < 300 && !text(q('.bp__error')); i++) await sleep(40);
+      ok('план без текста: без масштаба выводится сообщение о ненайдённом масштабе',
+        text(q('.bp__error')).includes('Масштаб по надписям не найден.'), text(q('.bp__error')));
+      await setBpRuler10m();
+      await click(q('[data-test=bp-run]'));
+      for (let i = 0; i < 300 && !q('[data-test=bp-found]'); i++) await sleep(40);
+      await waitOcrDone(30000);
+      await sleep(150);
+      const blankRows = bpRowsData();
+      ok('план без текста: после чтения строки bp-ocr нет', !q('[data-test=bp-ocr]'), text(q('[data-test=bp-ocr]')));
+      ok('план без текста: 5 помещений без пометок «по надписи», узкое помещение определено по форме',
+        blankRows.length === 5 && blankRows.every(r => !r.name && r.srcCount === 0) && blankRows.some(r => r.purpose === 'corridor'),
+        JSON.stringify(blankRows.map(r => [r.name, r.purpose, r.srcCount])));
+
+      await click(q('[data-test=bp-close]'));
+      await sleep(50);
+
       // --- несколько этажей по планам ---
       const runExample = async () => {
         await click(q('[data-test=bp-example]'));
