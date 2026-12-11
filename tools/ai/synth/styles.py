@@ -358,6 +358,59 @@ def _draw_windows(dr, plan, pl, line_color, paper_color):
         if l < 3.0:
             continue
         nx, ny = -dy / l, dx / l
+        if win.style.startswith("v5_"):
+            tick_ext = max(2.2 * SS, 0.50 * half_t)
+            t_lw = max(2, lw + 1)
+            if win.style == "v5_ticks":
+                # Перпендикулярные засечки поперёк сплошной стены на обоих концах окна.
+                for wp in (p1, p2):
+                    dr.line(
+                        [(wp[0] - nx * (half_t + tick_ext), wp[1] - ny * (half_t + tick_ext)),
+                         (wp[0] + nx * (half_t + tick_ext), wp[1] + ny * (half_t + tick_ext))],
+                        fill=line_color, width=t_lw,
+                    )
+            elif win.style == "v5_ticks_thin":
+                # Светлый разрыв стены, заметные засечки и одна тонкая линия стекла.
+                quad = _wall_quad(p1, p2, half_t * 1.05)
+                if quad:
+                    dr.polygon(quad, fill=paper_color)
+                for wp in (p1, p2):
+                    dr.line(
+                        [(wp[0] - nx * (half_t + tick_ext), wp[1] - ny * (half_t + tick_ext)),
+                         (wp[0] + nx * (half_t + tick_ext), wp[1] + ny * (half_t + tick_ext))],
+                        fill=line_color, width=t_lw,
+                    )
+                dr.line([p1, p2], fill=line_color, width=max(1, int(round(0.85 * SS))))
+            elif win.style == "v5_thin_gap":
+                # Разрыв с одной или двумя тонкими линиями внутри проёма окна.
+                quad = _wall_quad(p1, p2, half_t * 1.05)
+                if quad:
+                    dr.polygon(quad, fill=paper_color)
+                for wp in (p1, p2):
+                    dr.line(
+                        [(wp[0] - nx * (half_t + 0.9 * SS), wp[1] - ny * (half_t + 0.9 * SS)),
+                         (wp[0] + nx * (half_t + 0.9 * SS), wp[1] + ny * (half_t + 0.9 * SS))],
+                        fill=line_color, width=t_lw,
+                    )
+                thin_lw = max(1, int(round(0.8 * SS)))
+                if int(round(p1[0] + p2[1])) % 2 == 0:
+                    dr.line([p1, p2], fill=line_color, width=thin_lw)
+                else:
+                    for off in (-half_t * 0.25, half_t * 0.25):
+                        dr.line([(p1[0] + nx * off, p1[1] + ny * off), (p2[0] + nx * off, p2[1] + ny * off)], fill=line_color, width=thin_lw)
+            else:
+                # Небольшой разрыв линии стены с короткими засечками торцов (как на старых чертежах).
+                quad = _wall_quad(p1, p2, half_t * 1.15)
+                if quad:
+                    dr.polygon(quad, fill=paper_color)
+                stub_ext = max(1.4 * SS, 0.35 * half_t)
+                for wp in (p1, p2):
+                    dr.line(
+                        [(wp[0] - nx * (half_t + stub_ext), wp[1] - ny * (half_t + stub_ext)),
+                         (wp[0] + nx * (half_t + stub_ext), wp[1] + ny * (half_t + stub_ext))],
+                        fill=line_color, width=t_lw,
+                    )
+            continue
         # Заливаем оконный проем светлым цветом, затем рисуем линии остекления.
         quad = _wall_quad(p1, p2, half_t * 0.92)
         if quad:
@@ -538,7 +591,7 @@ def _draw_stairs(dr, plan, pl, line_color, wobbly=False, rng=None):
                 _draw_arrow_head(dr, (ax, my0), (ax, my1 - 2), line_color, size=min(8.0, rw * 0.28))
 
 
-def _draw_furniture(rng, dr, plan, pl, line_color, accent_fill, density=0.6):
+def _draw_furniture(rng, dr, plan, pl, line_color, accent_fill, density=0.6, skip_hall_ids=None):
     """Рисует мебель, сантехнику, лифты и ряды мест внутри помещений (класс 3)."""
     sc = pl.px_per_m
     lw = max(1, int(round(0.85 * SS)))
@@ -629,6 +682,8 @@ def _draw_furniture(rng, dr, plan, pl, line_color, accent_fill, density=0.6):
                         dr.rectangle((cx - 0.62 * dw, ry - 0.5 * dh, cx + 0.62 * dw, ry + 0.5 * dh), fill=accent_fill, outline=line_color, width=lw)
         elif r.kind == "hall":
             # Ряды кресел / конференц-стол в большом зале (легкие тонкие штрихи).
+            if skip_hall_ids and r.id in skip_hall_ids:
+                continue
             if rad >= 24 and not r.is_curved:
                 sub_w = rad * 1.1
                 sub_h = rad * 0.9
@@ -732,7 +787,7 @@ def _draw_evac_routes_and_signs(rng, dr, plan, pl, draw_paths=True):
 
 # --- Подписи помещений (внутри класса 3) ---
 
-def _draw_room_labels(rng, dr, plan, pl, kind, lang, text_color, font_path, font_bold_path):
+def _draw_room_labels(rng, dr, plan, pl, kind, lang, text_color, font_path, font_bold_path, skip_room_ids=None):
     sc = pl.px_per_m
     label_mode = rng.choice(["name_area", "num_area", "name", "num"])
     if kind == "bti":
@@ -746,6 +801,8 @@ def _draw_room_labels(rng, dr, plan, pl, kind, lang, text_color, font_path, font
 
     for r in plan.rooms:
         if r.kind in ("cubicle", "lift"):
+            continue
+        if skip_room_ids and r.id in skip_room_ids:
             continue
         rad_px = r.inscribed_r * sc * SS
         if rad_px < 12.0:
@@ -1393,7 +1450,7 @@ def _draw_scale_bar_and_north(dr, x0, y0, line_col, font_path):
     dr.polygon([(nx, ny - r), (nx + r * 0.45, ny + r * 0.4), (nx, ny + r * 0.1)], outline=line_col)
 
 
-def _draw_building_captions(rng, dr, plan, pl, font_bold_path, text_col):
+def _draw_building_captions(rng, dr, plan, pl, font_bold_path, text_col, b0_min_y1=None):
     """Подписи под отдельными корпусами, если на листе 2-3 здания (класс 0)."""
     if plan.building_count <= 1:
         return
@@ -1403,7 +1460,8 @@ def _draw_building_captions(rng, dr, plan, pl, font_bold_path, text_col):
     f = fonts.load_font(font_bold_path, max(11, int(7.5 * SS)))
     for idx, bb in enumerate(plan.building_bboxes):
         cx = (pl.ox + 0.5 * (bb[0] + bb[2]) * pl.px_per_m) * SS
-        by = (pl.oy + bb[3] * pl.px_per_m) * SS + 8 * SS
+        y_bot = max(bb[3], b0_min_y1) if (idx == 0 and b0_min_y1 is not None) else bb[3]
+        by = (pl.oy + y_bot * pl.px_per_m) * SS + 8 * SS
         if by < pl.H * SS - 14:
             txt = chosen[idx % len(chosen)]
             tbb = dr.textbbox((0, 0), txt, font=f)
@@ -1530,8 +1588,22 @@ def render_sheet(rng, plan, pl, style_kind, lang="ru", v2=None):
             for gy in range(int(ty0), int(ty1), int(tile_s)):
                 dr.line([(tx0, gy), (tx1, gy)], fill=(150, 152, 154), width=1)
 
-    # Рамка чертежа/стенда на листе (если не касаемся края).
-    if not pl.edge_touch and style_kind in ("evacuation", "bti", "cad", "scan") and rng.random() < 0.82:
+    v2 = v2 or {}
+    if isinstance(v2.get("_v5_style_meta"), dict):
+        v2["_v5_style_meta"].update({
+            "paper": paper,
+            "wall_fill": wall_fill,
+            "wall_outline": wall_outline,
+            "line_color": line_color,
+            "text_color": text_color,
+            "wall_mode": wall_mode,
+            "font_path": font_path,
+            "font_bold_path": font_bold_path,
+        })
+    is_v5_panel = bool(v2.get("_v5_panel"))
+
+    # Рамка чертежа/стенда на листе (если не касаемся края и не режим v5-panel).
+    if not is_v5_panel and not pl.edge_touch and style_kind in ("evacuation", "bti", "cad", "scan") and rng.random() < 0.82:
         m = 6 * SS
         border_c = (24, 118, 58) if (style_kind == "evacuation" and rng.random() < 0.35) else (36, 36, 38)
         dr.rectangle((m, m, W2 - m, H2 - m), outline=border_c, width=max(2, SS))
@@ -1544,7 +1616,6 @@ def render_sheet(rng, plan, pl, style_kind, lang="ru", v2=None):
     evac_corr_tint = (style_kind == "evacuation") and (rng.random() < 0.38)
     evac_pastel = (style_kind == "evacuation") and (not evac_corr_tint) and (rng.random() < 0.25)
 
-    v2 = v2 or {}
     fill_mode = v2.get("fill")
     fill_plan = _v2_fill_plan(rng, plan, fill_mode, paper) if fill_mode else None
     if fill_mode:
@@ -1580,7 +1651,8 @@ def render_sheet(rng, plan, pl, style_kind, lang="ru", v2=None):
     # 2. Координатные оси (CAD) и размерные цепочки (BTI / CAD / scan).
     if style_kind == "cad":
         axis_col = (145, 70, 70) if rng.random() < 0.35 else (90, 96, 108)
-        _draw_cad_grid_axes(dr, plan, pl, axis_col, font_path)
+        if not v2.get("_v5_multi"):
+            _draw_cad_grid_axes(dr, plan, pl, axis_col, font_path)
         _draw_dimension_chains(rng, dr, plan, pl, (70, 76, 86), font_path, mm_mode=True)
     elif style_kind == "bti" or (style_kind == "scan" and rng.random() < 0.6):
         _draw_dimension_chains(rng, dr, plan, pl, (55, 55, 58), font_path, mm_mode=(rng.random() < 0.5))
@@ -1593,7 +1665,7 @@ def render_sheet(rng, plan, pl, style_kind, lang="ru", v2=None):
         min(255, line_color[2] + 58),
     )
     _draw_stairs(dr, plan, pl, line_color, wobbly=(style_kind == "sketch"), rng=rng)
-    _draw_furniture(rng, dr, plan, pl, furn_line, accent_fill, density=furn_density)
+    _draw_furniture(rng, dr, plan, pl, furn_line, accent_fill, density=furn_density, skip_hall_ids=v2.get("_v5_pier_rooms"))
 
     # 4. Стены, окна, колонны и проемы/двери.
     _draw_walls(rng, dr, plan, pl, wall_mode, wall_fill, wall_outline, paper)
@@ -1606,7 +1678,10 @@ def render_sheet(rng, plan, pl, style_kind, lang="ru", v2=None):
         _draw_evac_routes_and_signs(rng, dr, plan, pl, draw_paths=not bool(v2.get("route_only")))
 
     # 6. Текстовые подписи внутри помещений.
-    _draw_room_labels(rng, dr, plan, pl, style_kind, lang, text_color, font_path, font_bold_path)
+    _draw_room_labels(
+        rng, dr, plan, pl, style_kind, lang, text_color, font_path, font_bold_path,
+        skip_room_ids=v2.get("_v5_skip_labels"),
+    )
 
     # 7. Зоны вне здания (класс 0): заголовок, легенда, инструкция, экспликация, штамп, схема-ориентир.
     if "title" in pl.zones:
@@ -1671,12 +1746,13 @@ def render_sheet(rng, plan, pl, style_kind, lang="ru", v2=None):
             _draw_gost_stamp(rng, dr, (x_a, by0, bx1, by1), font_path, font_bold_path)
 
     # Масштабная линейка и стрелка севера в свободном нижнем левом углу (если нет нижней панели).
-    if not pl.edge_touch and "bottom" not in pl.zones and style_kind in ("bti", "cad", "colored", "scan"):
+    if not is_v5_panel and not pl.edge_touch and "bottom" not in pl.zones and style_kind in ("bti", "cad", "colored", "scan"):
         if pl.H - pl.plan_box[3] >= 22:
             _draw_scale_bar_and_north(dr, 16 * SS, (pl.H - 14) * SS, line_color, font_path)
 
-    # Подписи корпусов (если на листе 2-3 здания).
-    _draw_building_captions(rng, dr, plan, pl, font_bold_path, text_color)
+    # Подписи корпусов (если на листе 2-3 здания и не v5-multi).
+    if not v2.get("_v5_multi"):
+        _draw_building_captions(rng, dr, plan, pl, font_bold_path, text_color, b0_min_y1=v2.get("_v5_colonnade_b0_y1"))
 
     # Сглаживающее уменьшение с 2x до точного размера листа (pl.W, pl.H).
     out = img.resize((pl.W, pl.H), Image.Resampling.LANCZOS)

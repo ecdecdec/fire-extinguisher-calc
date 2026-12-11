@@ -195,10 +195,13 @@ def _make_wall_background(rng, nrng, W, H):
     return np.clip(arr, 0, 255).astype(np.uint8)
 
 
-def _wrap_sheet_in_frame(rng, nrng, sheet_img, label_u8, room_ids_i32):
+def _wrap_sheet_in_frame(rng, nrng, sheet_img, label_u8, room_ids_i32, thin_panel=False):
     """Оборачивает лист в рамку (дерево, металл, пластик, паспарту или без рамки) и расширяет разметку нулями."""
     sw, sh = sheet_img.size
-    frame_style = rng.choice(["wood", "plastic", "metal", "dark_mat", "none"])
+    if thin_panel:
+        frame_style = rng.choice(["plastic", "metal", "none", "wood"])
+    else:
+        frame_style = rng.choice(["wood", "plastic", "metal", "dark_mat", "none"])
 
     if frame_style == "none":
         pad = 2
@@ -206,8 +209,12 @@ def _wrap_sheet_in_frame(rng, nrng, sheet_img, label_u8, room_ids_i32):
         framed = Image.new("RGB", (fw, fh), (220, 220, 215))
         framed.paste(sheet_img, (pad, pad))
     else:
-        mat_w = rng.randint(10, 26) if frame_style == "dark_mat" else rng.randint(0, 5)
-        bar_w = rng.randint(14, 30) if frame_style == "wood" else rng.randint(8, 20)
+        if thin_panel:
+            mat_w = 0
+            bar_w = rng.randint(4, 10)
+        else:
+            mat_w = rng.randint(10, 26) if frame_style == "dark_mat" else rng.randint(0, 5)
+            bar_w = rng.randint(14, 30) if frame_style == "wood" else rng.randint(8, 20)
         pad = mat_w + bar_w
         fw, fh = sw + 2 * pad, sh + 2 * pad
 
@@ -280,19 +287,22 @@ def _project_3d_quad(fw, fh, yaw_deg, pitch_deg, roll_deg, focal_mult=2.0):
     return pts_2d
 
 
-def apply_photo_degradation(rng, sheet_img, label_u8, room_ids_i32, px_per_m):
+def apply_photo_degradation(rng, sheet_img, label_u8, room_ids_i32, px_per_m, panel_mode=False):
     """Оборачивает план в рамку на стене, применяет перспективу до 25 град, свет, блики, размытие и шум."""
     nrng = _nprng(rng)
     tags = ["photo"]
 
     # 1. Рамка вокруг листа.
-    framed, lbl_pad, rid_pad, frame_style = _wrap_sheet_in_frame(rng, nrng, sheet_img, label_u8, room_ids_i32)
+    if panel_mode:
+        framed, lbl_pad, rid_pad, frame_style = _wrap_sheet_in_frame(rng, nrng, sheet_img, label_u8, room_ids_i32, thin_panel=True)
+    else:
+        framed, lbl_pad, rid_pad, frame_style = _wrap_sheet_in_frame(rng, nrng, sheet_img, label_u8, room_ids_i32)
     fw, fh = framed.size
     if frame_style != "none":
         tags.append(f"frame-{frame_style}")
 
-    # 2. Перспектива до 25 градусов.
-    tilt_total = rng.uniform(3.0, 25.0)
+    # 2. Перспектива до 25 градусов (для стенда v5-panel чуть мягче, чтобы малый план оставался читаемым).
+    tilt_total = rng.uniform(2.0, 17.0) if panel_mode else rng.uniform(3.0, 25.0)
     tilt_dir = rng.uniform(0.0, math.tau)
     yaw = tilt_total * math.cos(tilt_dir)
     pitch = tilt_total * math.sin(tilt_dir)
@@ -309,7 +319,10 @@ def apply_photo_degradation(rng, sheet_img, label_u8, room_ids_i32, px_per_m):
     # Размер итогового кадра: длинная сторона ровно 512, короткая 256..512.
     # Три реальных варианта кадрирования: плотный крупный план (рамка у края), обычный, широкий со стеной.
     crop_r = rng.random()
-    if crop_r < 0.24:
+    if panel_mode:
+        margin_frac = rng.uniform(0.02, 0.13)
+        shift_lim = 0.55
+    elif crop_r < 0.24:
         margin_frac = rng.uniform(-0.02, 0.025)
         shift_lim = 0.25
         tags.append("tight-crop")
