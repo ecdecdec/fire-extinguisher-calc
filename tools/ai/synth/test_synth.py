@@ -11,7 +11,7 @@ from PIL import Image
 import random
 from unittest import mock
 
-from tools.ai.synth import KINDS, gen, labels, layout, v2, v3, v5
+from tools.ai.synth import KINDS, gen, labels, layout, styles, v2, v3, v5, v6
 
 
 VALID_CLASSES = {0, 1, 2, 3, 255}
@@ -627,6 +627,238 @@ class TestSynthGenerator(unittest.TestCase):
         self.assertLess(sum(f["panel"] for f in ev_f) / n, 0.17)
         self.assertGreater(sum(f["colonnade"] for f in ev_f) / n, 0.04)
         self.assertLess(sum(f["colonnade"] for f in ev_f) / n, 0.13)
+
+    def test_v6_labels_and_invariants_across_kinds(self):
+        """Набор v6 на всех видах планов: только классы 0, 1, 2, 3, 255 и полные инварианты разметки."""
+        for idx, kind in enumerate(KINDS):
+            for rep in range(2):
+                seed = 80000 + idx * 50 + rep
+                force_photo = (rep == 1) if kind in ("evacuation", "bti", "colored") else None
+                rgb, lbl, meta, _ = gen.generate_sample(
+                    seed, kind=kind, force_photo=force_photo, set_version="v6",
+                )
+                uniq = set(int(v) for v in np.unique(lbl))
+                self.assertTrue(uniq.issubset(VALID_CLASSES), f"Недопустимые классы: {uniq}")
+                self._assert_sample_invariants(rgb, lbl, meta)
+
+    def test_v6_each_feature_forced_produces_tag_and_valid_labels(self):
+        """Каждый признак v6 можно включить принудительно, он дает свой тег и верную разметку."""
+        cases = [
+            ({"site": True}, "evacuation", False, ["v6-site"]),
+            ({"site": True}, "evacuation", True, ["v6-site"]),
+            ({"site": True}, "bti", False, ["v6-site"]),
+            ({"neighbours": True}, "bti", False, ["v6-neighbours"]),
+            ({"neighbours": True}, "cad", None, ["v6-neighbours"]),
+            ({"neighbours": True}, "evacuation", True, ["v6-neighbours"]),
+            ({"outside_arrows": True}, "evacuation", False, ["v6-outside-arrows"]),
+            ({"site": True, "outside_arrows": True}, "evacuation", True, ["v6-site", "v6-outside-arrows"]),
+            ({"eaves": True}, "bti", False, ["v6-eaves"]),
+            ({"eaves": True}, "colored", False, ["v6-eaves"]),
+            ({"eaves": True}, "sketch", None, ["v6-eaves"]),
+            ({"paper": True}, "bti", False, ["v6-paper"]),
+            ({"paper": True}, "evacuation", True, ["v6-paper"]),
+            ({"paper": True}, "scan", None, ["v6-paper"]),
+        ]
+        for idx, (feat_dict, kind, fp, exp_tags) in enumerate(cases):
+            rgb, lbl, meta, _ = gen.generate_sample(
+                85000 + idx * 11, kind=kind, force_photo=fp, features=dict(feat_dict),
+            )
+            for tag in exp_tags:
+                self.assertIn(tag, meta["tags"], f"Ожидался тег {tag} для {feat_dict} ({kind})")
+            self._assert_sample_invariants(rgb, lbl, meta)
+            if feat_dict == {"paper": True} and fp is False:
+                occ = float((lbl != 0).sum()) / lbl.size
+                self.assertGreater(occ, 0.28, f"Слишком малая доля здания для v6-paper: {occ:.3f}")
+                self.assertLess(occ, 0.62, f"Слишком большая доля здания для v6-paper: {occ:.3f}")
+
+    def test_v6_site_yard_and_fence_are_outside_and_class3_unchanged(self):
+        """Для v6-site двор и ограда имеют класс 0, а число пикселей класса 3 равно числу без признака."""
+        from PIL import ImageDraw as _ID
+
+        fams = ["bsp_rect", "wing_shape", "courtyard", "bsp_rect", "wing_shape", "bsp_rect"]
+        for i, fam in enumerate(fams):
+            seed = 86000 + i * 17
+            rng = random.Random(seed)
+            r6 = random.Random(seed + 101)
+            kind = "evacuation" if i % 2 == 0 else "bti"
+            plan = layout.generate_plan(rng, lang="ru", layout_family=fam, multi_building=False)
+            feats = {"site": True}
+            v6_state = {}
+            pl = v6.compute_v6_placement(r6, rng, plan, kind, False, feats, v6_state)
+            smeta = {}
+            rgb0, _ = styles.render_sheet(rng, plan, pl, kind, lang="ru", v2={"_v5_style_meta": smeta})
+            lbl0, rids0 = labels.render_labels(plan, pl)
+            pre_counts = {int(v): int((rids0 == v).sum()) for v in np.unique(rids0) if v > 0}
+            lbl_fin0, rooms0 = labels.finalize_and_extract_rooms(
+                plan, lbl0.copy(), rids0.copy(), pl.px_per_m, pre_warp_counts=pre_counts,
+            )
+
+            lbl = lbl0.copy()
+            rids = rids0.copy()
+            rgb1, v6_tags = v6.render_v6_overlays(
+                r6, rgb0, lbl, rids, pl, plan, kind, "ru", feats, v6_state, smeta=smeta,
+            )
+            self.assertIn("v6-site", v6_tags)
+            self.assertTrue(np.array_equal(lbl, lbl0), "v6-site не должен менять разметку")
+            self.assertEqual(int((lbl == 3).sum()), int((lbl0 == 3).sum()))
+
+            lbl_fin1, rooms1 = labels.finalize_and_extract_rooms(
+                plan, lbl.copy(), rids.copy(), pl.px_per_m, pre_warp_counts=pre_counts,
+            )
+            self.assertEqual(int((lbl_fin1 == 3).sum()), int((lbl_fin0 == 3).sum()))
+            self.assertEqual(len(rooms1), len(rooms0))
+
+            # Все нарисованные пиксели ограды и двора имеют класс 0 и не касаются стен здания.
+            changed = np.any(np.asarray(rgb1) != np.asarray(rgb0), axis=2)
+            self.assertGreater(int(changed.sum()), 40)
+            self.assertTrue(np.all(lbl[changed] == 0), "Элементы v6-site попали не в класс 0")
+            near1 = v2._box_any(lbl0 != 0, 1)
+            self.assertFalse(np.any(changed & near1), "Линия v6-site коснулась наружной стены")
+
+            # Вся область двора внутри контура ограды (вне здания) имеет класс 0.
+            fence_poly = v6_state["site"]["fence_poly"]
+            y_im = Image.new("L", (pl.W, pl.H), 0)
+            _ID.Draw(y_im).polygon(fence_poly, fill=1)
+            yard_mask = (np.asarray(y_im, dtype=np.uint8) > 0) & (lbl0 == 0)
+            self.assertGreater(int(yard_mask.sum()), 300, "Двор внутри ограды слишком мал")
+            self.assertTrue(np.all(lbl[yard_mask] == 0), "Двор внутри ограды должен быть классом 0")
+
+    def test_v6_never_draws_over_building_and_no_lines_touch_wall(self):
+        """Признаки v6 не рисуют поверх здания; линии (кроме ступеней/пандусов) не касаются наружных стен."""
+        for idx, feat in enumerate(("site", "neighbours", "outside_arrows", "eaves", "paper")):
+            seed = 87000 + idx * 23
+            rng = random.Random(seed)
+            r6 = random.Random(seed + 37)
+            kind = "evacuation" if feat in ("site", "outside_arrows") else "bti"
+            plan = layout.generate_plan(rng, lang="ru", layout_family="bsp_rect", multi_building=False)
+            feats = {feat: True}
+            v6_state = {}
+            pl = v6.compute_v6_placement(r6, rng, plan, kind, False, feats, v6_state)
+            smeta = {}
+            rgb0, _ = styles.render_sheet(rng, plan, pl, kind, lang="ru", v2={"_v5_style_meta": smeta})
+            lbl0, rids0 = labels.render_labels(plan, pl)
+
+            lbl = lbl0.copy()
+            rids = rids0.copy()
+            rgb1, tags = v6.render_v6_overlays(
+                r6, rgb0, lbl, rids, pl, plan, kind, "ru", feats, v6_state, smeta=smeta,
+            )
+            self.assertTrue(tags, f"Признак {feat} не сработал")
+            self.assertTrue(np.array_equal(lbl, lbl0))
+            changed = np.any(np.asarray(rgb1) != np.asarray(rgb0), axis=2)
+            self.assertTrue(changed.any())
+            self.assertFalse(np.any(changed & (lbl0 != 0)), f"{feat} нарисовал поверх здания")
+            if feat in ("site", "neighbours", "outside_arrows"):
+                near1 = v2._box_any(lbl0 != 0, 1)
+                self.assertFalse(np.any(changed & near1), f"{feat} коснулся наружной стены")
+
+    def test_v6_leaves_v1_to_v5_unchanged_and_writes_index_stats(self):
+        """Наборы v1-v5 побайтово не меняются при тех же seed, а v6 пишет статистику v6Features в index.json."""
+        expected_hashes = {
+            "v1": {
+                5: ("8af736c5ffacd786", "46d30e17b3b791ff", "c77780f61e5ef99f"),
+                12: ("a0d584151118a803", "f11faffe395c9506", "ff993476900eec2a"),
+                101: ("021d4300f85c9fc1", "2863b572d834c593", "bb13fcc36e35dfa0"),
+                202: ("19d10f1045873792", "2f28895a72efa052", "831256657782d8d4"),
+                303: ("59853059141c5b49", "8b5e38a58d2fbf0f", "b11cf30f54370f6b"),
+            },
+            "v2": {
+                5: ("8af736c5ffacd786", "46d30e17b3b791ff", "c77780f61e5ef99f"),
+                12: ("da12babd52f1c755", "aeccb47be3c14b14", "bea113437c491d8b"),
+                101: ("021d4300f85c9fc1", "2863b572d834c593", "bb13fcc36e35dfa0"),
+                202: ("9e2cfa99e2749191", "2f28895a72efa052", "abfdec62aa055726"),
+                303: ("3fd2ceefb21e5dc5", "8b5e38a58d2fbf0f", "c31353f677105577"),
+            },
+            "v3": {
+                5: ("34a3b5cd919d5343", "46d30e17b3b791ff", "e7eabf6fe166a144"),
+                12: ("da12babd52f1c755", "aeccb47be3c14b14", "bea113437c491d8b"),
+                101: ("8620ff9ecffd2314", "2863b572d834c593", "dca167834fe92337"),
+                202: ("9e2cfa99e2749191", "2f28895a72efa052", "abfdec62aa055726"),
+                303: ("3e5d4b891ee99947", "8b5e38a58d2fbf0f", "fc539a18f97d78d2"),
+            },
+            "v4": {
+                5: ("ec1dabf2da7dcc31", "46d30e17b3b791ff", "dc31c9c0f594d065"),
+                12: ("e1275bf540e9a434", "aeccb47be3c14b14", "91f7765a3d4bee92"),
+                101: ("929446195f34ad30", "2863b572d834c593", "64b7b544754ddf65"),
+                202: ("9e2cfa99e2749191", "2f28895a72efa052", "abfdec62aa055726"),
+                303: ("3e5d4b891ee99947", "8b5e38a58d2fbf0f", "fc539a18f97d78d2"),
+            },
+            "v5": {
+                5: ("05c02438af732180", "4dc4de5ac238c00e", "6c0acd51315c4439"),
+                12: ("6fa4c085c52f205b", "aeccb47be3c14b14", "93e454ef22ab4f40"),
+                101: ("929446195f34ad30", "2863b572d834c593", "64b7b544754ddf65"),
+                202: ("9e2cfa99e2749191", "2f28895a72efa052", "abfdec62aa055726"),
+                303: ("3e5d4b891ee99947", "8b5e38a58d2fbf0f", "fc539a18f97d78d2"),
+            },
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            for sv, seed_map in expected_hashes.items():
+                sub = os.path.join(tmp, sv)
+                os.makedirs(sub)
+                for s, (h_jpg, h_png, h_json) in seed_map.items():
+                    rgb, lbl, meta, jq = gen.generate_sample(s, set_version=sv)
+                    self.assertFalse(any(t.startswith("v6-") for t in meta["tags"]))
+                    gen.save_sample(sub, s, rgb, lbl, meta, jq)
+                    for ext, h_exp in (("jpg", h_jpg), ("png", h_png), ("json", h_json)):
+                        p = os.path.join(sub, f"{s:06d}.{ext}")
+                        with open(p, "rb") as f:
+                            h_got = hashlib.sha256(f.read()).hexdigest()[:16]
+                        self.assertEqual(h_got, h_exp, f"Файл {sv} .{ext} изменился при seed={s}")
+
+            # Если в v6 ни один признак v6 не сработал, пример полностью совпадает с v5 (независимый r6).
+            found_same = False
+            for s in range(1, 60):
+                rgb5, lbl5, meta5, jq5 = gen.generate_sample(s, set_version="v5")
+                rgb6, lbl6, meta6, jq6 = gen.generate_sample(s, set_version="v6")
+                if not any(t.startswith("v6-") for t in meta6["tags"]):
+                    found_same = True
+                    self.assertEqual(jq5, jq6)
+                    self.assertEqual(meta5, meta6)
+                    self.assertTrue(np.array_equal(lbl5, lbl6))
+                    self.assertTrue(np.array_equal(np.asarray(rgb5), np.asarray(rgb6)))
+                    break
+            self.assertTrue(found_same, "Не найден пример без признаков v6 для проверки независимости r6")
+
+            # Мини-набор v6 пишет v6Features и v6FeatureFractions в index.json.
+            summary = gen.generate_dataset(
+                out_root=tmp, set_name="mini-v6", train_count=14, val_count=4,
+                seed=999, workers=1, set_version="v6",
+            )
+            self.assertEqual(summary["setVersion"], "v6")
+            with open(os.path.join(tmp, "mini-v6", "train", "index.json"), encoding="utf-8") as f:
+                idx_data = json.load(f)
+            self.assertIn("v6Features", idx_data)
+            self.assertIn("v6FeatureFractions", idx_data)
+            self.assertIn("v6AnyFeatureFraction", idx_data)
+            self.assertIn("v6FeatureRates", idx_data["params"])
+
+    def test_v6_feature_picker_rates(self):
+        """Частоты выбора признаков v6 близки к заданным в FEATURE_RATES."""
+        n = 1000
+        ev_f = [v6.pick_features(random.Random(i), "evacuation", False) for i in range(n)]
+        bti_f = [v6.pick_features(random.Random(i), "bti", False) for i in range(n)]
+        col_f = [v6.pick_features(random.Random(i), "colored", False) for i in range(n)]
+
+        ev_site = sum(f["site"] for f in ev_f)
+        ev_arr = sum(f["outside_arrows"] for f in ev_f)
+        self.assertGreater(ev_site / n, 0.32)
+        self.assertLess(ev_site / n, 0.46)
+        self.assertGreater(ev_arr / max(1, ev_site), 0.34)
+        self.assertLess(ev_arr / max(1, ev_site), 0.50)
+        self.assertTrue(all(f["site"] for f in ev_f if f["outside_arrows"]))
+        self.assertEqual(sum(f["outside_arrows"] for f in bti_f), 0)
+
+        self.assertGreater(sum(f["site"] for f in bti_f) / n, 0.21)
+        self.assertLess(sum(f["site"] for f in bti_f) / n, 0.33)
+        self.assertGreater(sum(f["neighbours"] for f in bti_f) / n, 0.17)
+        self.assertLess(sum(f["neighbours"] for f in bti_f) / n, 0.28)
+        self.assertGreater(sum(f["eaves"] for f in bti_f) / n, 0.19)
+        self.assertLess(sum(f["eaves"] for f in bti_f) / n, 0.31)
+
+        self.assertGreater(sum(f["site"] for f in col_f) / n, 0.10)
+        self.assertLess(sum(f["site"] for f in col_f) / n, 0.21)
+        self.assertGreater(sum(f["paper"] for f in col_f) / n, 0.11)
+        self.assertLess(sum(f["paper"] for f in col_f) / n, 0.21)
 
 
 if __name__ == "__main__":
