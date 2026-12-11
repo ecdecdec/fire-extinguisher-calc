@@ -24,10 +24,12 @@
  *     огнетушителей и в проверку расстояния не входят.
  */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./norms.js'), require('./engine.js'), require('./signs.js'));
-  else root.FirePlan = factory(root.FireNorms, root.FireEngine, root.FireSigns);
-}(typeof self !== 'undefined' ? self : this, function (N, E, S) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./norms.js'), require('./engine.js'), require('./signs.js'), require('./texts-kk.js'));
+  else root.FirePlan = factory(root.FireNorms, root.FireEngine, root.FireSigns, root.FireTextsKk);
+}(typeof self !== 'undefined' ? self : this, function (N, E, S, KK) {
   'use strict';
+
+  function isKk(lang) { return lang === 'kk' && !!KK; }
 
   const MAX_RECTS = 150;   // больше помещений на одном этаже на схеме не рисуется
   const MAX_CELLS = 3000;  // на столько клеток делится этаж при проверке расстояния
@@ -68,7 +70,8 @@
 
   // Каждая копия помещения (строка с количеством) — отдельный прямоугольник.
   // Помещение с загруженного плана — его настоящий контур на своём месте.
-  function instances(floor, building, floorIndex) {
+  function instances(floor, building, floorIndex, lang) {
+    const kk = isKk(lang);
     const list = [];
     let skipped = 0, nextNo = 1;
     const bp = blueprintOf(floor), shapes = {};
@@ -79,7 +82,7 @@
       const t5 = N.TABLE5[r.t5] ? r.t5 : '';
       const category = t5 ? 'PUB' : (N.CATEGORIES[r.category] ? r.category : 'PUB');
       const id = r.id || ('r' + (floorIndex || 0) + '_' + ri);
-      const name = (r.name || '').trim() || (r.fallbackName || '').trim() || ('Помещение ' + (ri + 1));
+      const name = (r.name || '').trim() || (r.fallbackName || '').trim() || (kk ? KK.engine.defaultRoom(ri + 1) : ('Помещение ' + (ri + 1)));
       const copies = E.countOf(r);
       const shape = bp && r.bp !== undefined && r.bp !== null ? shapes[r.bp] : null;
       for (let i = 0; i < copies; i++) {
@@ -684,13 +687,16 @@
 
   // Проверка объекта: по каждому этажу — схема с отмеченными огнетушителями и
   // нарушения. level: 'bad' — нарушение, 'warn' — проверить на месте.
-  function audit(input, result) {
+  function audit(input, result, options) {
+    const lang = (options && options.lang) || (result && result.options && result.options.lang) || 'ru';
+    const kk = isKk(lang);
+    const capRe = kk ? /^[А-ЯЁӘҒҚҢӨҰҮҺІ][а-яёәғқңөұүһі]/ : /^[А-ЯЁ][а-яё]/;
     const out = { floors: [], findings: [], checked: 0, total: 0, status: 'none' };
     const building = result.building;
     ((input && input.floors) || []).forEach(function (floor, fi) {
       const fr = result.floors[fi];
       if (!fr) return;
-      const inst = instances(floor, building, fi);
+      const inst = instances(floor, building, fi, lang);
       const rects = layout(inst.list, floor.plan && floor.plan.pos);
       const fa = scene(rects, floor.plan && floor.plan.ext);
       fa.id = fr.id;
@@ -705,7 +711,7 @@
       // text — то и другое одной фразой; action — что сделать; room — помещение, если нарушение в нём.
       function add(level, what, ref, extra) {
         const place = (extra && extra.place) || '';
-        const text = place ? place + ': ' + (/^[А-ЯЁ][а-яё]/.test(what) ? what.charAt(0).toLowerCase() + what.slice(1) : what) : what;
+        const text = place ? place + ': ' + (capRe.test(what) ? what.charAt(0).toLowerCase() + what.slice(1) : what) : what;
         const f = Object.assign({ level: level, floorId: fr.id, floor: fr.name, text: text, what: what, place: place, ref: ref, kind: '', action: '', room: '' }, extra || {});
         fa.findings.push(f);
         out.findings.push(f);
@@ -715,7 +721,7 @@
         const set = {};
         fr.units.forEach(function (u) { u.lines.forEach(function (l) { if (l.kind === 'portable' && l.agent === agent) set[l.code] = true; }); });
         const list = Object.keys(set);
-        return list.length ? ' (' + list.join(' или ') + ')' : '';
+        return list.length ? ' (' + list.join(kk ? KK.plan.codesOr : ' или ') + ')' : '';
       }
       if (fr.units.length) out.total += 1;
 
@@ -725,15 +731,29 @@
         const c = fr.check;
         // минимум на этаж: в общественном здании — п. 5; в остальных он применён по параметру расчёта
         const min = fr.units.filter(function (u) { return u.kind === 'floorMin'; })[0];
-        const ref = !min ? 'Прил. 3, п. 3' : (min.byRules ? 'Прил. 3, п. 3 и п. 5' : 'Прил. 3, п. 3; минимум на этаж: параметр расчёта');
+        const ref = kk
+          ? (!min ? KK.REFS.app3p3 : (min.byRules ? KK.REFS.app3p3p5 : KK.REFS.app3p3opt))
+          : (!min ? 'Прил. 3, п. 3' : (min.byRules ? 'Прил. 3, п. 3 и п. 5' : 'Прил. 3, п. 3; минимум на этаж: параметр расчёта'));
         if (c.deficitOP > 0) {
-          add('bad', 'Недостаточно порошковых огнетушителей (ОП): установлено ' + c.installedOP + ' из ' + c.requiredOP + ' ' + E.plural(c.requiredOP, 'требуемого', 'требуемых', 'требуемых') + '.', ref, {
-            kind: 'deficit', action: 'Установить ещё ' + c.deficitOP + ' ' + E.plural(c.deficitOP, 'порошковый огнетушитель', 'порошковых огнетушителя', 'порошковых огнетушителей') + codesOf('powder')
+          add('bad', kk
+            ? KK.plan.deficitOPWhat(c.installedOP, c.requiredOP)
+            : ('Недостаточно порошковых огнетушителей (ОП): установлено ' + c.installedOP + ' из ' + c.requiredOP + ' ' + E.plural(c.requiredOP, 'требуемого', 'требуемых', 'требуемых') + '.'),
+          ref, {
+            kind: 'deficit',
+            action: kk
+              ? KK.plan.deficitOPAction(c.deficitOP, codesOf('powder'))
+              : ('Установить ещё ' + c.deficitOP + ' ' + E.plural(c.deficitOP, 'порошковый огнетушитель', 'порошковых огнетушителя', 'порошковых огнетушителей') + codesOf('powder'))
           });
         }
         if (c.deficitOU > 0) {
-          add('bad', 'Недостаточно углекислотных огнетушителей (ОУ): установлено ' + c.installedOU + ' из ' + c.requiredOU + ' ' + E.plural(c.requiredOU, 'требуемого', 'требуемых', 'требуемых') + '.', ref, {
-            kind: 'deficit', action: 'Установить ещё ' + c.deficitOU + ' ' + E.plural(c.deficitOU, 'углекислотный огнетушитель', 'углекислотных огнетушителя', 'углекислотных огнетушителей') + codesOf('co2')
+          add('bad', kk
+            ? KK.plan.deficitOUWhat(c.installedOU, c.requiredOU)
+            : ('Недостаточно углекислотных огнетушителей (ОУ): установлено ' + c.installedOU + ' из ' + c.requiredOU + ' ' + E.plural(c.requiredOU, 'требуемого', 'требуемых', 'требуемых') + '.'),
+          ref, {
+            kind: 'deficit',
+            action: kk
+              ? KK.plan.deficitOUAction(c.deficitOU, codesOf('co2'))
+              : ('Установить ещё ' + c.deficitOU + ' ' + E.plural(c.deficitOU, 'углекислотный огнетушитель', 'углекислотных огнетушителя', 'углекислотных огнетушителей') + codesOf('co2'))
           });
         }
       }
@@ -746,8 +766,13 @@
         // если по табл. 1 для этого помещения порошковый нужен (углекислотный не закрывает класс пожара) — не нарушение
         if (unit && unit.lines.some(function (l) { return l.agent === 'powder'; })) return;
         seen[e.rect.roomId] = true;
-        add('bad', 'Установлен порошковый огнетушитель в помещении с электронным оборудованием.', 'Прил. 3, п. 9; СТ РК 1487-2006',
-          { kind: 'powder', room: e.rect.name, place: '«' + e.rect.name + '»', action: 'Заменить порошковый огнетушитель углекислотным (ОУ)' });
+        add('bad',
+          kk ? KK.plan.powderSensitiveWhat : 'Установлен порошковый огнетушитель в помещении с электронным оборудованием.',
+          kk ? KK.REFS.app3p9st : 'Прил. 3, п. 9; СТ РК 1487-2006',
+          {
+            kind: 'powder', room: e.rect.name, place: '«' + e.rect.name + '»',
+            action: kk ? KK.plan.powderSensitiveAction : 'Заменить порошковый огнетушитель углекислотным (ОУ)'
+          });
       });
 
       // расстояние до огнетушителя — только если на схеме что-то отмечено
@@ -763,14 +788,20 @@
         order.forEach(function (id) {
           const g = byRoom[id];
           const pct = Math.max(1, Math.round(100 * g.bad / g.area));
+          const farText = fmt(Math.ceil(g.far * 10) / 10);
           add(g.approx ? 'warn' : 'bad',
-            'Расстояние до ближайшего огнетушителя достигает ' + fmt(Math.ceil(g.far * 10) / 10) + ' м при норме не более ' + g.limit + ' м, вне нормы ' + pct + ' % площади.' +
-            (g.approx ? ' Размеры помещения не заданы, оценка приблизительная.' : ''),
-            'Прил. 3, п. 4', {
-              kind: 'distance', room: g.name, place: '«' + g.name + '»' + (g.copies > 1 ? ' (' + g.n + ' из ' + g.copies + ')' : ''),
-              action: g.approx
-                ? 'Проверить на месте расстояние до огнетушителя (не более ' + g.limit + ' м)'
-                : 'Установить дополнительный огнетушитель или переместить имеющийся, чтобы расстояние не превышало ' + g.limit + ' м'
+            kk
+              ? KK.plan.distanceWhat(farText, g.limit, pct, g.approx)
+              : ('Расстояние до ближайшего огнетушителя достигает ' + farText + ' м при норме не более ' + g.limit + ' м, вне нормы ' + pct + ' % площади.' +
+                (g.approx ? ' Размеры помещения не заданы, оценка приблизительная.' : '')),
+            kk ? KK.REFS.app3p4 : 'Прил. 3, п. 4', {
+              kind: 'distance', room: g.name,
+              place: kk ? KK.plan.distancePlace(g.name, g.n, g.copies) : ('«' + g.name + '»' + (g.copies > 1 ? ' (' + g.n + ' из ' + g.copies + ')' : '')),
+              action: kk
+                ? KK.plan.distanceAction(g.limit, g.approx)
+                : (g.approx
+                  ? 'Проверить на месте расстояние до огнетушителя (не более ' + g.limit + ' м)'
+                  : 'Установить дополнительный огнетушитель или переместить имеющийся, чтобы расстояние не превышало ' + g.limit + ' м')
             });
         });
       }
@@ -787,13 +818,57 @@
     return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
+  // Оценка ширины строки в шрифте Tinos (с небольшим запасом, чтобы текст не выходил за стену).
+  function textWidth(str, fs) {
+    let em = 0;
+    for (let i = 0; i < str.length; i++) {
+      const ch = str.charAt(i);
+      if (' .,;:!ilIІі1()-–'.indexOf(ch) >= 0) em += 0.33;
+      else if ('ЖМФШЩЫЮWMжмфшщыюwm'.indexOf(ch) >= 0) em += 0.78;
+      else if (/[A-ZА-ЯЁӘҒҚҢӨҰҮҺ]/.test(ch)) em += 0.68;
+      else em += 0.54;
+    }
+    return em * fs * 1.06;
+  }
+
+  // Перенос названия на две строки по пробелам (слова не разрываются).
+  function splitTwoLines(name) {
+    const words = String(name || '').trim().split(/\s+/).filter(Boolean);
+    if (words.length < 2) return null;
+    let best = null, bestW = Infinity;
+    for (let i = 1; i < words.length; i++) {
+      const a = words.slice(0, i).join(' ');
+      const b = words.slice(i).join(' ');
+      const w = Math.max(textWidth(a, 1), textWidth(b, 1));
+      if (w < bestW) { bestW = w; best = [a, b]; }
+    }
+    return best;
+  }
+
+  function boxesOverlap(a, b) {
+    return a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+  }
+
+  function signBoxAt(sx, sy, t) {
+    const half = SIGN_PT / 2;
+    const badge = !!S.item(t).badge;
+    return {
+      x0: sx - half - 1,
+      y0: sy - half - 1,
+      x1: sx + (badge ? SIGN_PT * 0.76 : half) + 1,
+      y1: sy + (badge ? SIGN_PT * 0.76 : half) + 1
+    };
+  }
+
   // Рисунок, как в служебном документе: шрифт отчёта (Tinos), чёрные контуры, места дальше
   // нормы — серым. Цветные только знаки, как требует ГОСТ 12.4.026-2015: огнетушитель —
   // красный знак F04 с буквой типа (П — порошковый, У — углекислотный), пожарный кран,
   // кнопка, телефон, щит — красные знаки, эвакуационный выход — зелёный.
-  // sc — сцена этажа (scene); width, maxHeight — в пунктах. Возвращает { svg, width, height }.
+  // sc: сцена этажа (scene); width, maxHeight: в пунктах.
+  // Возвращает { svg, width, height, rooms } (rooms: помещения, подписанные номером).
   function svg(sc, width, maxHeight) {
     const FONT = 'Tinos';
+    const FS_STEPS = [6.5, 6.0, 5.5, 5.0, 4.5];
     const v = view(sc.box);
     let W = width, k = W / v.w;
     if (v.h * k > maxHeight) { k = maxHeight / v.h; W = v.w * k; }
@@ -811,31 +886,240 @@
     gaps(sc).forEach(function (u) {
       p.push('<rect x="' + X(u.x) + '" y="' + Y(u.y) + '" width="' + Len(u.w) + '" height="' + Len(u.h) + '" fill="#000000" fill-opacity="0.22"/>');
     });
-    const fs = 6.5;
-    sc.rects.forEach(function (r) {
-      const max = Math.floor((Len(r.w) - 5) / (fs * 0.56));
-      if (Len(r.h) < fs * 1.6 || max < 3) return;
-      const label = r.name.length <= max ? r.name : r.name.slice(0, max - 1) + '.';
-      // у контура с плана подпись — в самой просторной точке помещения, иначе — в левом верхнем углу
-      if (r.poly) p.push('<text x="' + X(r.lx) + '" y="' + round(Y(r.ly) + fs * 0.35, 2) + '" text-anchor="middle" font-family="' + FONT + '" font-size="' + fs + '" fill="#222222">' + esc(label) + '</text>');
-      else p.push('<text x="' + round(X(r.x) + 2.5, 2) + '" y="' + round(Y(r.y) + fs + 1.5, 2) + '" font-family="' + FONT + '" font-size="' + fs + '" fill="#222222">' + esc(label) + '</text>');
+
+    // Позиции знаков в координатах рисунка (при пересечении с подписью знак можно сдвинуть внутри помещения).
+    const marks = sc.ext.filter(function (e) { return !e.isExt; }).concat(extOnly(sc.ext)).map(function (e) {
+      return { e: e, sx: X(e.x), sy: Y(e.y) };
     });
+
+    function signBoxes(skipMark) {
+      const out = [];
+      for (let i = 0; i < marks.length; i++) {
+        if (marks[i] === skipMark) continue;
+        out.push(signBoxAt(marks[i].sx, marks[i].sy, marks[i].e.t));
+      }
+      return out;
+    }
+
+    function boxInRoom(r, box, rx, ry, rw, rh) {
+      const m = Math.min(1.2, rw * 0.05, rh * 0.05);
+      if (box.x0 < rx + m || box.x1 > rx + rw - m || box.y0 < ry + m || box.y1 > ry + rh - m) return false;
+      if (!r.poly) return true;
+      const xs = [box.x0, (box.x0 + box.x1) / 2, box.x1];
+      const ys = [box.y0, (box.y0 + box.y1) / 2, box.y1];
+      for (let i = 0; i < 3; i++) {
+        for (let j = 0; j < 3; j++) {
+          if (!inPoly(r.poly, v.x + xs[i] / k, v.y + ys[j] / k)) return false;
+        }
+      }
+      return true;
+    }
+
+    function candidatesFor(r, lw, lh, rx, ry, rw, rh) {
+      const pad = Math.min(2.2, rw * 0.08, rh * 0.1);
+      const list = [];
+      if (r.poly) {
+        const cx = X(r.lx), cy = Y(r.ly);
+        const dirs = [
+          [0, 0], [0, -1], [0, 1], [-1, 0], [1, 0],
+          [-1, -1], [1, -1], [-1, 1], [1, 1]
+        ];
+        const steps = [0, 0.14, 0.26, 0.36];
+        for (let s = 0; s < steps.length; s++) {
+          for (let d = 0; d < dirs.length; d++) {
+            if (s === 0 && d > 0) break;
+            if (s > 0 && d === 0) continue;
+            const bx = cx + dirs[d][0] * rw * steps[s] - lw / 2;
+            const by = cy + dirs[d][1] * rh * steps[s] - lh / 2;
+            list.push({ x0: bx, y0: by, x1: bx + lw, y1: by + lh, align: 'middle' });
+          }
+        }
+        return list;
+      }
+      const xL = rx + pad, xC = rx + (rw - lw) / 2, xR = rx + rw - pad - lw;
+      const yT = ry + pad, yM = ry + (rh - lh) / 2, yB = ry + rh - pad - lh;
+      const anchors = [
+        [xL, yT, 'start'], [xL, yB, 'start'], [xC, yM, 'middle'],
+        [xR, yT, 'end'], [xR, yB, 'end'], [xC, yT, 'middle'], [xC, yB, 'middle'],
+        [xL, yM, 'start'], [xR, yM, 'end']
+      ];
+      anchors.forEach(function (a) { list.push({ x0: a[0], y0: a[1], x1: a[0] + lw, y1: a[1] + lh, align: a[2] }); });
+      // дополнительная сетка по помещению, если опорные точки заняты знаками
+      const availW = rw - 2 * pad - lw, availH = rh - 2 * pad - lh;
+      if (availW >= 0 && availH >= 0) {
+        for (let gy = 0; gy <= 4; gy++) {
+          for (let gx = 0; gx <= 4; gx++) {
+            const bx = rx + pad + availW * gx / 4;
+            const by = ry + pad + availH * gy / 4;
+            list.push({ x0: bx, y0: by, x1: bx + lw, y1: by + lh, align: 'middle' });
+          }
+        }
+      }
+      return list;
+    }
+
+    function placeLines(r, lines, fs, rx, ry, rw, rh, boxes) {
+      let lw = 0;
+      for (let i = 0; i < lines.length; i++) lw = Math.max(lw, textWidth(lines[i], fs));
+      const lineStep = fs * 1.15;
+      const lh = lines.length === 1 ? fs * 1.1 : fs * 1.1 + lineStep * (lines.length - 1);
+      if (lw > rw - 2 || lh > rh - 1.5) return null;
+      const cands = candidatesFor(r, lw, lh, rx, ry, rw, rh);
+      for (let i = 0; i < cands.length; i++) {
+        const box = cands[i];
+        if (!boxInRoom(r, box, rx, ry, rw, rh)) continue;
+        let hit = false;
+        for (let j = 0; j < boxes.length; j++) {
+          if (boxesOverlap(box, boxes[j])) { hit = true; break; }
+        }
+        if (!hit) return { lines: lines, fs: fs, box: box, lineStep: lineStep };
+      }
+      return null;
+    }
+
+    function tryFullName(r, rx, ry, rw, rh, boxes) {
+      const name = String(r.name || '').trim();
+      if (!name) return null;
+      // 1. В одну строку, уменьшая кегль до минимума
+      for (let i = 0; i < FS_STEPS.length; i++) {
+        const fit = placeLines(r, [name], FS_STEPS[i], rx, ry, rw, rh, boxes);
+        if (fit) return fit;
+      }
+      // 2. В две строки по словам, без разрыва слова
+      const two = splitTwoLines(name);
+      if (two) {
+        for (let i = 0; i < FS_STEPS.length; i++) {
+          const fit = placeLines(r, two, FS_STEPS[i], rx, ry, rw, rh, boxes);
+          if (fit) return fit;
+        }
+      }
+      return null;
+    }
+
+    // Попытка сдвинуть один знак внутри помещения r так, чтобы он не перекрывал подпись labelBox.
+    function tryNudgeMark(r, mark, rx, ry, rw, rh, labelBox) {
+      const others = signBoxes(mark);
+      const pts = [];
+      const inset = Math.min(2.5, rw * 0.2, rh * 0.2);
+      const xs = [rx + inset, rx + rw / 2, rx + rw - inset];
+      const ys = [ry + inset, ry + rh / 2, ry + rh - inset];
+      for (let yi = 0; yi < ys.length; yi++) {
+        for (let xi = 0; xi < xs.length; xi++) {
+          pts.push([xs[xi], ys[yi]]);
+        }
+      }
+      // сортируем от ближайшего к исходному положению знака
+      pts.sort(function (a, b) {
+        return Math.hypot(a[0] - mark.sx, a[1] - mark.sy) - Math.hypot(b[0] - mark.sx, b[1] - mark.sy);
+      });
+      for (let i = 0; i < pts.length; i++) {
+        const nx = pts[i][0], ny = pts[i][1];
+        if (r.poly && !inPoly(r.poly, v.x + nx / k, v.y + ny / k)) continue;
+        const nb = signBoxAt(nx, ny, mark.e.t);
+        if (boxesOverlap(nb, labelBox)) continue;
+        let hitOther = false;
+        for (let j = 0; j < others.length; j++) {
+          if (boxesOverlap(nb, others[j])) { hitOther = true; break; }
+        }
+        if (!hitOther) {
+          for (let j = 0; j < placedLabels.length; j++) {
+            if (boxesOverlap(nb, placedLabels[j].box)) { hitOther = true; break; }
+          }
+        }
+        if (!hitOther) return { sx: nx, sy: ny };
+      }
+      return null;
+    }
+
+    const roomsLegend = [];
+    const placedLabels = [];
+
+    sc.rects.forEach(function (r) {
+      const rx = X(r.x), ry = Y(r.y), rw = Len(r.w), rh = Len(r.h);
+      const boxes = signBoxes(null);
+      let placed = tryFullName(r, rx, ry, rw, rh, boxes);
+      let usedNumber = false;
+
+      // Если полное название помещается в помещение, но мешает единственный знак этого помещения, сдвигаем знак.
+      const ownMarks = marks.filter(function (m) { return m.e.k === r.key; });
+      if (!placed && ownMarks.length === 1) {
+        const freeBoxes = signBoxes(ownMarks[0]);
+        const fitWithout = tryFullName(r, rx, ry, rw, rh, freeBoxes);
+        if (fitWithout) {
+          const moved = tryNudgeMark(r, ownMarks[0], rx, ry, rw, rh, fitWithout.box);
+          if (moved) {
+            ownMarks[0].sx = round(moved.sx, 2);
+            ownMarks[0].sy = round(moved.sy, 2);
+            placed = fitWithout;
+          }
+        }
+      }
+
+      // 3. Номер помещения на схеме и полное название в пояснении под схемой этажа.
+      if (!placed) {
+        const noText = String(r.no);
+        const curBoxes = signBoxes(null);
+        const numSizes = [6.5, 6.0, 5.5, 5.0, 4.5, 4.0];
+        for (let i = 0; i < numSizes.length && !placed; i++) {
+          placed = placeLines(r, [noText], numSizes[i], rx, ry, rw, rh, curBoxes);
+        }
+        if (!placed && ownMarks.length === 1) {
+          const freeBoxes = signBoxes(ownMarks[0]);
+          for (let i = 0; i < numSizes.length && !placed; i++) {
+            const fitWithout = placeLines(r, [noText], numSizes[i], rx, ry, rw, rh, freeBoxes);
+            if (fitWithout) {
+              const moved = tryNudgeMark(r, ownMarks[0], rx, ry, rw, rh, fitWithout.box);
+              if (moved) {
+                ownMarks[0].sx = round(moved.sx, 2);
+                ownMarks[0].sy = round(moved.sy, 2);
+                placed = fitWithout;
+              }
+            }
+          }
+        }
+        if (placed) usedNumber = true;
+      }
+
+      if (placed) {
+        placedLabels.push(placed);
+        if (usedNumber) roomsLegend.push({ no: r.no, name: r.name });
+      }
+    });
+
+    placedLabels.forEach(function (pl) {
+      const box = pl.box;
+      const anchor = pl.lines.length > 1 ? 'middle' : pl.box.align;
+      const tx = anchor === 'middle' ? round((box.x0 + box.x1) / 2, 2)
+        : (anchor === 'end' ? round(box.x1, 2) : round(box.x0, 2));
+      const anchorAttr = anchor === 'start' ? '' : (' text-anchor="' + anchor + '"');
+      for (let i = 0; i < pl.lines.length; i++) {
+        const ty = round(box.y0 + pl.fs * 0.9 + i * pl.lineStep, 2);
+        p.push('<text x="' + tx + '" y="' + ty + '"' + anchorAttr + ' font-family="' + FONT + '" font-size="' + pl.fs + '" fill="#222222">' + esc(pl.lines[i]) + '</text>');
+      }
+    });
+
     // огнетушители поверх прочих знаков: они главное на схеме
-    sc.ext.filter(function (e) { return !e.isExt; }).concat(extOnly(sc.ext)).forEach(function (e) {
-      p.push(S.svgAt(e.t, X(e.x), Y(e.y), SIGN_PT, FONT));
+    marks.forEach(function (m) {
+      p.push(S.svgAt(m.e.t, m.sx, m.sy, SIGN_PT, FONT));
     });
     p.push('</svg>');
-    return { svg: p.join(''), width: round(W, 2), height: round(H, 2) };
+    return { svg: p.join(''), width: round(W, 2), height: round(H, 2), rooms: roomsLegend };
   }
 
   const SIGN_PT = 10.5; // сторона знака на схеме в PDF, пунктов (около 3,7 мм)
 
   // Условные обозначения для PDF: знаки слева, расшифровка справа, шрифт отчёта.
   // kinds — виды знаков (kindsOf); extra — строки без знака (круг, заливка). width — в пунктах.
-  function legendSvg(kinds, extra, width) {
+  function legendSvg(kinds, extra, width, lang) {
+    const kk = isKk(lang);
     const FONT = 'Tinos', fs = 8.5, rowH = 15, colW = width / 2;
-    const rows = kinds.map(function (t) { return { t: t, text: S.item(t).name + (S.item(t).badge ? ' (буква ' + S.item(t).badge + ')' : '') + ', знак ' + S.item(t).sign }; })
-      .concat((extra || []).map(function (x) { return { draw: x.draw, text: x.text }; }));
+    const rows = kinds.map(function (t) {
+      const it = S.item(t);
+      const text = kk
+        ? KK.plan.legendItem(t, it.sign, it.badge)
+        : (it.name + (it.badge ? ' (буква ' + it.badge + ')' : '') + ', знак ' + it.sign);
+      return { t: t, text: text };
+    }).concat((extra || []).map(function (x) { return { draw: x.draw, text: x.text }; }));
     const per = Math.ceil(rows.length / 2), H = per * rowH + 2;
     const p = ['<svg xmlns="http://www.w3.org/2000/svg" width="' + round(width, 2) + '" height="' + H + '" viewBox="0 0 ' + round(width, 2) + ' ' + H + '">'];
     rows.forEach(function (r, i) {
