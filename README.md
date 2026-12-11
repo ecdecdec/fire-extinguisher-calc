@@ -124,7 +124,6 @@
 
 ## Лицензии сторонних материалов
 
-- Шрифт интерфейса **IBM Plex Sans / IBM Plex Mono** (Copyright 2018 IBM Corp.) используется по лицензии SIL Open Font License 1.1 (`vendor/fonts/LICENSE.txt`).
 - Шрифт PDF-отчёта **Tinos** (Steve Matteson, Ascender Corp.) используется по лицензии SIL Open Font License 1.1 (`vendor/fonts/Tinos-OFL.txt`).
 - Оформление интерфейса версии 1.x выполнено с использованием руководства [unslop](https://github.com/heydamir/unslop) (Damir Sokolovsky, `@heydamir`, лицензия [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)).
 - Векторные символы знаков безопасности ISO 7010 (`F001`, `F002`, `F004`, `F006`, `E001`) взяты из Wikimedia Commons (общественное достояние, Public Domain).

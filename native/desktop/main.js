@@ -208,10 +208,10 @@ function handleFiles() {
     if (typeof base64 !== 'string' || base64.length > 80 * 1024 * 1024) return { saved: false, error: 'Недопустимые данные' };
     // без разделителей путей, управляющих и зарезервированных символов Windows
     const safe = String(name || 'file').replace(/[\x00-\x1f\\/:*?"<>|]+/g, '_').replace(/^[\s.]+|[\s.]+$/g, '').slice(0, 150);
-    // .flan: файл объекта и резервная копия (JSON внутри)
-    const ext = (/\.(pdf|json|flan)$/i.exec(safe) || [])[1];
-    if (!ext) return { saved: false, error: 'Разрешены только файлы .pdf, .json и .flan' };
-    const filter = { pdf: { name: 'Документ PDF', extensions: ['pdf'] }, json: { name: 'Файл JSON', extensions: ['json'] }, flan: { name: 'Файл объекта flan', extensions: ['flan'] } }[ext.toLowerCase()];
+    // .flan: файл объекта и резервная копия (JSON внутри); .csv: журнал пилота
+    const ext = (/\.(pdf|json|flan|csv)$/i.exec(safe) || [])[1];
+    if (!ext) return { saved: false, error: 'Разрешены только файлы .pdf, .json, .flan и .csv' };
+    const filter = { pdf: { name: 'Документ PDF', extensions: ['pdf'] }, json: { name: 'Файл JSON', extensions: ['json'] }, flan: { name: 'Файл объекта flan', extensions: ['flan'] }, csv: { name: 'Таблица CSV', extensions: ['csv'] } }[ext.toLowerCase()];
     try {
       const r = await dialog.showSaveDialog(win, {
         title: 'Сохранить файл',
