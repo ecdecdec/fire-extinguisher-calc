@@ -111,8 +111,10 @@
         let best = null, bestGap = 1e9;
         lines.forEach(function (L) {
           const lh = L.y1 - L.y0, gap = g.x0 - L.x1;
-          if (gap > 1.1 * Math.max(lh, gh) || gap < -0.5 * lh) return;
           const ov = Math.min(g.y1, L.y1) - Math.max(g.y0, L.y0);
+          const strongY = ov >= 0.65 * Math.min(gh, lh);
+          const maxGap = (strongY ? 1.45 : 1.15) * Math.max(lh, gh);
+          if (gap > maxGap || gap < -0.5 * lh) return;
           const small = gh < 0.55 * lh;
           // запятая, точка и «й» стоят у границ строки
           const ok = small ? (g.cy > L.y0 - 0.25 * lh && g.cy < L.y1 + 0.35 * lh) : ov >= 0.5 * Math.min(gh, lh);
@@ -147,7 +149,8 @@
           let best = null, bestGap = 1e9;
           vLines.forEach(function (L) {
             const lw = L.x1 - L.x0, gap = g.y0 - L.y1;
-            if (gap > 1.25 * Math.max(lw, gw) || gap < -0.5 * lw) return;
+            // узкий вертикальный зазор, чтобы не прилипали номер сверху и площадь снизу
+            if (gap > 0.70 * Math.max(lw, gw) || gap < -0.5 * lw) return;
             const ov = Math.min(g.x1, L.x1) - Math.max(g.x0, L.x0);
             const gSmall = gw < 0.55 * lw;
             const lSmall = lw < 0.55 * gw && L.n <= 2;
@@ -200,12 +203,30 @@
       goodV.sort(function (a, b) { return b.n - a.n; });
       const vTake = goodV.slice(0, Math.min(2, perRoom));
       const hTake = keepH.slice(0, Math.max(0, perRoom - vTake.length));
-      hTake.concat(vTake).forEach(function (L) {
+      const chosen = hTake.concat(vTake);
+      chosen.forEach(function (L, idx) {
         const lh = L.vertical ? (L.x1 - L.x0) : (L.y1 - L.y0);
         const p = Math.max(2, Math.round(0.4 * lh));
+        let pL = p, pR = p, pT = p, pB = p;
+        // ограничиваем поля к соседней строке, чтобы в вырезку не попадали штрихи соседней строки
+        for (let j = 0; j < chosen.length; j++) {
+          if (j === idx) continue;
+          const O = chosen[j];
+          const ovX = Math.min(L.x1, O.x1) - Math.max(L.x0, O.x0);
+          const ovY = Math.min(L.y1, O.y1) - Math.max(L.y0, O.y0);
+          if (ovX > 0) {
+            if (O.y1 <= L.y0) pT = Math.min(pT, Math.max(1, Math.floor((L.y0 - O.y1) * 0.5)));
+            if (O.y0 >= L.y1) pB = Math.min(pB, Math.max(1, Math.floor((O.y0 - L.y1) * 0.5)));
+          }
+          if (ovY > 0) {
+            if (O.x1 <= L.x0) pL = Math.min(pL, Math.max(1, Math.floor((L.x0 - O.x1) * 0.5)));
+            if (O.x0 >= L.x1) pR = Math.min(pR, Math.max(1, Math.floor((O.x0 - L.x1) * 0.5)));
+          }
+        }
         const item = {
           roomId: room.id,
-          box: [Math.max(0, L.x0 - p), Math.max(0, L.y0 - p), Math.min(w, L.x1 + p), Math.min(h, L.y1 + p)],
+          box: [Math.max(0, L.x0 - pL), Math.max(0, L.y0 - pT), Math.min(w, L.x1 + pR), Math.min(h, L.y1 + pB)],
+          ink: [L.x0, L.y0, L.x1, L.y1],
           h: lh, glyphs: L.n
         };
         if (L.vertical) item.vertical = true;
@@ -218,6 +239,9 @@
   // ---------- 2. разбор строки ----------
 
   const UNIT_RE = '(м\\s*[2²]|м\\s*\\^\\s*2|кв\\.?\\s*м|m\\s*[2²]|sq\\.?\\s*m|sqm|qm|а[тгм]|[дгц]м|q\\.?\\s*m|sq\\.?\\s*ft|sqft|ft\\s*[2²]|кв\\.?\\s*ф)';
+  // Единица измерения площади с частыми заменами верхнего индекса «²» при OCR (?, *, :, °).
+  const UNIT_STRIP_RE = '(?:м\\s*[2²?*:°^]|м\\s*\\^\\s*2|кв\\.?\\s*м|m\\s*[2²]|sq\\.?\\s*m|sqm|qm|sq\\.?\\s*ft|sqft|ft\\s*[2²]|кв\\.?\\s*ф|м(?=$|[\\s,;)]))';
+  const UNIT_ONLY_RE = /^(?:кв\.?\s*м|м|m|qm|sqm|sq\.?\s*m|sq\.?\s*ft|sqft|ft)$/i;
 
   // Буквы, которые распознаватель путает с цифрами внутри числа.
   function fixDigits(s) {
@@ -252,12 +276,24 @@
     return { area: Math.round(area * 100) / 100, unit: unit, value: value, hasUnit: hasUnit };
   }
 
-  // Название: слово из букв (не меньше трёх), без цифр и знаков.
-  function cleanName(text) {
-    const s = String(text || '').replace(/[\n\r]+/g, ' ').replace(/[^A-Za-zА-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІі\s.\-]/g, ' ').replace(/\s+/g, ' ').trim();
-    const letters = s.replace(/[^A-Za-zА-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІі]/g, '');
-    if (letters.length < 3) return '';
-    return s.replace(/^[.\-\s]+|[.\-\s]+$/g, '');
+  // Вырезает запись площади из строки, где название и площадь стоят вместе («Тамб. 28,4 м²», «ЛК 5-25,4»).
+  function stripAreaFromText(text) {
+    let s = String(text || '').replace(/\s+/g, ' ').replace(/[‚،]/g, ',').trim();
+    const decRe = new RegExp('(?:^|\\s)(?:[Ss5]\\s*[=\\-]\\s*)?[0-9OОlI|]{1,4}\\s?[.,]\\s?[0-9OОlI|]{1,2}(?:\\s*' + UNIT_STRIP_RE + ')?', 'gi');
+    const unitNumRe = new RegExp('(?:^|\\s)(?:[Ss5]\\s*[=\\-]\\s*)?[0-9OОlI|]{1,4}\\s*' + UNIT_RE, 'gi');
+    s = s.replace(decRe, ' ').replace(unitNumRe, ' ');
+    return s.replace(/\s+/g, ' ').trim();
+  }
+
+  // Название: слово из букв (не меньше трёх, либо 2-буквенное сокращение с «/»/«.» или известное), без цифр.
+  function cleanName(text, allowTwo) {
+    const s = String(text || '').replace(/[\n\r]+/g, ' ').replace(/[^A-Za-zА-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІі\s.\-\/]/g, ' ').replace(/\s+/g, ' ').trim();
+    const out = s.replace(/^[.\-\/\s]+|[.\-\/\s]+$/g, '').replace(/\s*\/\s*/g, '/');
+    if (!out || UNIT_ONLY_RE.test(out)) return '';
+    const letters = out.replace(/[^A-Za-zА-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІі]/g, '');
+    if (letters.length < 2) return '';
+    if (letters.length === 2 && !allowTwo && !/[/.]/.test(out)) return '';
+    return out;
   }
 
   // ---------- 3. рабочий поток tesseract ----------
@@ -404,11 +440,32 @@
   // Набор вариантов подготовки картинки: (высота знака в точках, порог жирности).
   const VARIANTS = [[28, 0], [24, 200], [36, 190], [28, 190], [36, 200], [24, 190], [20, 190], [28, 200], [36, 0], [24, 0], [20, 0], [20, 200]];
 
-  // Одна строка читается в нескольких видах; побеждает площадь, за которую набралось больше уверенности.
-  // Три первых вида дали одну и ту же площадь с высокой уверенностью: хватит.
+  function normVoteKey(text) {
+    return String(text || '').toLowerCase().replace(/\s+/g, ' ').replace(/^[.\-\s]+|[.\-\s]+$/g, '');
+  }
+
+  // Три первых вида дали одну и ту же площадь или одно и то же слово с высокой уверенностью: хватит.
   function agree(c) {
     const a = c.map(function (x) { return parseArea(x.text); });
-    return a[0] && a[1] && a[2] && a[0].area === a[1].area && a[1].area === a[2].area && c[0].conf >= 85 && c[1].conf >= 85 && c[2].conf >= 85;
+    if (a[0] && a[1] && a[2] && a[0].area === a[1].area && a[1].area === a[2].area && c[0].conf >= 85 && c[1].conf >= 85 && c[2].conf >= 85) {
+      return true;
+    }
+    if (!a[0] && !a[1] && !a[2]) {
+      const k0 = normVoteKey(c[0].text), k1 = normVoteKey(c[1].text), k2 = normVoteKey(c[2].text);
+      const l0 = k0.replace(/[^a-zа-яёәғқңөұүһі]/g, '').length;
+      if (l0 >= 2 && k0 === k1 && k1 === k2 && c[0].conf >= 82 && c[1].conf >= 82 && c[2].conf >= 82) return true;
+    }
+    return false;
+  }
+
+  // Четыре первых вида не дали ни площади, ни осмысленного текста: скорее всего значок или штрих.
+  function isGarbage(c) {
+    for (let i = 0; i < c.length; i++) {
+      if (parseArea(c[i].text)) return false;
+      const alnum = c[i].text.replace(/[^A-Za-zА-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІі0-9]/g, '').length;
+      if (alnum >= 2 && c[i].conf >= 35) return false;
+    }
+    return true;
   }
 
   const VERT_PROBE = [[28, 0], [28, 190]];
@@ -451,7 +508,7 @@
       const winRot = r270.score > r90.score ? 270 : 90;
       const win = winRot === 270 ? r270 : r90;
       if (win.same && win.best && win.best.conf >= 80) {
-        return { text: win.best.text, conf: win.best.conf, box: b.box.slice(), angle: winRot };
+        return { text: win.best.text, conf: win.best.conf, box: b.box.slice(), h: b.h, vertical: true, angle: winRot };
       }
       const cands = byRot[winRot].slice();
       let extra = Promise.resolve();
@@ -469,7 +526,7 @@
           const s = textScore(c);
           if (s > bestS) { bestS = s; pick = c; }
         });
-        return pick && pick.text ? { text: pick.text, conf: pick.conf, box: b.box.slice(), angle: winRot } : null;
+        return pick && pick.text ? { text: pick.text, conf: pick.conf, box: b.box.slice(), h: b.h, vertical: true, angle: winRot } : null;
       });
     });
   }
@@ -482,6 +539,7 @@
     VARIANTS.forEach(function (v, k) {
       chain = chain.then(function () {
         if (k === 3 && agree(cands)) stopped = true;
+        if (k === 4 && !stopped && isGarbage(cands)) stopped = true;
         if (stopped) return null;
         return wk.recognize(cropPgm(rgba, w, h, b.box, b.h, v[0], v[1])).then(function (res) {
           const d = res.data || {};
@@ -502,9 +560,117 @@
       let win = null;
       Object.keys(votes).forEach(function (k) { if (!win || votes[k].sum > win.sum) win = votes[k]; });
       let pick = win ? win.best : null;
-      if (!pick) cands.forEach(function (c) { if (c.text && (!pick || c.conf > pick.conf)) pick = c; });
-      return pick ? { text: pick.text, conf: pick.conf, box: b.box.slice() } : null;
+      if (!pick) {
+        let bestS = -1;
+        cands.forEach(function (c) {
+          if (!c.text) return;
+          const bad = c.text.replace(/[A-Za-zА-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІі0-9\s.,/-]/g, '').length;
+          const s = c.conf - bad * 12;
+          if (s > bestS) { bestS = s; pick = c; }
+        });
+      }
+      return pick ? { text: pick.text, conf: pick.conf, box: b.box.slice(), ink: b.ink ? b.ink.slice() : null, h: b.h } : null;
     });
+  }
+
+  // Проверяет, нет ли сплошной тёмной горизонтальной линии (перегородки) в зазоре между строками.
+  function hasHorizontalWallBetween(rgba, w, h, topInk, botInk) {
+    const x0 = Math.max(0, Math.floor(Math.max(topInk[0], botInk[0])));
+    const x1 = Math.min(w - 1, Math.ceil(Math.min(topInk[2], botInk[2])));
+    const span = x1 - x0;
+    if (span < 6) return false;
+    const yStart = Math.max(0, Math.floor(topInk[3] + 1));
+    const yEnd = Math.min(h - 1, Math.ceil(botInk[1] - 1));
+    if (yEnd < yStart) return false;
+    // оцениваем местный фон в зазоре по 85-му процентилю яркости (работает и на тёмных фото)
+    const vals = [];
+    for (let y = yStart; y <= yEnd; y++) {
+      for (let x = x0; x <= x1; x++) {
+        const o = (y * w + x) * 4;
+        vals.push((rgba[o] * 299 + rgba[o + 1] * 587 + rgba[o + 2] * 114) / 1000);
+      }
+    }
+    if (!vals.length) return false;
+    vals.sort(function (a, b) { return a - b; });
+    const bg = vals[Math.min(vals.length - 1, Math.floor(vals.length * 0.85))];
+    const thr = bg - 42;
+    for (let y = yStart; y <= yEnd; y++) {
+      let dark = 0;
+      for (let x = x0; x <= x1; x++) {
+        const o = (y * w + x) * 4;
+        const lum = (rgba[o] * 299 + rgba[o + 1] * 587 + rgba[o + 2] * 114) / 1000;
+        if (lum < thr) dark += 1;
+      }
+      if (dark / (span + 1) >= 0.80) return true;
+    }
+    return false;
+  }
+
+  function pickRoomName(rgba, w, h, texts, guess) {
+    const items = [];
+    texts.forEach(function (t) {
+      const a = parseArea(t.text);
+      const raw = a ? stripAreaFromText(t.text) : t.text;
+      let nm = cleanName(raw, false);
+      if (!nm && guess) {
+        const s2 = cleanName(raw, true);
+        if (s2 && guess(s2)) nm = s2;
+      }
+      if (!nm) return;
+      const th = t.h || (t.box ? (t.vertical ? (t.box[2] - t.box[0]) : (t.box[3] - t.box[1])) : 12);
+      const ink = t.ink || (t.box ? t.box : null);
+      items.push({ nm: nm, conf: t.conf, box: t.box, ink: ink, h: th, vertical: !!t.vertical, hasArea: !!a });
+    });
+    if (!items.length) return '';
+
+    // Склеиваем соседние горизонтальные строки одного многострочного названия.
+    const hor = items.filter(function (x) { return !x.vertical && x.ink; }).sort(function (a, b) {
+      return a.ink[1] - b.ink[1];
+    });
+    const used = new Uint8Array(hor.length);
+    const groups = [];
+    for (let i = 0; i < hor.length; i++) {
+      if (used[i]) continue;
+      used[i] = 1;
+      const grp = [hor[i]];
+      let last = hor[i];
+      for (let j = i + 1; j < hor.length; j++) {
+        if (used[j]) continue;
+        const cur = hor[j];
+        if (last.hasArea || cur.hasArea) continue;
+        if (/[./]/.test(last.nm) || /[./]/.test(cur.nm)) continue;
+        // строка с заглавной буквой и выносными элементами бывает до 2,2 раз выше строчной («Обеденный» / «зал»)
+        const maxH = Math.max(last.h, cur.h), minH = Math.min(last.h, cur.h);
+        if (maxH > 2.25 * minH) continue;
+        const rawGapY = cur.ink[1] - last.ink[3];
+        const cyLast = (last.ink[1] + last.ink[3]) * 0.5;
+        const cyCur = (cur.ink[1] + cur.ink[3]) * 0.5;
+        if (cyCur - cyLast < 0.7 * minH) continue;
+        if (rawGapY > 1.35 * maxH || rawGapY < -0.35 * minH) continue;
+        const ovX = Math.min(last.ink[2], cur.ink[2]) - Math.max(last.ink[0], cur.ink[0]);
+        const minW = Math.min(last.ink[2] - last.ink[0], cur.ink[2] - cur.ink[0]);
+        if (ovX < 0.25 * minW) continue;
+        if (hasHorizontalWallBetween(rgba, w, h, last.ink, cur.ink)) continue;
+        used[j] = 1;
+        grp.push(cur);
+        last = cur;
+        if (grp.length >= 3) break;
+      }
+      const joined = grp.map(function (x) { return x.nm; }).join(' ');
+      let confSum = 0;
+      for (let k = 0; k < grp.length; k++) confSum += grp[k].conf;
+      const avgConf = confSum / grp.length;
+      groups.push({ nm: joined, score: avgConf + (grp.length > 1 ? 8 : 0) });
+    }
+    items.forEach(function (x) {
+      if (x.vertical || !x.box) groups.push({ nm: x.nm, score: x.conf });
+    });
+
+    let best = null, bestScore = -1;
+    groups.forEach(function (g) {
+      if (g.score > bestScore) { bestScore = g.score; best = g.nm; }
+    });
+    return best || '';
   }
 
   function readLabels(rgba, w, h, rooms, opts) {
@@ -526,17 +692,16 @@
     }).then(function () {
       return rooms.map(function (r) {
         const lab = byRoom[r.id];
-        let bestArea = null, bestScore = -1, bestName = null, bestNameConf = -1;
+        let bestArea = null, bestScore = -1;
         lab.texts.forEach(function (t) {
           const a = parseArea(t.text);
           if (a) {
             const score = t.conf + (a.hasUnit ? 30 : 0);
             if (score > bestScore) { bestScore = score; bestArea = a; }
           }
-          const nm = cleanName(t.text);
-          if (nm && !a && t.conf > bestNameConf) { bestNameConf = t.conf; bestName = nm; }
         });
         if (bestArea) { lab.area = bestArea.area; lab.unit = bestArea.unit; }
+        const bestName = pickRoomName(rgba, w, h, lab.texts, guess);
         if (bestName) {
           lab.name = bestName;
           lab.purpose = guess ? guess(bestName) : null;
