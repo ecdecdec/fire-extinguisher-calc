@@ -639,7 +639,7 @@
         <p class="hint" v-else>Впишите, сколько огнетушителей установлено на этаже, или отметьте их на схеме</p>
         <ol class="finds" data-test="finds" v-if="audit.findings.length">
           <li v-for="(x, i) in audit.findings" :key="i" :class="'find find--' + x.level">
-            <span class="ref">{{ x.floor }}, {{ x.ref }}{{ x.level === 'warn' ? '; проверить на месте' : '' }}</span>
+            <span class="ref">{{ x.floor }}, {{ x.ref }}{{ x.level === 'warn' ? '; проверить на месте' : (x.level === 'note' ? '; рекомендуется' : '') }}</span>
             <span>{{ x.text }}</span>
             <span v-if="x.action">{{ x.action }}.</span>
           </li>
@@ -1798,7 +1798,7 @@
         const rect = p && PL.at(this.sceneOf(floor).rects, p.x, p.y);
         if (!rect) { this.say('Нажмите внутри помещения'); return; }
         floor.plan.ext.push({ id: uid('e'), k: rect.key, u: unit((p.x - rect.x) / rect.w), v: unit((p.y - rect.y) / rect.h), t: S.typeOf(this.planMode), code: '' });
-        if (this.planMode === 'op' && rect.sensitive) this.say('«' + rect.name + '»: порошковый огнетушитель в помещении с электроникой, это нарушение');
+        if (this.planMode === 'op' && rect.sensitive) this.say('«' + rect.name + '»: порошковый огнетушитель в помещении с электроникой. Рекомендуется углекислотный (п. 9)');
       },
       removeExt: function (floor, id) {
         const list = floor.plan.ext;
