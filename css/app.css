@@ -337,6 +337,7 @@ input.fact { width: 48px; height: 28px; padding: 0 6px; border-radius: 6px; text
 td.fact--plan { color: var(--ink); font-weight: 500; }
 .share { margin-top: 8px; font-size: 13px; }
 .share .link { color: var(--ink-2); }
+.pilot-box__field { max-width: 220px; }
 
 /* перечень нарушений */
 .finds { list-style: none; margin: 12px 0 0; padding: 0; counter-reset: find; border-top: 1px solid var(--hair); }

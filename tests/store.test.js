@@ -1121,3 +1121,45 @@ test('Windows: ошибка моста отклоняет сохранение, 
   const flan = await pf.saveFile('a.flan', 'AA==');
   assert.equal(flan.open, null);
 });
+
+test('данные пилота (pilot) сохраняются при записи, чтении, экспорте и импорте файла и резервной копии', async () => {
+  const backend = Store.memoryBackend();
+  const store = Store.createStore({ backend: backend, storage: fakeStorage() });
+  await store.load();
+
+  const pilotData = {
+    startedAt: '2026-12-11T08:00:00.000Z',
+    firstRoomAt: '2026-12-11T08:01:00.000Z',
+    planUsed: true,
+    roomsFound: 14,
+    roomsApplied: 12,
+    roomsEditedAfterPlan: 3,
+    pdfFirstAt: '2026-12-11T08:05:00.000Z',
+    pdfLastAt: '2026-12-11T08:06:30.000Z',
+    manualCount: 5
+  };
+  const obj = sampleObject('o_pilot', 'Объект пилота', 300);
+  obj.pilot = Object.assign({}, pilotData);
+
+  // 1. Сохранение и повторная загрузка из IndexedDB.
+  await store.save({ objects: [obj], currentId: obj.id, options: { pilotMode: true }, ui: {} });
+  const reloaded = await Store.createStore({ backend: backend, storage: fakeStorage() }).load();
+  assert.deepEqual(reloaded.objects[0].pilot, pilotData);
+  assert.equal(reloaded.options.pilotMode, true);
+
+  // 2. Экспорт и импорт файла объекта (.flan): pilot сохраняется, посторонние ключи внутри pilot отбрасываются.
+  const objPayload = await store.exportObjects([reloaded.objects[0]], { format: Store.FORMAT_OBJECT });
+  objPayload.objects[0].pilot.evilExtra = 'drop';
+  const importedObj = await store.importFileText(JSON.stringify(objPayload));
+  assert.deepEqual(importedObj.objects[0].pilot, pilotData);
+  assert.equal('evilExtra' in importedObj.objects[0].pilot, false);
+
+  // 3. Экспорт и импорт резервной копии (включая manualCount = 0).
+  const objZero = sampleObject('o_pilot_zero', 'Объект 2', 100);
+  objZero.pilot = Object.assign({}, pilotData, { planUsed: false, roomsFound: 0, roomsApplied: 0, roomsEditedAfterPlan: 0, manualCount: 0 });
+  const bakPayload = await store.exportObjects([obj, objZero], { format: Store.FORMAT_BACKUP });
+  const importedBak = await store.importFileText(JSON.stringify(bakPayload));
+  assert.deepEqual(importedBak.objects[0].pilot, pilotData);
+  assert.equal(importedBak.objects[1].pilot.manualCount, 0);
+  assert.equal(importedBak.objects[1].pilot.planUsed, false);
+});
